@@ -7,7 +7,8 @@
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](#-الرخصة)
 
 > منصة ألعاب عربية (RTL) — 5 ألعاب ثلاثية الأبعاد مدمجة + لوحة صدارة + حسابات + إدارة.
-> **العرض المباشر:** https://mot1209.github.io/king-game/
+> **العرض المباشر (GitHub Pages):** https://mot1209.github.io/king-game/
+> **النشر (Vercel):** اربط المستودع بـ Vercel → deploy تلقائي (vercel.json جاهز).
 
 ---
 
@@ -95,9 +96,9 @@ VITE_API_BASE=          # عنوان API (اختياري)
 VITE_BASE=/             # base path (لـ GitHub Pages: /king-game/)
 ```
 
-> ⚠️ **ملاحظة Backend:** هذا التطبيق يعتمد على خوادم Whacka لبياناته/مصادقته/ملفاته.
-> عند النشر (GitHub Pages) تظهر 405/404 على `/api/app/.../data` (لا باكند) — الواجهة تعمل (تخزين محلي).
-> لحفظ البيانات (نقاط/لوحة صدارة) لاحقاً: أضف Supabase/Firebase (مجاني) أو Cloudflare Functions.
+> ✅ **Whacka backend removed (2026-11-29):** التطبيق now standalone — no calls to Whacka servers.
+> البيانات (نقاط/لوحة صدارة) تُحفظ محلياً (localStorage). لحفظها على الخادم لاحقاً:
+> أضف Supabase/Firebase (مجاني) أو Vercel Serverless Functions (/api).
 
 ## 🎮 الألعاب
 

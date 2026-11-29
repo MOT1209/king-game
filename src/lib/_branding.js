@@ -32,6 +32,8 @@ function cleanBrand(b) {
 }
 
 let hidden = (() => {
+  // Whacka backend removed: no "Made with Whacka" branding in standalone builds.
+  if (!import.meta.env.VITE_PROJECT_ID) return true
   try { return localStorage.getItem(KEY) === '1' } catch { return false }
 })()
 

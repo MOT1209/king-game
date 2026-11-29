@@ -39,6 +39,17 @@ const DATA_TIMEOUT_MS = 30_000
 // reqInit: internal per-call fetch options (share.whatsappOrder passes
 // { keepalive: true } so its save survives the WhatsApp navigation).
 async function _rawApiCall(action, params, reqInit) {
+  // Whacka backend removed: this app no longer calls Whacka's servers.
+  // When VITE_PROJECT_ID is unset (standalone / Vercel build) there is no
+  // backend to talk to — return a soft error instead of hitting the network,
+  // so reads degrade to empty data and the UI stays fully functional.
+  if (!PROJECT_ID) {
+    const err = new Error('Whacka backend not configured (standalone build)')
+    err.status = 0
+    err.code = 'NO_BACKEND'
+    err.route = 'data'
+    throw err
+  }
   // Realtime drop counters ride along on an ordinary request (see
   // _realtime-share.js): empty on virtually every call, so no extra request and
   // nothing charged to the owner. Never let telemetry break a data call.
