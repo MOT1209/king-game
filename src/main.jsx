@@ -289,14 +289,8 @@ try {
         })
       })
 
-      navigator.serviceWorker.register('/sw.js').then(reg => {
-        // When app returns from background, check for SW updates
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') {
-            reg.update().catch(() => {})
-          }
-        })
-      }).catch(() => {})
+      // Service worker disabled in standalone build (no sw.js / no Whacka backend).
+      // Re-enable when a service worker is added to public/.
     });
   }
 } catch { /* cross-origin iframe, skip */ }
