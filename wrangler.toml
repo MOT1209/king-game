@@ -1,3 +1,10 @@
 name = "king-game"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "dist"
+
+# Fallback so `npx wrangler deploy` (Cloudflare's default Pages deploy
+# command) serves the built static assets instead of failing with
+# "Missing entry-point". Prefer `wrangler pages deploy dist` for Pages.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
