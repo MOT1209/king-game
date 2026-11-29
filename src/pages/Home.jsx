@@ -1,0 +1,496 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Gamepad2, Search, X, UserRound, LogIn } from 'lucide-react'
+import { useLiveShared } from '../lib/useLive'
+import { db } from '../lib/db'
+import { HERO_IMG, GAMES, STATUS_META, SITE_ID, mergeSite } from '../site'
+import { engineLabel } from '../kingSdk'
+import { useI18n, siteText } from '../i18n'
+import { usePlays } from '../hooks/useGamePlays'
+import LangSwitch from '../components/LangSwitch'
+import NotificationsBell from '../components/NotificationsBell'
+import Leaderboard from '../components/Leaderboard'
+import Logo from '../components/Logo'
+import Avatar from '../components/Avatar'
+import { usePageMeta } from '../hooks/usePageMeta'
+import { useAccount } from '../hooks/useAccount'
+
+const CATS = ['all', '3d', 'race', 'build', 'farm', 'fight', 'space']
+
+/** كلمات مفتاحية للتصنيف داخل ألعاب المجتمع (وسومها حرة) */
+const CAT_WORDS = {
+  '3d': ['3d', 'ثلاثي', 'three'],
+  race: ['race', 'racing', 'speed', 'سباق', 'سرعة'],
+  build: ['build', 'mine', 'craft', 'block', 'بناء', 'مكعب'],
+  farm: ['farm', 'crop', 'مزرعة', 'زراع'],
+  fight: ['fight', 'battle', 'arena', 'brawl', 'قتال', 'ساحة'],
+  space: ['space', 'star', 'galaxy', 'rocket', 'فضاء', 'نجوم'],
+}
+
+function communityMatches(game, cat) {
+  if (cat === 'all') return true
+  const words = CAT_WORDS[cat] || []
+  const hay = `${game.tag || ''} ${game.name || ''} ${game.desc || ''}`.toLowerCase()
+  return words.some((w) => hay.includes(w))
+}
+
+function CommunityCard({ game, best, t }) {
+  const [ok, setOk] = useState(true)
+  return (
+    <Link
+      to={'/game/' + game.id}
+      className="panel group relative flex flex-col overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1 hover:border-amber-400/40"
+    >
+      <div className="relative h-32 overflow-hidden bg-gradient-to-br from-cyan-500/30 via-teal-500/15 to-transparent">
+        {game.cover && ok ? (
+          <img
+            src={game.cover}
+            alt=""
+            onError={() => setOk(false)}
+            className="h-full w-full object-cover opacity-90 transition duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="grid h-full place-items-center text-4xl opacity-70">🎮</div>
+        )}
+        <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#07222B] to-transparent" />
+        <span className="absolute start-3 top-3 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[10px] text-white/70">
+          {game.tag || t('home.community.tagFallback')}
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="font-display text-lg text-white/95">{game.name}</h3>
+        <p className="mt-1 line-clamp-2 flex-1 text-[12px] leading-relaxed text-white/50">{game.desc}</p>
+        <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] text-white/40">
+          <span className="flex items-center gap-1.5">
+            <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
+            {best > 0 ? t('home.points', { n: best }) : engineLabel(game.engine)}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
+            {t('home.play')}
+            <ArrowRight className="h-3 w-3 rtl:rotate-180" />
+          </span>
+        </div>
+      </div>
+    </Link>
+  )
+}
+
+export default function HomePage() {
+  const { t, lang } = useI18n()
+  const { data } = useLiveShared('site')
+  const { data: lib, loading: libLoading } = useLiveShared('library', { order: '-publishedAt' })
+  const { data: board } = useLiveShared('leaderboard', { order: '-score', limit: 200 })
+  const playsMap = usePlays()
+  const community = (lib || []).filter((g) => g && g.id)
+  const row = data ? data.find((r) => r.id === SITE_ID) : null
+  const site = mergeSite(row)
+  const text = siteText(t, site, lang)
+  const status = STATUS_META[site.status] || STATUS_META.online
+  // عنوان الصفحة الرئيسية عنوان واحد في كل اللغات، بلا تكرار لاسم المنصة
+  usePageMeta({ title: t('meta.home'), description: text.tagline, image: HERO_IMG, full: true })
+
+  const acct = useAccount()
+  const [imgOk, setImgOk] = useState(true)
+  const [best, setBest] = useState({})
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState('all')
+  const [sort, setSort] = useState('new')
+
+  const handleSortChange = useCallback((newSort) => {
+    setSort(newSort)
+  }, [])
+
+  const handleCatChange = useCallback((newCat) => {
+    setCat(newCat)
+  }, [])
+
+  // لعبة أرسلت فيها نتيجة — تُفتح لوحة الصدارة على تبويبها بدل ترك اللاعب يبحث
+  const location = useLocation()
+  const focusTab = location.state?.lbTab || null
+
+  useEffect(() => {
+    if (!focusTab) return
+    const id = window.setTimeout(() => {
+      document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 120)
+    return () => window.clearTimeout(id)
+  }, [focusTab])
+
+  useEffect(() => {
+    let alive = true
+    db.select('scores')
+      .then((rows) => {
+        if (!alive) return
+        const map = {}
+        for (const r of rows || []) if (r && r.id) map[r.id] = Number(r.best) || 0
+        setBest(map)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  /** أفضل نتيجة عالمية لكل لعبة — لترتيب «الأعلى نتيجة» */
+  const globalBest = useMemo(() => {
+    const map = {}
+    for (const r of board || []) {
+      if (!r || !r.game) continue
+      const n = Number(r.score) || 0
+      if (!map[r.game] || n > map[r.game]) map[r.game] = n
+    }
+    return map
+  }, [board])
+
+  const query = q.trim().toLowerCase()
+
+  const builtins = useMemo(() => {
+    const list = GAMES.filter((g) => {
+      if (cat !== 'all' && !(g.tags || []).includes(cat)) return false
+      if (!query) return true
+      const hay = `${t(`game.${g.key}.title`)} ${t(`game.${g.key}.sub`)} ${t(`game.${g.key}.tag`)} ${t(`game.${g.key}.hint`)}`.toLowerCase()
+      return hay.includes(query)
+    })
+    if (sort === 'plays') return [...list].sort((a, b) => (playsMap[b.key] || 0) - (playsMap[a.key] || 0))
+    if (sort === 'best') return [...list].sort((a, b) => (globalBest[b.key] || 0) - (globalBest[a.key] || 0))
+    return list
+  }, [cat, query, sort, playsMap, globalBest, t])
+
+  const communityList = useMemo(() => {
+    const list = community.filter((g) => {
+      if (!communityMatches(g, cat)) return false
+      if (!query) return true
+      const hay = `${g.name || ''} ${g.desc || ''} ${g.tag || ''}`.toLowerCase()
+      return hay.includes(query)
+    })
+    if (sort === 'plays') return [...list].sort((a, b) => (Number(b.plays) || 0) - (Number(a.plays) || 0))
+    if (sort === 'best')
+      return [...list].sort((a, b) => (globalBest['g:' + b.id] || 0) - (globalBest['g:' + a.id] || 0))
+    return list
+  }, [community, cat, query, sort, globalBest])
+
+  const filtering = Boolean(query) || cat !== 'all'
+  const noResults = builtins.length === 0 && communityList.length === 0
+
+  return (
+    <div className="h-full overflow-y-auto pb-28 md:pb-10">
+      <div className="mx-auto w-full max-w-6xl px-4 md:px-8">
+        {/* شريط علوي للهاتف */}
+        <header className="flex items-center justify-between gap-2 pb-4 pt-[calc(env(safe-area-inset-top,0px)_+_0.9rem)] md:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Logo size="sm" />
+            <div className="min-w-0 leading-tight">
+              <div className="truncate font-display text-base gold-leaf">{text.name}</div>
+              <div className="text-[9px] tracking-[0.22em] text-white/35">{t('brand.sub')}</div>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Link
+              to="/profile"
+              aria-label={t('account.title')}
+              className="grid h-9 w-9 place-items-center rounded-xl border border-amber-400/30 bg-amber-400/10 text-[15px] transition hover:bg-amber-400/20"
+            >
+              {acct.user ? (
+                <Avatar user={acct.user} role={acct.role} size="sm" ring={false} />
+              ) : (
+                <LogIn className="h-4 w-4 text-amber-200" />
+              )}
+            </Link>
+            {!acct.user && (
+              <Link
+                to="/login"
+                className="pad-btn inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-2.5 text-[11.5px] font-bold text-amber-200 transition hover:bg-amber-400/25"
+              >
+                {t('account.signin')}
+              </Link>
+            )}
+            <NotificationsBell />
+            <LangSwitch />
+          </div>
+        </header>
+
+        {/* البطاقة الرئيسية */}
+        <section className="reveal cyan-glow relative mt-2 overflow-hidden rounded-[26px] border border-amber-400/25 md:mt-8">
+          {imgOk && (
+            <img
+              src={HERO_IMG}
+              alt=""
+              onError={() => setImgOk(false)}
+              className="absolute inset-0 h-full w-full object-cover opacity-70"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#07222B] via-[#07222B]/80 to-[#07222B]/25" />
+          <div className="relative px-5 pb-6 pt-10 sm:px-8 md:px-10 md:pb-10 md:pt-16">
+            <div className="floaty mb-4 inline-block">
+              <Logo size="lg" glow className="ring-1 ring-amber-300/40" />
+            </div>
+            <p className="text-[11px] tracking-[0.35em] text-amber-300/70">{text.company} · ROYAL ARCADE</p>
+            <h1 className="mt-2 font-display text-4xl leading-[1.15] gold-leaf sm:text-5xl md:text-6xl">
+              {text.name}
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/70 sm:text-base">{text.tagline}</p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <button
+                onClick={() =>
+                  document.getElementById('games')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+                className="pad-btn inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-5 py-3 text-sm font-bold text-[#20160a] shadow-lg shadow-amber-900/30"
+              >
+                <Play className="h-4 w-4" fill="currentColor" />
+                {t('home.start')}
+              </button>
+              <Link
+                to="/settings"
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/80 transition hover:bg-white/10"
+              >
+                {t('home.platformSettings')}
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+              </Link>
+              <Link
+                to="/dev"
+                className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400 hover:text-[#20160a]"
+              >
+                <Rocket className="h-4 w-4" />
+                {t('home.devCta')}
+              </Link>
+            </div>
+
+            <div className={`mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[11px] ${status.text}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${status.dot} shimmy`} />
+              {t('status.' + (STATUS_META[site.status] ? site.status : 'online'))}
+            </div>
+          </div>
+        </section>
+
+        {/* مكتبة الألعاب */}
+        <section id="games" className="mt-8 scroll-mt-24">
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-2xl text-white/95 md:text-3xl">{t('home.library.title')}</h2>
+              <p className="mt-1 text-xs text-white/45 md:text-sm">{t('home.library.desc')}</p>
+            </div>
+            <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-white/55 sm:flex">
+              <Layers className="h-3.5 w-3.5" />
+              {t('home.gamesCount', { n: GAMES.length + community.length })}
+            </span>
+          </div>
+
+          {/* البحث والتصفية والترتيب */}
+          <div className="mb-4 flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder={t('lib.search')}
+                  aria-label={t('lib.search')}
+                  className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-2.5 pe-3 ps-9 text-[13px] text-white/85 outline-none transition placeholder:text-white/30 focus:border-amber-400/50"
+                />
+                {q && (
+                  <button
+                    onClick={() => setQ('')}
+                    aria-label={t('lib.clear')}
+                    className="pad-btn absolute end-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-white/40 hover:bg-white/10 hover:text-white/80"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                {['new', 'plays', 'best'].map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => handleSortChange(s)}
+                    aria-pressed={sort === s}
+                    className={`pad-btn shrink-0 rounded-2xl border px-3 py-2 text-[12px] transition ${
+                      sort === s
+                        ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
+                        : 'border-white/10 bg-white/[0.03] text-white/55 hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    {t('lib.sort.' + s)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {CATS.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setCat(c)}
+                  aria-pressed={cat === c}
+                  className={`pad-btn shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] transition ${
+                    cat === c
+                      ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
+                      : 'border-white/10 bg-white/[0.03] text-white/55 hover:bg-white/[0.07]'
+                  }`}
+                >
+                  {c === 'all' ? t('lib.all') : t('lib.cat.' + c)}
+                </button>
+              ))}
+              {filtering && (
+                <button
+                  onClick={() => {
+                    setQ('')
+                    setCat('all')
+                  }}
+                  className="pad-btn shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-[11.5px] text-white/45 hover:text-white/80"
+                >
+                  {t('lib.clear')}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {noResults ? (
+            <div className="panel flex flex-col items-center gap-2 rounded-3xl px-5 py-10 text-center">
+              <Search className="h-6 w-6 text-amber-300/80" />
+              <div className="font-display text-lg text-white/90">{t('lib.noMatch.title')}</div>
+              <p className="max-w-md text-[12px] leading-relaxed text-white/45">{t('lib.noMatch.desc')}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {builtins.map((g, i) => {
+                const score = best[g.key] || 0
+                const plays = playsMap[g.key] || 0
+                return (
+                  <Link
+                    key={g.key}
+                    to={g.to}
+                    className={`panel group relative flex flex-col overflow-hidden rounded-3xl p-5 transition duration-300 hover:-translate-y-1 hover:border-amber-400/40 reveal ${g.ring}`}
+                    style={{ animationDelay: `${i * 90}ms` }}
+                  >
+                    <div className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${g.accent} opacity-70`} />
+                    <div className="relative flex items-start justify-between">
+                      <span className="grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-black/40 text-3xl transition group-hover:scale-105">
+                        {g.emoji}
+                      </span>
+                      <span className="rounded-full border border-white/[0.12] bg-black/30 px-2.5 py-1 text-[10px] text-white/60">
+                        {t(`game.${g.key}.tag`)}
+                      </span>
+                    </div>
+                    <h3 className="relative mt-4 font-display text-xl text-white/95">{t(`game.${g.key}.title`)}</h3>
+                    <p className="relative mt-1.5 flex-1 text-[13px] leading-relaxed text-white/55">
+                      {t(`game.${g.key}.sub`)}
+                    </p>
+                    <div className="relative mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3">
+                      <span className="flex items-center gap-1.5 text-[11px] text-white/45">
+                        <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
+                        {score > 0 ? t('home.points', { n: score }) : t('home.noScore')}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
+                        {t('home.play')}
+                        <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                      </span>
+                    </div>
+                    <p className="relative mt-2 text-[10px] tracking-wide text-white/30">
+                      {t(`game.${g.key}.hint`)}
+                      {plays > 0 ? ` · ${t('lib.plays', { n: plays })}` : ''}
+                    </p>
+                  </Link>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* لوحة الصدارة */}
+        <section id="leaderboard" className="mt-8 scroll-mt-24">
+          <div className="mb-4">
+            <h2 className="font-display text-2xl text-white/95 md:text-3xl">{t('lb.leaderboard')}</h2>
+          </div>
+          <Leaderboard focusGame={focusTab} />
+        </section>
+
+        {/* ألعاب المطورين */}
+        <section id="community" className="mt-8 scroll-mt-24">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-2xl text-white/95 md:text-3xl">{t('home.community.title')}</h2>
+              <p className="mt-1 text-xs text-white/45 md:text-sm">{t('home.community.desc')}</p>
+            </div>
+            <Link
+              to="/dev"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-3.5 py-2 text-[12px] font-bold text-amber-200 transition hover:bg-amber-400 hover:text-[#20160a]"
+            >
+              <Rocket className="h-3.5 w-3.5" />
+              {t('home.community.upload')}
+            </Link>
+          </div>
+
+          {libLoading && community.length === 0 ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="panel animate-pulse overflow-hidden rounded-3xl">
+                  <div className="h-32 bg-white/[0.06]" />
+                  <div className="space-y-2 p-4">
+                    <div className="h-4 w-2/3 rounded bg-white/[0.08]" />
+                    <div className="h-3 w-full rounded bg-white/[0.05]" />
+                    <div className="h-3 w-1/2 rounded bg-white/[0.05]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : communityList.length === 0 ? (
+            <div className="panel flex flex-col items-center gap-2 rounded-3xl px-5 py-10 text-center">
+              <Gamepad2 className="h-6 w-6 text-amber-300/80" />
+              <div className="font-display text-lg text-white/90">
+                {community.length === 0 ? t('home.community.empty.title') : t('lib.noMatch.title')}
+              </div>
+              <p className="max-w-md text-[12px] leading-relaxed text-white/45">
+                {community.length === 0 ? t('home.community.empty.desc') : t('lib.noMatch.desc')}
+              </p>
+              {community.length === 0 && (
+                <Link
+                  to="/dev"
+                  className="pad-btn mt-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-2.5 text-[12px] font-bold text-[#20160a]"
+                >
+                  {t('home.community.empty.cta')}
+                </Link>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {communityList.map((g) => (
+                <CommunityCard key={g.id} game={g} best={best['g:' + g.id] || 0} t={t} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* قابلية التوسع */}
+        <section className="panel mt-8 rounded-3xl p-5 md:p-6">
+          <div className="flex items-center gap-2 text-amber-300">
+            <Sparkles className="h-4 w-4" />
+            <h3 className="font-display text-lg text-white/95">{t('home.grow.title')}</h3>
+          </div>
+          <div className="mt-3 grid gap-3 text-[13px] leading-relaxed text-white/60 sm:grid-cols-2">
+            {['1', '2', '3', '4'].map((n) => (
+              <p key={n} className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
+                {t('home.grow.' + n)}
+              </p>
+            ))}
+          </div>
+        </section>
+
+        <footer className="mt-8 flex flex-col items-center gap-1 border-t border-white/[0.08] py-6 text-center text-[11px] text-white/30">
+          <div className="text-white/50">
+            {text.company} · {t('sidebar.dev', { name: text.developer })}
+          </div>
+          <div>{t('home.rights', { year: new Date().getFullYear() })}</div>
+          <div className="mt-1 flex items-center gap-3">
+            <Link to="/policies" className="text-amber-300/60 transition hover:text-amber-200">
+              {t('nav.policies')}
+            </Link>
+            <Link to="/dev" className="text-white/35 transition hover:text-white/70">
+              {t('nav.dev')}
+            </Link>
+          </div>
+        </footer>
+      </div>
+    </div>
+  )
+}

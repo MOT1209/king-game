@@ -1,0 +1,104 @@
+{
+  "collections": {
+    "site": {
+      "create": { "by": "owner" },
+      "update": [
+        {
+          "by": "owner",
+          "fields": [
+            "siteName",
+            "siteNameEn",
+            "tagline",
+            "status",
+            "company",
+            "developer",
+            "adminPermissions"
+          ]
+        }
+      ]
+    },
+    "library": {
+      "create": { "by": "owner" },
+      "update": [
+        {
+          "by": "owner",
+          "fields": [
+            "name",
+            "desc",
+            "engine",
+            "tag",
+            "cover",
+            "playUrl",
+            "htmlUrl",
+            "author",
+            "plays",
+            "sourceId",
+            "publishedAt"
+          ]
+        },
+        { "by": "anyone", "add": { "plays": 1 } }
+      ]
+    },
+    "community": {
+      "create": {
+        "by": "signed-in",
+        "in": "owner-groups",
+        "require": { "status": "pending" }
+      },
+      "update": [
+        { "by": "admins", "fields": ["status", "reviewedAt", "reviewNote"] },
+        {
+          "by": "creator",
+          "when": { "status": "pending" },
+          "fields": ["name", "desc", "engine", "tag", "cover", "playUrl", "htmlUrl"]
+        },
+        {
+          "by": "creator",
+          "when": { "status": "rejected" },
+          "fields": [
+            "status",
+            "reviewNote",
+            "submittedAt",
+            "name",
+            "desc",
+            "engine",
+            "tag",
+            "cover",
+            "playUrl",
+            "htmlUrl"
+          ]
+        },
+        {
+          "by": "creator",
+          "when": { "status": "needs_changes" },
+          "fields": [
+            "status",
+            "reviewNote",
+            "submittedAt",
+            "name",
+            "desc",
+            "engine",
+            "tag",
+            "cover",
+            "playUrl",
+            "htmlUrl"
+          ]
+        }
+      ]
+    },
+    "counters": {
+      "create": { "by": "anyone", "in": "none", "require": { "plays": 0 } },
+      "update": [{ "by": "anyone", "add": { "plays": 1 } }]
+    },
+    "audit": {
+      "create": { "by": "admins", "in": "owner-groups" },
+      "update": [],
+      "delete": []
+    },
+    "reports": {
+      "create": { "by": "anyone", "in": "none", "require": { "status": "open" } },
+      "update": [{ "by": "admins", "fields": ["status", "note"] }],
+      "delete": []
+    }
+  }
+}
