@@ -1,6 +1,6 @@
-const { kvGet } = require('./_lib/kv.js')
+import { kvGet } from './_lib/kv.js'
 
-module.exports = async function handler(req, res) {
+export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   if (req.method === 'OPTIONS') { res.status(204).end(); return }
   if (req.method !== 'GET') { res.status(405).end(); return }
@@ -21,4 +21,3 @@ module.exports = async function handler(req, res) {
     res.status(500).end(e.message)
   }
 }
-module.exports.default = module.exports

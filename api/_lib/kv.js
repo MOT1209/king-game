@@ -1,4 +1,4 @@
-// Shared storage helper for Vercel serverless functions (CommonJS).
+// Shared storage helper for Vercel serverless functions (ESM).
 const MEM = globalThis.__KG_MEM || (globalThis.__KG_MEM = new Map())
 
 function kvConfigured() {
@@ -18,7 +18,7 @@ async function kvCmd(...args) {
   return json.result
 }
 
-async function kvGet(key) {
+export async function kvGet(key) {
   if (!kvConfigured()) {
     const v = MEM.get(key)
     return v === undefined ? null : v
@@ -28,7 +28,7 @@ async function kvGet(key) {
   try { return JSON.parse(r) } catch { return r }
 }
 
-async function kvSet(key, value) {
+export async function kvSet(key, value) {
   if (!kvConfigured()) {
     MEM.set(key, value)
     return 'OK'
@@ -36,7 +36,7 @@ async function kvSet(key, value) {
   return kvCmd('SET', key, JSON.stringify(value))
 }
 
-async function kvDel(key) {
+export async function kvDel(key) {
   if (!kvConfigured()) {
     MEM.delete(key)
     return 1
@@ -44,8 +44,6 @@ async function kvDel(key) {
   return kvCmd('DEL', key)
 }
 
-function isKvConfigured() {
+export function isKvConfigured() {
   return kvConfigured()
 }
-
-module.exports = { kvGet, kvSet, kvDel, isKvConfigured }

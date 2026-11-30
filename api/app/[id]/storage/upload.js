@@ -1,4 +1,4 @@
-const { kvGet, kvSet } = require('../../_lib/kv.js')
+import { kvGet, kvSet } from '../../../_lib/kv.js'
 
 function parseMultipart(buffer, contentType) {
   const m = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType || '')
@@ -74,5 +74,4 @@ async function handler(req, res) {
   }
 }
 
-module.exports = handler
-module.exports.default = handler
+export default handler

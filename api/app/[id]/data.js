@@ -1,4 +1,4 @@
-const { kvGet, kvSet } = require('../../_lib/kv.js')
+import { kvGet, kvSet } from '../../_lib/kv.js'
 
 const COLLECTIONS_KEY = (name) => `kg:col:${name}`
 
@@ -254,5 +254,4 @@ async function handler(req, res) {
   }
 }
 
-module.exports = handler
-module.exports.default = handler
+export default handler
