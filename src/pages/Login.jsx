@@ -12,10 +12,9 @@
  * من هو داخل بالفعل يرى بطاقة «أنت داخل» بدل نموذج الدخول، فلا يبدو كأن
  * دخوله لم يُحفظ.
  */
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LogOut, UserRound } from 'lucide-react'
-import TeamLogin from '../components/TeamLogin'
+import { LogOut, UserRound, Gamepad2 } from 'lucide-react'
 import Logo from '../components/Logo'
 import Avatar from '../components/Avatar'
 import { useI18n } from '../i18n'
@@ -123,21 +122,57 @@ export default function Login() {
     )
   }
 
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleLogin(e) {
+    e && e.preventDefault()
+    setBusy(true)
+    try {
+      await auth.signIn({ displayName: name.trim() || 'Player' })
+      navigate('/profile', { replace: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <TeamLogin
-      fullScreen
-      appName="King Game"
-      userRoles={userRoles}
-      labels={labels}
-      bgClassName="bg-[#07222B]"
-      brand={
-        <div className="flex flex-col items-center gap-2">
+    <div className="grid h-full place-items-center overflow-y-auto bg-[#07222B] px-4 py-10">
+      <form
+        onSubmit={handleLogin}
+        className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#0A2C38] p-6 shadow-2xl"
+      >
+        <div className="mb-5 flex flex-col items-center gap-2">
           <Logo size="lg" glow />
           <div className="font-display text-lg gold-leaf">King Game</div>
+          <p className="text-[12px] text-white/50">{t('login.sub')}</p>
         </div>
-      }
-      onSignedIn={() => navigate('/profile', { replace: true })}
-      onClose={() => navigate('/', { replace: true })}
-    />
+
+        <label className="mb-1.5 block text-[11.5px] font-semibold text-white/70">
+          {t('login.form.username')}
+        </label>
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t('login.form.usernameHint')}
+          className="mb-4 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[13px] text-white/90 placeholder-white/30 outline-none focus:border-amber-400/40"
+          autoFocus
+        />
+
+        <button
+          type="submit"
+          disabled={busy}
+          className="pad-btn inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-2.5 text-[13px] font-bold text-[#20160a] transition disabled:opacity-60"
+        >
+          <Gamepad2 className="h-4 w-4" />
+          {busy ? t('login.form.busy') : t('login.form.submit')}
+        </button>
+
+        <p className="mt-4 text-center text-[10.5px] text-white/35">
+          {t('login.form.help')}
+        </p>
+      </form>
+    </div>
   )
 }
