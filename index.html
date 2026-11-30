@@ -8,7 +8,8 @@
          Apps are generated in the builder's own language; a crash is strictly
          worse than no in-place translation. -->
     <meta name="google" content="notranslate" />
-    <title>King Game — منصة الألعاب</title>
+    <title>KING GAME — Alking.ai</title>
+    <meta name="description" content="KING GAME by Alking.ai — independent gaming platform. 5 playable 3D games, leaderboards, accounts." />
     <meta name="theme-color" content="#07222B" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -59,7 +60,7 @@
     // kill the module graph before any in-module listeners are registered.
     ;(function() {
       var seen = new Set()
-      window.__whackaErrors = window.__whackaErrors || []
+      window.__kingErrors = window.__kingErrors || window.__whackaErrors || []
       // Vite HMR transport noise (C8): the preview proxy never forwards the HMR
       // websocket, so the injected vite client fails to connect on EVERY load
       // and console.errors about it. Pure environment noise — never an app
@@ -89,8 +90,8 @@
         // loads as a module afterwards and drains this; also forward live if it's
         // already installed. Caught here even if it happened before module load.
         try {
-          window.__whackaErrors.push({ message: msg, source: source })
-          if (window.__whackaErrors.length > 50) window.__whackaErrors.shift()
+          window.__kingErrors.push({ message: msg, source: source })
+          if (window.__kingErrors.length > 50) window.__kingErrors.shift()
         } catch(e) {}
         try { if (window.__whackaReportToServer) window.__whackaReportToServer(msg, source) } catch(e) {}
       }

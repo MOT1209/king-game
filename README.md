@@ -91,7 +91,7 @@ king-game/
 انسخ `.env.example` إلى `.env`:
 
 ```env
-VITE_PROJECT_ID=        # معرّف المشروع (باكند Whacka)
+VITE_SUPABASE_URL=      # رابط مشروع Supabase
 VITE_API_BASE=          # عنوان API (اختياري)
 VITE_BASE=/             # base path (لـ GitHub Pages: /king-game/)
 ```
@@ -142,4 +142,4 @@ MIT — استخدم/عدّل/انشر بحرية.
 
 ---
 
-**صُنع بـ ❤️ via [Whacka](https://whacka.app) — منصة بناء التطبيقات**
+**KING GAME — by Rashid / Alking.ai** — منصة ألعاب مستقلة.

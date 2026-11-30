@@ -19,8 +19,8 @@
 
 import { PREVIEW_SCOPE } from './_session-store.js'
 
-const KEY = '_whacka_badge_pro_hidden' + PREVIEW_SCOPE
-const BRAND_KEY = '_whacka_brand' + PREVIEW_SCOPE
+const KEY = '_king_badge_pro_hidden' + PREVIEW_SCOPE
+const BRAND_KEY = '_king_brand' + PREVIEW_SCOPE
 
 /** A brand the surfaces may draw: a short name, an https icon or none. */
 function cleanBrand(b) {

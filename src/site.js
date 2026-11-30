@@ -3,15 +3,12 @@
  * نصوص الألعاب تأتي من قاموس اللغات بالمفاتيح game.<key>.title / .sub / .tag / .hint
  */
 
-/** أيقونة المنصة الرسمية (King Game) */
-export const LOGO_IMG =
-  'https://api.whacka.app/storage/v1/object/public/app-images/platform/chat/image/ffe0e641-fedb-410d-9c86-fd9876c2ce5c/00371174-7302-47fd-be11-0aba357aec0d.jpeg'
+/** King Game brand assets — local first, no third-party host dependency. */
+export const LOGO_IMG = '/icon-512.png'
 
-export const HERO_IMG =
-  'https://api.whacka.app/storage/v1/object/public/app-images/projects/d6fed8c9-a57a-4d79-ac78-2e264b385a9d/gen-e16345c3-1795848461575.webp'
+export const HERO_IMG = '/icon-512.png'
 
-export const MINER_IMG =
-  'https://api.whacka.app/storage/v1/object/public/app-images/d6fed8c9-a57a-4d79-ac78-2e264b385a9d/images/miner_hero.png?v=90839e5950'
+export const MINER_IMG = '/icon-512.png'
 
 export const SITE_ID = 'site'
 

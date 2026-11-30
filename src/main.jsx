@@ -338,6 +338,8 @@ function _wkBadgeLang() {
 const _WK_GAME = import.meta.env.VITE_WHACKA_GAME === '1'
 
 function WhackaBadge() {
+  // KING GAME: third-party badge permanently removed (Alking.ai owns all chrome).
+  return null
   // Per-device dismiss (the ✕). Kept for everyone.
   const [dismissed, setDismissed] = React.useState(() => {
     try { return localStorage.getItem('_whacka_badge_hidden') === '1' } catch { return false }
@@ -630,7 +632,7 @@ function mountApp() {
         <AccountBoundary>
           <App />
         </AccountBoundary>
-        {_WK_GAME ? null : <WhackaBadge />}
+        {null /* King Game: no third-party badge */}
       </ErrorBoundary>
     </React.StrictMode>,
   )

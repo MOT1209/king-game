@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────
 // index.html's inline error script catches uncaught errors / rejections /
 // render crashes BEFORE modules load, and (a) postMessages them to the editor
-// parent (preview) and (b) buffers them on window.__whackaErrors. In the
+// parent (preview) and (b) buffers them on window.__kingErrors. In the
 // PUBLISHED app there is no editor parent, so those crashes would vanish — yet
 // they are exactly the white-screen class the build agent can't otherwise see.
 //
@@ -71,7 +71,7 @@ export function installClientErrorReporting() {
     if (!canReport()) return
 
     // Forward anything the inline script captured before this module loaded.
-    const buffered = window.__whackaErrors || []
+    const buffered = window.__kingErrors || window.__whackaErrors || []
     for (const e of buffered) post(e && e.message, e && e.source)
 
     // Route future captures (the inline report() calls this if present).
