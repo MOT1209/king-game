@@ -58,6 +58,7 @@ const GATE_SEED_KEY = '__whacka_gate_seed'
 
 /** True when the last server-confirmed answer said this app is NOT gated. */
 export function gateSeedIsOpen() {
+  if (!import.meta.env.VITE_PROJECT_ID) return true
   try { return localStorage.getItem(GATE_SEED_KEY) === 'open' } catch { return false }
 }
 
@@ -139,6 +140,7 @@ export function popMagicKey() {
  * sdkFetch, under route `gate/status`.
  */
 export async function fetchGateStatus() {
+  if (!import.meta.env.VITE_PROJECT_ID) return { gated: false, unlocked: true }
   // A timeout / network failure here is reported to app health ONLY when it
   // has a consequence — the seed says this app is gated and locked, so the
   // visitor sees the lock screen instead of the app. On an app that is not

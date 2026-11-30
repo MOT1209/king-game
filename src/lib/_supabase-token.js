@@ -160,6 +160,7 @@ async function startFreshOnTaken(res) {
 }
 
 async function fetchGuestToken() {
+  if (!import.meta.env.VITE_PROJECT_ID) return null
   let uid
   try { uid = getAppUserId() } catch { return null }
   if (!uid) return null

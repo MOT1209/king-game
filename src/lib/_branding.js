@@ -89,8 +89,8 @@ function apply(nextHidden, nextBrand) {
  */
 export function refreshBranding() {
   if (inflight) return inflight
-  const projectId = import.meta.env.VITE_PROJECT_ID
-  if (!projectId || import.meta.env.VITE_PREVIEW_TOKEN) return Promise.resolve(hidden)
+  // Whacka branding removed: no badge fetch in standalone/King backend builds.
+  return Promise.resolve(hidden)
   const base = import.meta.env.VITE_API_BASE || ''
   inflight = fetch(`${base}/api/app/${projectId}/badge`)
     .then((r) => (r.ok ? r.json() : null))
