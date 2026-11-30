@@ -1,4 +1,4 @@
-import { kvGet, kvSet } from '../../../_lib/kv.js'
+import { storeGet as kvGet, storeSet as kvSet } from '../../../_lib/store.js'
 
 function parseMultipart(buffer, contentType) {
   const m = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType || '')
