@@ -96,9 +96,15 @@ VITE_API_BASE=          # عنوان API (اختياري)
 VITE_BASE=/             # base path (لـ GitHub Pages: /king-game/)
 ```
 
-> ✅ **Whacka backend removed (2026-11-29):** التطبيق now standalone — no calls to Whacka servers.
-> البيانات (نقاط/لوحة صدارة) تُحفظ محلياً (localStorage). لحفظها على الخادم لاحقاً:
-> أضف Supabase/Firebase (مجاني) أو Vercel Serverless Functions (/api).
+> ✅ **King Backend (Vercel) — 2026-11-30:** خوادم Whacka أُزيلت. بُني backend على Vercel
+> (serverless functions في `/api`) مع Vercel KV للتخزين. المستخدمون يرفعون ألعابهم (Dev.jsx).
+>
+> **إعداد Vercel (مرة واحدة):**
+> 1. Dashboard → Project → Settings → Environment Variables:
+>    - `VITE_PROJECT_ID` = `king-game` (أو أي قيمة)
+>    - (اختياري) `VITE_BASE` = `` (root)
+> 2. Storage → Create → KV → Connect to Project (auto-injects `KV_REST_API_URL` + `KV_REST_API_TOKEN`)
+> 3. Redeploy.
 
 ## 🎮 الألعاب
 

@@ -7,11 +7,12 @@
 
 import { showAuthModal } from './auth-modal'
 import { clearSupabaseToken } from './_supabase-token'
-import { storeGet, storeRemove } from './_session-store'
+import { storeGet, storeRemove, storeSet } from './_session-store'
 import { sweepExpiredSession, onSessionExpired } from './_session-expiry'
 import { clearIdentityCaches } from './_identity-cache'
 import { reauthRealtimeClients } from './_realtime-options'
 import { noteIdentityChange } from './_identity-change'
+import { getAppUserId } from './user'
 
 const TOKEN_KEY = '__whacka_auth_token'
 const USER_KEY = '__whacka_auth_user'
@@ -41,6 +42,15 @@ function notifyListeners(user) {
 // request and listeners hear null — same path as auth.signOut().
 try { sweepExpiredSession() } catch {}
 currentUser = getStoredUser()
+
+// Standalone mode (no Whacka backend): anonymous local user, owner privileges.
+// Lets the app's upload/publish flows work without Whacka auth.
+const STANDALONE = !import.meta.env.VITE_PROJECT_ID
+if (STANDALONE && !currentUser) {
+  const id = getAppUserId()
+  currentUser = { id, email: '', displayName: 'User', avatarUrl: null }
+  try { storeSet(USER_KEY, JSON.stringify(currentUser)) } catch {}
+}
 onSessionExpired((info) => {
   const prevId = currentUser && currentUser.id
   currentUser = null
@@ -78,6 +88,14 @@ export const auth = {
    * if (user) console.log('Welcome', user.displayName)
    */
   async signIn(options = {}) {
+    if (STANDALONE) {
+      const id = getAppUserId()
+      currentUser = { id, email: '', displayName: 'User', avatarUrl: null }
+      try { storeSet(USER_KEY, JSON.stringify(currentUser)) } catch {}
+      notifyListeners(currentUser)
+      identityChanged()
+      return currentUser
+    }
     const before = currentUser
     const result = await showAuthModal(options)
     if (!result) return null
@@ -134,6 +152,7 @@ export const auth = {
    * @returns {boolean}
    */
   isAuthenticated() {
+    if (STANDALONE) return currentUser !== null
     return currentUser !== null && getStoredToken() !== null
   },
 
@@ -169,6 +188,7 @@ export const auth = {
    * @example if (auth.isAppOwner()) showManagerControls()
    */
   isAppOwner() {
+    if (STANDALONE) return true
     const ownerId = import.meta.env.VITE_APP_OWNER_ID
     return !!ownerId && !!currentUser && currentUser.id === ownerId
   },
