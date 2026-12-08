@@ -42,9 +42,13 @@ export const CROPS = {
 export const CROP_KEYS = Object.keys(CROPS)
 
 export function freshFarm() {
+  // Random season at start
+  const seasons = Object.keys(SEASON_CONFIG)
+  const randomSeason = seasons[Math.floor(Math.random() * seasons.length)]
   return {
     day: 1,
     money: 20,
+    season: randomSeason,
     weather: 'sun',
     seeds: { radish: 3, carrot: 1, pumpkin: 0 },
     tiles: Array.from({ length: FARM_SIZE }, () => ({
@@ -139,9 +143,20 @@ export function endDay(farm) {
     return { ...tile, growth: tile.watered ? Math.min(conf.days, tile.growth + 1) : tile.growth, watered: false }
   })
   const weather = Math.random() < 0.32 ? 'rain' : 'sun'
+  // Change season occasionally (30% chance)
+  const seasons = Object.keys(SEASON_CONFIG)
+  const currentSeason = farm.season || 'spring'
+  let newSeason = currentSeason
+  if (Math.random() < 0.3) {
+    // Pick a different season
+    const availableSeasons = seasons.filter(s => s !== currentSeason)
+    if (availableSeasons.length > 0) {
+      newSeason = availableSeasons[Math.floor(Math.random() * availableSeasons.length)]
+    }
+  }
   if (weather === 'rain') tiles = tiles.map((tile) => (tile.type === 'planted' ? { ...tile, watered: true } : tile))
   return {
-    farm: { ...farm, day: farm.day + 1, weather, tiles },
+    farm: { ...farm, day: farm.day + 1, season: newSeason, weather, tiles },
     code: weather === 'rain' ? 'newDayRain' : 'newDaySun',
     ok: true,
   }

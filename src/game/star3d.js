@@ -19,6 +19,16 @@ const FIRE_CD = 0.17
 const MAX_SHIELD = 100
 const SPAWN_Z = -98
 const DESPAWN_Z = 9
+// Weapon upgrade levels
+const MAX_WEAPON_LEVEL = 10
+const WEAPON_UPGRADES = {
+  'basic': { damage: 1, speed: BULLET_SPEED, description: 'Bullet fundamental' },
+  'laser': { damage: 1.5, speed: BULLET_SPEED * 1.2, description: 'Laser beam' },
+  'spread': { damage: 0.8, speed: BULLET_SPEED, spreadAngle: 15, description: 'Spread shot' },
+  'homing': { damage: 1, speed: BULLET_SPEED * 0.8, homing: true, description: 'Homing missiles' }
+}
+let weaponLevel = 1
+let weaponType = 'basic'
 
 function beep(opts) {
   try { sfx.beep(opts) } catch { /* لا صوت */ }
@@ -119,13 +129,37 @@ export function createStar3D({ THREE, input, size }) {
   const bullets = []
 
   function fire() {
+    // Determine bullet properties based on weapon level and type
+    const weaponConf = WEAPON_UPGRADES[weaponType] || WEAPON_UPGRADES.basic
+    const bulletSpeed = weaponConf.speed || BULLET_SPEED
+    const bulletDamage = weaponConf.damage || 1
+    const spread = weaponConf.spreadAngle || 0
+    const homing = weaponConf.homing || false
+    
     for (const off of [-1.15, 1.15]) {
       const mesh = new THREE.Mesh(boltGeo, boltMat)
       mesh.position.set(state.x + off, state.y, 0.2)
+      
+      // Apply spread if configured
+      let finalX = state.x + off
+      if (spread > 0) {
+        const angle = (Math.random() - 0.5) * spread
+        finalX = state.x + off + Math.cos(angle) * 0.5
+      }
+      
       scene.add(mesh)
-      bullets.push({ mesh, x: state.x + off, y: state.y, z: 0.2 })
+      bullets.push({ 
+        mesh, 
+        x: finalX, 
+        y: state.y, 
+        z: 0.2,
+        damage: bulletDamage,
+        homing: homing
+      })
     }
-    beep({ freq: 720, dur: 0.06, type: 'square', gain: 0.035, slide: 420 })
+    // Beep pitch varies with weapon level
+    const beepFreq = 720 + (weaponLevel - 1) * 20
+    beep({ freq: beepFreq, dur: 0.06, type: 'square', gain: 0.035, slide: 420 })
   }
 
   // ── الأعداء ──────────────────────────────────────────────
@@ -260,9 +294,45 @@ export function createStar3D({ THREE, input, size }) {
       // الشحنات
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i]
-        b.z -= BULLET_SPEED * dt
-        b.mesh.position.z = b.z
-        if (b.z < -110) {
+        // Use stored damage or default
+        const bulletDamage = b.damage || 1
+        // Use homing if configured
+        const targetHoming = b.homing || false
+        
+        // Basic homing logic (simple version)
+        let finalZ = b.z - bulletDamage * 1.2 // Using damage as speed multiplier for simplicity
+        let finalX = b.x
+        let finalY = b.y
+        
+        if (targetHoming && enemies.length > 0) {
+          // Simple homing: target closest enemy
+          let closestEnemy = null
+          let closestDist = Infinity
+          for (const e of enemies) {
+            const dist = Math.hypot(e.group.position.x - b.x, e.group.position.y - b.y)
+            if (dist < closestDist) {
+              closestDist = dist
+              closestEnemy = e
+            }
+          }
+          if (closestEnemy && closestDist < 15) {
+            // Turn towards enemy
+            const targetX = closestEnemy.group.position.x
+            const targetY = closestEnemy.group.position.y
+            const angle = Math.atan2(targetY - b.y, targetX - b.x)
+            finalX = b.x + Math.cos(angle) * 1.0
+            finalY = b.y + Math.sin(angle) * 1.0
+            finalZ = b.z - 1.5 // Faster homing
+          } else {
+            finalZ = b.z - 1.0
+          }
+        } else {
+          finalZ = b.z - (bulletDamage * 1.2 || BULLET_SPEED * 0.02)
+        }
+        
+        b.mesh.position.set(finalX, finalY, finalZ)
+        
+        if (finalZ < -110) {
           scene.remove(b.mesh)
           bullets.splice(i, 1)
         }

@@ -25,8 +25,10 @@ const RIDE_W = HALF_W - 0.8 // أقصى انحراف جانبي
 const SAFE_ZONE = START_X + 78 // أرض مسطحة متصلة في البداية
 const Y_MIN = -6
 const Y_MAX = 11
-const CRASH_TILT = 1.8 // زاوية التحطّم عند الهبوط بالنسبة لميل السطح (راديان)
+const CRASH_TILT = 1.8 // زاوية التحطّم عند الهبوط rispetto لميل السطح (راديان)
 const FLIP_RATE = 9.6
+const TRICK_MULTIPLIER = 1.0 // Multiplier for trick score
+const TRICK_FLASH_DURATION = 1.4
 
 function normAng(a) {
   return Math.atan2(Math.sin(a), Math.cos(a))
@@ -378,10 +380,14 @@ export function createBike3D({ THREE, input, size }) {
       return
     }
     const flips = Math.floor(st.totalRot / (Math.PI * 2) + 0.15)
+    // Apply trick multiplier
+    const effectiveTrickScore = flips * 50 * TRICK_MULTIPLIER
     if (flips > 0) {
-      trickScore += flips * 50
-      trickFlash = 1.4
-      beep({ freq: 720, dur: 0.16, type: 'triangle', gain: 0.06, slide: 320 })
+      trickScore += effectiveTrickScore
+      trickFlash = TRICK_FLASH_DURATION
+      // Different beep based on flip count
+      const beepFreq = 720 + (flips - 1) * 20
+      beep({ freq: beepFreq, dur: 0.16, type: 'triangle', gain: 0.06, slide: 320 })
     } else if (Math.abs(norm) < 0.22) {
       beep({ freq: 210, dur: 0.08, type: 'sine', gain: 0.04 })
     } else {

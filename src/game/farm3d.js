@@ -7,6 +7,13 @@ import { clamp, sfx } from '../lib/game3d'
 
 const SPACING = 2.0
 const FIELD_HALF = 8.2
+// Season affects growth rate and crop appearance
+const SEASON_CONFIG = {
+  'spring': { growthMultiplier: 1.2, leafColor: 0x4ade80, fruitColor: 0xe9538a },
+  'summer': { growthMultiplier: 1.0, leafColor: 0x65c466, fruitColor: 0xf97316 },
+  'autumn': { growthMultiplier: 0.8, leafColor: 0x3f8a45, fruitColor: 0xf59e0b },
+  'winter': { growthMultiplier: 0.5, leafColor: 0x7a5236, fruitColor: 0x2f7a3c }
+}
 
 function plotPos(i) {
   const col = i % FARM_ROWS
@@ -139,8 +146,11 @@ export function createFarm3D({ THREE, input, size }) {
     const s = 0.42 + stage.ratio * 0.85
     group.scale.setScalar(s)
 
-    const leafMat = new THREE.MeshLambertMaterial({ color: conf.leaf })
-    const fruitMat = new THREE.MeshLambertMaterial({ color: conf.fruit })
+    // Apply season-based colors if farm has season info
+    const season = farm.season || 'spring'
+    const seasonConf = SEASON_CONFIG[season]
+    const leafMat = new THREE.MeshLambertMaterial({ color: seasonConf ? seasonConf.leaf : conf.leaf })
+    const fruitMat = new THREE.MeshLambertMaterial({ color: seasonConf ? seasonConf.fruit : conf.fruit })
 
     if (conf.shape === 'leaf') {
       for (let a = 0; a < 4; a++) {
@@ -183,13 +193,22 @@ export function createFarm3D({ THREE, input, size }) {
   function setFarm(next) {
     if (!next) return
     farm = next
+    // Apply season-based ground color
+    const season = farm.season || 'spring'
+    const seasonConf = SEASON_CONFIG[season]
     for (let i = 0; i < plots.length; i++) {
       const tile = farm.tiles[i]
       const p = plots[i]
       if (!tile) continue
-      if (tile.type === 'grass') p.mat.color.setHex(0x3f7a3a)
-      else if (tile.type === 'planted') p.mat.color.setHex(0x5a3a24)
-      else p.mat.color.setHex(0x4a3020)
+      // Use season-based colors
+      if (tile.type === 'grass') {
+        p.mat.color.setHex(seasonConf ? 
+          { spring: 0x4ade80, summer: 0x6b3a5a, autumn: 0x2f6b3a, winter: 0x14382a }[season] : 0x3f7a3a)
+      } else if (tile.type === 'planted') {
+        p.mat.color.setHex(0x5a3a24)
+      } else {
+        p.mat.color.setHex(0x4a3020)
+      }
       p.water.visible = !!tile.watered
       p.base.position.y = tile.type === 'planted' ? 0.12 : 0.09
       buildCrop(p.crop, tile)

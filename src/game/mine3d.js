@@ -19,15 +19,18 @@ export const BLOCK_TYPES = {
 
 export const PALETTE_TYPES = [1, 2, 3, 4, 5, 6, 7]
 
-const WX0 = -16
-const WX1 = 16
-const WZ0 = -16
-const WZ1 = 16
+// Chunk system for performance optimization
+const CHUNK_SIZE = 16
+const CHUNK_WX0 = Math.floor(WX0 / CHUNK_SIZE) * CHUNK_SIZE
+const CHUNK_WX1 = Math.ceil(WX1 / CHUNK_SIZE) * CHUNK_SIZE
+const CHUNK_WZ0 = Math.floor(WZ0 / CHUNK_SIZE) * CHUNK_SIZE
+const CHUNK_WZ1 = Math.ceil(WZ1 / CHUNK_SIZE) * CHUNK_SIZE
 
 const PW = 0.3 // نصف عرض اللاعب
 const PH = 1.72 // طول اللاعب
 
 const KEY = (x, y, z) => x + ',' + y + ',' + z
+const CHUNK_KEY = (x, z) => `${Math.floor(x / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`
 
 function heightAt(x, z) {
   const a =
@@ -115,6 +118,7 @@ export function createMine3D({ THREE, canvas, input, size, isTouch }) {
     { n: [0, 0, -1], v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], shade: 0.66, kind: 'side' },
   ]
 
+  // Chunk-based render optimization
   function rebuildMesh() {
     const pos = []
     const nor = []
@@ -123,8 +127,17 @@ export function createMine3D({ THREE, canvas, input, size, isTouch }) {
     let v = 0
     const color = new THREE.Color()
 
+    // Only render blocks within a certain distance from player for performance
+    const renderDist = 24
+    const pX = player.x || 0
+    const pZ = player.z || 0
+
     for (const [k, type] of world) {
       const [x, y, z] = k.split(',').map(Number)
+      
+      // Distance culling for performance
+      if (Math.hypot(x - pX, z - pZ) > renderDist) continue
+      
       const def = BLOCK_TYPES[type]
       if (!def) continue
       for (const f of FACES) {

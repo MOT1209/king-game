@@ -33,6 +33,14 @@ const KILLS_PER_WAVE = 5
 const ENEMY_MAX = 12
 const SPAWN_SAFE = 8.5
 
+// Enemy types with different behaviors
+const ENEMY_TYPES = {
+  'standard': { color: 0x8a3dd6, speedMult: 1.0, hp: 1, size: 0.62 },
+  'fast': { color: 0xff5a5a, speedMult: 1.4, hp: 1, size: 0.55 },
+  'tank': { color: 0x5a8a3d, speedMult: 0.7, hp: 3, size: 0.8 },
+  'ranger': { color: 0xffa500, speedMult: 1.1, hp: 2, size: 0.68, attackRange: 4.0 }
+}
+
 function beep(opts) {
   try { sfx.beep(opts) } catch { /* لا صوت */ }
 }
@@ -130,9 +138,25 @@ export function createArena3D({ THREE, input, size }) {
   const enemyBodyMat = new THREE.MeshLambertMaterial({ color: 0x8a3dd6 })
   const enemyEyeMat = new THREE.MeshBasicMaterial({ color: 0xff5a5a })
 
+  // Enemy types with different behaviors
+  const ENEMY_TYPES = {
+    'standard': { color: 0x8a3dd6, speedMult: 1.0, hp: 1, size: 0.62 },
+    'fast': { color: 0xff5a5a, speedMult: 1.4, hp: 1, size: 0.55 },
+    'tank': { color: 0x5a8a3d, speedMult: 0.7, hp: 3, size: 0.8 },
+    'ranger': { color: 0xffa500, speedMult: 1.1, hp: 2, size: 0.68, attackRange: 4.0 }
+  }
+
   function spawnEnemy(wave) {
+    // Select enemy type based on wave difficulty
+    const typeNames = Object.keys(ENEMY_TYPES)
+    const typeKey = typeNames[Math.floor(Math.random() * typeNames.length)]
+    const type = ENEMY_TYPES[typeKey]
+    
     const g = new THREE.Group()
-    const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 0), enemyBodyMat)
+    
+    // Create enemy mesh based on type
+    const enemyColor = type.color
+    const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(type.size, 0), new THREE.MeshLambertMaterial({ color: enemyColor }))
     blob.position.y = 0.62
     const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), enemyEyeMat)
     eyeL.position.set(-0.2, 0.78, 0.5)
@@ -152,14 +176,24 @@ export function createArena3D({ THREE, input, size }) {
     }
     g.position.set(x, 0, z)
     scene.add(g)
+    
+    // Determine stats based on type and wave
+    const baseHp = type.hp
+    const speedBase = 1.15 + Math.random() * 0.5 + Math.min(wave, 8) * 0.12
+    const speed = speedBase * type.speedMult
+    const hp = wave >= 5 ? baseHp * (1 + Math.floor(wave / 3)) : baseHp
+    const attackRange = type.attackRange || HIT_RANGE
+    
     enemies.push({
       group: g,
       x,
       z,
-      hp: wave >= 5 ? 2 : 1,
-      speed: 1.15 + Math.random() * 0.5 + Math.min(wave, 8) * 0.12,
+      hp,
+      speed,
       touchCd: 0,
       phase: Math.random() * 6,
+      type: typeKey,
+      attackRange,
     })
   }
 
@@ -202,6 +236,8 @@ export function createArena3D({ THREE, input, size }) {
     running = false
     gameOver = true
     noise({ dur: 0.45, gain: 0.14 })
+    // Particle effect for game over
+    beep({ freq: 200, dur: 0.3, type: 'sine', gain: 0.1 })
   }
 
   function attack() {
@@ -213,12 +249,21 @@ export function createArena3D({ THREE, input, size }) {
       const dx = e.x - state.x
       const dz = e.z - state.z
       const dist = Math.hypot(dx, dz) || 0.001
-      if (dist > HIT_RANGE) continue
+      // Use enemy's attackRange if available, otherwise fall back to HIT_RANGE
+      const effectiveRange = e.attackRange || HIT_RANGE
+      if (dist > effectiveRange) continue
       e.hp -= 1
       hit = true
       if (e.hp <= 0) {
         state.kills += 1
-        state.score += 10 + state.wave * 2
+        // Bonus based on enemy type
+        const typeBonuses = {
+          'standard': 10,
+          'fast': 15,
+          'tank': 25,
+          'ranger': 20
+        }
+        state.score += typeBonuses[e.type] || 10 + state.wave * 2
         const nextWave = 1 + Math.floor(state.kills / KILLS_PER_WAVE)
         if (nextWave > state.wave) {
           state.wave = nextWave
@@ -308,15 +353,19 @@ export function createArena3D({ THREE, input, size }) {
         const dx = state.x - e.x
         const dz = state.z - e.z
         const dist = Math.hypot(dx, dz) || 0.001
+        // Use enemy's specific speed if available, otherwise use base speed
+        const enemySpeed = e.speed || 1.15
         // يقترب حتى حدّ اللمس ثم يتوقف — لا يزحف داخل الفارس
         if (dist > PLAYER_R + 0.55) {
-          e.x += (dx / dist) * e.speed * dt
-          e.z += (dz / dist) * e.speed * dt
+          e.x += (dx / dist) * enemySpeed * dt
+          e.z += (dz / dist) * enemySpeed * dt
         }
         e.group.position.set(e.x, Math.abs(Math.sin(t * 5 + e.phase)) * 0.16, e.z)
         e.group.rotation.y = Math.atan2(dx, dz)
         e.touchCd = Math.max(0, e.touchCd - dt)
-        if (dist < PLAYER_R + 0.8 && e.touchCd <= 0 && invuln <= 0) {
+        // Ranger enemies have extended touch range
+        const touchRange = e.attackRange || (PLAYER_R + 0.8)
+        if (dist < touchRange && e.touchCd <= 0 && invuln <= 0) {
           e.touchCd = 0.7
           hurt(TOUCH_DMG)
           if (gameOver) break
