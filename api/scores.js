@@ -23,6 +23,7 @@ export default async function handler(req, res) {
   const body = parseBody(req)
   const game = String(body.game || '').slice(0, 32)
   const score = Math.round(Number(body.score) || 0)
+  // eslint-disable-next-line no-control-regex
   const playerName = String(body.playerName || 'Player').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18) || 'Player'
   const limit = LIMITS[game]
   if (!limit) return res.status(400).json({ error: 'Invalid game id' })

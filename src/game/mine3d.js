@@ -21,6 +21,10 @@ export const PALETTE_TYPES = [1, 2, 3, 4, 5, 6, 7]
 
 // Chunk system for performance optimization
 const CHUNK_SIZE = 16
+const WX0 = -16
+const WX1 = 16
+const WZ0 = -16
+const WZ1 = 16
 const CHUNK_WX0 = Math.floor(WX0 / CHUNK_SIZE) * CHUNK_SIZE
 const CHUNK_WX1 = Math.ceil(WX1 / CHUNK_SIZE) * CHUNK_SIZE
 const CHUNK_WZ0 = Math.floor(WZ0 / CHUNK_SIZE) * CHUNK_SIZE

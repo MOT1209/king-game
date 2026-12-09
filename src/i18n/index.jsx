@@ -75,7 +75,7 @@ export function LanguageProvider({ children }) {
     setAuto(false)
   }, [])
 
-  const useDeviceLang = useCallback(() => {
+  const applyDeviceLang = useCallback(() => {
     try {
       localStorage.removeItem(STORAGE_KEY)
     } catch {
@@ -113,10 +113,10 @@ export function LanguageProvider({ children }) {
       label: LANG_LABEL[lang] || lang,
       short: LANG_SHORT[lang] || String(lang).toUpperCase(),
       setLang,
-      useDeviceLang,
+      applyDeviceLang,
       t,
     }),
-    [lang, auto, setLang, useDeviceLang, t],
+    [lang, auto, setLang, applyDeviceLang, t],
   )
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>

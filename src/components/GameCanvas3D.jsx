@@ -219,7 +219,7 @@ export default function GameCanvas3D({
       if (renderer) renderer.dispose()
       releaseSound()
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   const containerStyle = mode === 'fullscreen'
     ? { position: 'fixed', inset: 0, overflow: 'hidden', backgroundColor: '#000', touchAction: 'none', zIndex: 0, ...style }

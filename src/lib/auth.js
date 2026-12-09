@@ -199,7 +199,9 @@ export const auth = {
 
   async getToken() {
     try {
-      const { data } = await getSupabase()?.auth.getSession()
+      const sb = getSupabase()
+      if (!sb) return null
+      const { data } = await sb.auth.getSession()
       return data?.session?.access_token || null
     } catch {
       return null

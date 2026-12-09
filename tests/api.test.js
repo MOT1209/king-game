@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
+import data from '../api/app/[id]/data.js'
+import upload from '../api/app/[id]/storage/upload.js'
+import file from '../api/file.js'
+import scores from '../api/scores.js'
+import play from '../api/games-play.js'
+import { getAuthUser } from '../api/_lib/auth.js'
+
+let ipN = 0
+async function call(handler, { method = 'POST', body, headers = {}, query = {} }) {
+  const res = {
+    code: 200, out: undefined,
+    setHeader() {}, status(c) { this.code = c; return this },
+    json(o) { this.out = o; return this }, end(o) { this.out = o; return this }, send(o) { this.out = o; return this },
+  }
+  // a fresh IP per call keeps the rate limiter out of unrelated assertions
+  await handler({ method, body, headers, query, socket: { remoteAddress: `10.0.0.${++ipN}` } }, res)
+  return res
+}
+const d = (body, headers = {}) => call(data, { body, headers })
+const A = { 'x-whacka-uid': 'guestAAAAAA' }
+const B = { 'x-whacka-uid': 'guestBBBBBB' }
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+
+test('guest data is private to the device', async () => {
+  await d({ action: 'upsert', collection: 'scores', id: 'moto', data: { best: 5 } }, A)
+  assert.equal((await d({ action: 'get', collection: 'scores', id: 'moto' }, A)).out.best, 5)
+  assert.equal((await d({ action: 'get', collection: 'scores', id: 'moto' }, B)).out, null)
+})
+
+test('writes need an identity; shared writes need a signed-in user', async () => {
+  assert.equal((await d({ action: 'insert', collection: 'x', data: {} })).code, 401)
+  assert.equal((await d({ action: 'insertShared', collection: 'posts', data: {} }, A)).code, 401)
+})
+
+test('bad collection names and client-set _createdBy are rejected', async () => {
+  assert.equal((await d({ action: 'select', collection: '../x' }, A)).code, 400)
+  const r = await d({ action: 'insert', collection: 'c', data: { _createdBy: 'evil', n: 1 } }, A)
+  assert.equal('_createdBy' in r.out, false)
+})
+
+test('upload requires sign-in; file ids are validated', async () => {
+  assert.equal((await call(upload, {})).code, 401)
+  assert.equal((await call(file, { method: 'GET', query: { id: '../../x' } })).code, 400)
+})
+
+test('JWT verification fails closed', async () => {
+  delete process.env.SUPABASE_JWT_SECRET
+  delete process.env.SUPABASE_URL; delete process.env.VITE_SUPABASE_URL
+  const payload = { sub: 'u1', exp: 9999999999 }
+  const head = `${b64({ alg: 'HS256' })}.${b64(payload)}`
+  const bearer = (t) => ({ headers: { authorization: `Bearer ${t}` } })
+  assert.equal(await getAuthUser(bearer(`${head}.x`)), null) // nothing configured
+  process.env.SUPABASE_JWT_SECRET = 's3cret'
+  assert.equal(await getAuthUser(bearer(`${head}.bad`)), null)
+  assert.equal(await getAuthUser(bearer(`${b64({ alg: 'none' })}.${b64(payload)}.`)), null)
+  const sig = createHmac('sha256', 's3cret').update(head).digest('base64url')
+  assert.equal((await getAuthUser(bearer(`${head}.${sig}`))).id, 'u1')
+})
+
+test('scores need a signed play session and plausible values', async () => {
+  process.env.SUPABASE_URL = 'http://db.test'
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'k'
+  const realFetch = globalThis.fetch
+  const realNow = Date.now
+  globalThis.fetch = async (u) => {
+    if (String(u).includes('increment_play')) return { ok: true, json: async () => 7 }
+    if (String(u).includes('game_results')) return { ok: true, json: async () => [{ id: '1', created_at: '2026-01-01' }] }
+    return { ok: false, text: async () => '', json: async () => ({}) }
+  }
+  try {
+    const p = await call(play, { body: { game: 'moto' } })
+    assert.ok(p.out.token)
+    const sc = (body) => call(scores, { body })
+    assert.equal((await sc({ game: 'moto', score: 100 })).code, 400) // no token
+    assert.equal((await sc({ game: 'moto', score: 100, token: p.out.token })).code, 400) // too fast
+    Date.now = () => realNow() + 60_000
+    assert.equal((await sc({ game: 'moto', score: 5000, token: p.out.token })).code, 200)
+    assert.equal((await sc({ game: 'moto', score: 999999, token: p.out.token })).code, 400) // implausible
+    assert.equal((await sc({ game: 'star', score: 100, token: p.out.token })).code, 400) // wrong game
+    assert.equal((await sc({ game: 'moto', score: 100, token: `${p.out.token.slice(0, -2)}aa` })).code, 400) // tampered
+  } finally {
+    globalThis.fetch = realFetch
+    Date.now = realNow
+    delete process.env.SUPABASE_URL
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY
+  }
+})
