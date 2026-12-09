@@ -4,7 +4,7 @@
  */
 
 /** King Game brand assets — local first, no third-party host dependency. */
-export const LOGO_IMG = '/icon-512.png'
+export const LOGO_IMG = '/logo.svg'
 
 export const HERO_IMG = '/icon-512.png'
 
