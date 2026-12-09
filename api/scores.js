@@ -50,6 +50,13 @@ export default async function handler(req, res) {
   if (used > MAX_SUBMITS_PER_TOKEN) return res.status(429).json({ error: 'Too many scores for this session' })
 
   const user = await getAuthUser(req)
+  if (user) {
+    // A suspended account keeps playing but its scores are not recorded.
+    try {
+      const p = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${user.id}&select=suspended`, { headers })
+      if (p.ok && (await p.json())?.[0]?.suspended) return res.status(403).json({ error: 'This account is suspended' })
+    } catch {}
+  }
   const duration = Math.round(elapsed / 1000) // measured by the server, not claimed by the client
   const row = { game_id: game, score, player_name: playerName, user_id: user?.id || null, duration_seconds: duration, metadata: {} }
   const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/game_results`, {

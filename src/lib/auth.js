@@ -64,6 +64,8 @@ function toUser(sbUser, profile = null) {
       (sbUser.email ? sbUser.email.split('@')[0] : 'Player'),
     avatarUrl: profile?.avatar_url || sbUser.user_metadata?.avatar_url || null,
     role: profile?.role || 'user',
+    permissions: (profile && profile.permissions) || {},
+    suspended: !!profile?.suspended,
   }
 }
 
