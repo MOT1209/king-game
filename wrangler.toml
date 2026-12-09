@@ -12,6 +12,6 @@ run_worker_first = ["/api/*"]
 
 [vars]
 # Production URL of the Vercel project that serves /api.
-API_ORIGIN = "https://king-game-mot1209s-projects.vercel.app"
+API_ORIGIN = "https://king-game-wep.vercel.app"
 # Optional secret PROXY_KEY (wrangler secret / dashboard): when it matches the
 # Vercel env var of the same name, the API rate-limits by the real player IP.
