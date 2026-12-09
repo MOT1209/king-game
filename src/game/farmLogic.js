@@ -163,6 +163,10 @@ export function endDay(farm) {
     }
   }
   if (weather === 'rain') tiles = tiles.map((tile) => (tile.type === 'planted' ? { ...tile, watered: true } : tile))
+  // Debug: log season change
+  if (newSeason !== farm.season) {
+    console.log('Season changed from', farm.season, 'to', newSeason)
+  }
   return {
     farm: { ...farm, day: farm.day + 1, season: newSeason, weather, tiles },
     code: weather === 'rain' ? 'newDayRain' : 'newDaySun',
