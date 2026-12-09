@@ -29,7 +29,10 @@ try {
   if (oauthReturn) {
     // A refused or failed sign-in comes back as "#error=…&error_description=…".
     const h = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-    oauthError = String(h.get('error_description') || h.get('error') || '').slice(0, 200)
+    let raw = String(h.get('error_description') || h.get('error') || '')
+    // Supabase encodes the text twice ("code%3A …"), so decode once more when that is safe.
+    try { raw = decodeURIComponent(raw.replace(/\+/g, ' ')) } catch {}
+    oauthError = raw.slice(0, 200)
   }
 } catch {}
 function finishOAuthReturn(signedIn) {
