@@ -27,6 +27,11 @@ export function cors(req, res, { methods = 'GET, POST, OPTIONS', headers = 'Cont
 }
 
 export function clientIp(req) {
+  // Requests proxied by the kinggame.dpdns.org Worker carry the player's IP,
+  // trusted only with the shared PROXY_KEY.
+  const key = process.env.PROXY_KEY
+  const proxied = String(req.headers?.['x-kg-client-ip'] || '').trim()
+  if (key && proxied && req.headers?.['x-kg-proxy-key'] === key) return proxied
   const xf = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim()
   return xf || req.socket?.remoteAddress || 'unknown'
 }

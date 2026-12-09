@@ -1,7 +1,17 @@
 name = "king-game-wep"
+main = "worker/index.js"
 compatibility_date = "2025-01-01"
 
 # Static assets (the Vite build). Single-page-app fallback replaces public/_redirects.
+# /api/* goes to the Worker first, which forwards it to the Vercel functions.
 [assets]
 directory = "./dist"
+binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[vars]
+# Production URL of the Vercel project that serves /api.
+API_ORIGIN = "https://king-game-mot1209s-projects.vercel.app"
+# Optional secret PROXY_KEY (wrangler secret / dashboard): when it matches the
+# Vercel env var of the same name, the API rate-limits by the real player IP.
