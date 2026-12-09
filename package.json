@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "lint": "eslint src api",
     "test": "node --test tests/*.test.js",
-    "deploy": "wrangler pages deploy dist"
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",

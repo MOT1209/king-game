@@ -59,7 +59,7 @@ Vercel هو النشر الأساسي لأن الـ API يعيش هناك. GitHu
 عيّن متغيّر المستودع `VITE_API_BASE` إلى عنوان نشر Vercel (النطاق مسموح مسبقًا في CORS).
 
 > Vercel Hobby يسمح بـ 12 دالة كحد أقصى؛ لذلك دُمجت المسارات الشكلية القديمة (`badge`/`session`/`gate`/`files`) في `api/app/[id]/[...slug].js` (9 دوال حاليًا).
-> إعداد Cloudflare (`wrangler.toml`, `npm run deploy`) محفوظ كما كان لمن يستخدمه.
+> Cloudflare Workers: `wrangler.toml` يخدم مجلد `dist` عبر `[assets]` (مع fallback للـ SPA)، وأمر النشر اليدوي `npm run deploy`. الواجهة فقط؛ الـ API يعمل على Vercel.
 
 ## King SDK (ألعاب المطوّرين)
 المطوّر يرفع ملف HTML أو رابط https من صفحة `/dev`، وتُشغَّل اللعبة داخل iframe معزول (ملف: بلا `allow-same-origin`؛ رابط: بأصله فقط، وأي رابط على نطاق الموقع نفسه يُعزل أيضًا).
