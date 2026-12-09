@@ -54,6 +54,9 @@ npm run dev                  # http://localhost:5173
 Vercel هو النشر الأساسي لأن الـ API يعيش هناك. GitHub Pages يخدم الواجهة فقط؛ لتعمل لوحة الصدارة عليه
 عيّن متغيّر المستودع `VITE_API_BASE` إلى عنوان نشر Vercel (النطاق مسموح مسبقًا في CORS).
 
+> Vercel Hobby يسمح بـ 12 دالة كحد أقصى؛ لذلك دُمجت المسارات الشكلية القديمة (`badge`/`session`/`gate`/`files`) في `api/app/[id]/[...slug].js` (9 دوال حاليًا).
+> إعداد Cloudflare (`wrangler.toml`, `npm run deploy`) محفوظ كما كان لمن يستخدمه.
+
 ## الأمان (ملخص)
 
 - التحقق من JWT يفشل مغلقًا؛ لا يُقبل توكن غير موثّق.
