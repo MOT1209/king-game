@@ -2,6 +2,8 @@
 
 منصة ألعاب عربية (RTL): 5 ألعاب ثلاثية الأبعاد، لوحة صدارة، حسابات، لوحة إدارة، وPWA قابل للتثبيت.
 
+**النطاق الرسمي:** https://kinggame.dpdns.org/
+
 **النسخة التجريبية (ثابتة):** https://mot1209.github.io/king-game/
 
 ## التقنيات
@@ -49,7 +51,7 @@ npm run dev                  # http://localhost:5173
 3. تسجيل الدخول (Supabase → Authentication): فعّل مزوّد **Email**، واضبط **Site URL** وRedirect URLs على نطاق موقعك.
    إن فعّلت «Confirm email» فسيرى المستخدم رسالة «افتح رابط التأكيد ثم سجّل الدخول» بعد التسجيل.
    **استعادة كلمة المرور:** زر «نسيت كلمة المرور؟» يرسل رابطًا يعيد المستخدم إلى `<موقعك>/?recovery=1` ثم إلى صفحة `/#/reset-password`.
-   أضف نطاق موقعك (مثل `https://your-site.vercel.app/**`) إلى **Redirect URLs** وإلا رفضها Supabase، وعدّل قالب بريد «Reset Password» إن أردت.
+   أضف نطاق موقعك (مثل `https://kinggame.dpdns.org/**`) إلى **Redirect URLs** وإلا رفضها Supabase، وعدّل قالب بريد «Reset Password» إن أردت.
 4. اختياري: `VITE_PROJECT_ID` (افتراضي `king-game`)، و`ALLOWED_ORIGINS` لأي نطاق آخر يستدعي الـ API من متصفح.
 
 > لا تضع مفاتيح الخادم (`SERVICE_ROLE`، `JWT_SECRET`) في متغيرات تبدأ بـ `VITE_`.
@@ -59,6 +61,12 @@ Vercel هو النشر الأساسي لأن الـ API يعيش هناك. GitHu
 عيّن متغيّر المستودع `VITE_API_BASE` إلى عنوان نشر Vercel (النطاق مسموح مسبقًا في CORS).
 
 > Vercel Hobby يسمح بـ 12 دالة كحد أقصى؛ لذلك دُمجت المسارات الشكلية القديمة (`badge`/`session`/`gate`/`files`) في `api/app/[id]/[...slug].js` (9 دوال حاليًا).
+### النطاق الرسمي `kinggame.dpdns.org`
+لتعمل الواجهة والـ API على هذا النطاق:
+- **Supabase:** اجعل **Site URL** = `https://kinggame.dpdns.org`، وأضف `https://kinggame.dpdns.org/**` إلى **Redirect URLs**.
+- **Vercel (الـ API):** عيّن `APP_URL=https://kinggame.dpdns.org` (أو أضفه إلى `ALLOWED_ORIGINS`)، وإلا رفض الـ API طلبات المتصفح (CORS) من هذا النطاق.
+- **Cloudflare (إن كان النطاق يشير إليه):** أضف في Build variables: `VITE_API_BASE` (عنوان Vercel)، `VITE_SUPABASE_URL`، `VITE_SUPABASE_ANON_KEY`، `VITE_APP_URL=https://kinggame.dpdns.org`، ثم أعد البناء.
+
 > Cloudflare Workers: `wrangler.toml` يخدم مجلد `dist` عبر `[assets]` (مع fallback للـ SPA)، وأمر النشر اليدوي `npm run deploy`. الواجهة فقط؛ الـ API يعمل على Vercel.
 
 ## King SDK (ألعاب المطوّرين)
