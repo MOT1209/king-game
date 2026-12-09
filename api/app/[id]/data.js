@@ -1,24 +1,77 @@
+// Generic collection API used by the client db SDK.
+//
+// Security model:
+//  - Private actions (select/insert/update/...) are scoped to the caller:
+//    a verified user id, or the anonymous device id for guests. One caller can
+//    never read or touch another caller's rows.
+//  - *Shared actions read public shared collections, but writes need a verified
+//    user. A shared row can only be changed by its creator or an admin;
+//    _createdBy is always set by the server, never taken from the request.
+//  - Collection names, body size, batch size, rows per collection and request
+//    rate are bounded.
 import { storeGet as kvGet, storeSet as kvSet } from '../../_lib/store.js'
+import { getAuthUser, isAdminUser } from '../../_lib/auth.js'
+import { cors, clientIp, rateLimited, parseBody } from '../../_lib/guard.js'
 
-const COLLECTIONS_KEY = (name) => `kg:col:${name}`
+const NAME_RE = /^[A-Za-z0-9_.-]{1,64}$/
+const UID_RE = /^[A-Za-z0-9:_-]{6,128}$/
+const MAX_ROWS = 2000
+const MAX_RECORD_BYTES = 64 * 1024
+const MAX_BATCH = 50
+const MAX_LIMIT = 1000
+const DANGEROUS = new Set(['__proto__', 'constructor', 'prototype'])
 
-async function readCol(name) {
-  const v = await kvGet(COLLECTIONS_KEY(name))
-  return Array.isArray(v) ? v : []
+class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status }
 }
 
-async function writeCol(name, rows) {
-  await kvSet(COLLECTIONS_KEY(name), rows)
+// Serialises read-modify-write cycles per key inside one instance so two
+// concurrent writes cannot overwrite each other. (Across instances the store is
+// still last-write-wins; a row-per-record table is the long-term fix.)
+const LOCKS = globalThis.__KG_LOCKS || (globalThis.__KG_LOCKS = new Map())
+async function withLock(key, fn) {
+  const prev = LOCKS.get(key) || Promise.resolve()
+  let release
+  const next = new Promise((r) => { release = r })
+  const chain = prev.then(() => next)
+  LOCKS.set(key, chain)
+  await prev
+  try { return await fn() } finally {
+    release()
+    if (LOCKS.get(key) === chain) LOCKS.delete(key)
+  }
+}
+
+const colKey = (name, owner) => (owner ? `kg:col:${name}:${owner}` : `kg:col:${name}`)
+
+async function readCol(key) {
+  const v = await kvGet(key)
+  return Array.isArray(v) ? v : []
+}
+async function writeCol(key, rows) {
+  if (rows.length > MAX_ROWS) throw new HttpError(413, 'Collection is full')
+  await kvSet(key, rows)
 }
 
 function now() { return new Date().toISOString() }
-function genId() { return 'r_' + Math.random().toString(36).slice(2) + Date.now().toString(36) }
+function genId() { return 'r_' + globalThis.crypto.randomUUID().replace(/-/g, '') }
+
+function clean(data) {
+  const out = {}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return out
+  for (const [k, v] of Object.entries(data)) {
+    if (DANGEROUS.has(k) || k.startsWith('_') || k === 'id') continue
+    out[k] = v
+  }
+  if (JSON.stringify(out).length > MAX_RECORD_BYTES) throw new HttpError(413, 'Record too large')
+  return out
+}
 
 function applyFilters(rows, filters) {
   if (!filters || typeof filters !== 'object') return rows
   return rows.filter((r) => {
     for (const [k, v] of Object.entries(filters)) {
-      if (v === undefined) continue
+      if (v === undefined || DANGEROUS.has(k)) continue
       if (v && typeof v === 'object' && !Array.isArray(v)) {
         const val = r[k]
         if ('gte' in v && !(val >= v.gte)) return false
@@ -28,230 +81,193 @@ function applyFilters(rows, filters) {
         if ('ne' in v && val === v.ne) return false
         if ('in' in v && !(Array.isArray(v.in) && v.in.includes(val))) return false
         if ('between' in v && !(Array.isArray(v.between) && val >= v.between[0] && val <= v.between[1])) return false
-      } else {
-        if (r[k] !== v) return false
-      }
+      } else if (r[k] !== v) return false
     }
     return true
   })
 }
 
 function applyOrder(rows, order) {
-  if (!order) return rows
+  if (!order || typeof order !== 'string') return rows
   const desc = order.startsWith('-')
   const field = desc ? order.slice(1) : order
+  if (DANGEROUS.has(field)) return rows
   const sorted = [...rows].sort((a, b) => {
     const va = a[field], vb = b[field]
     if (va == null && vb == null) return 0
     if (va == null) return 1
     if (vb == null) return -1
-    if (va < vb) return -1
-    if (va > vb) return 1
-    return 0
+    return va < vb ? -1 : va > vb ? 1 : 0
   })
   return desc ? sorted.reverse() : sorted
 }
 
 function applyLimit(rows, limit, offset) {
-  const off = Number(offset) || 0
-  const lim = limit == null ? rows.length : Number(limit)
+  const off = Math.max(0, Number(offset) || 0)
+  const lim = Math.min(MAX_LIMIT, limit == null ? MAX_LIMIT : Math.max(0, Number(limit) || 0))
   return rows.slice(off, off + lim)
 }
 
+function visible(rows) {
+  const t = Date.now()
+  return rows.filter((r) => !r._expiresAt || Date.parse(r._expiresAt) > t)
+}
+
 async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Whacka-RT, X-Whacka-Live')
-  if (req.method === 'OPTIONS') { res.status(204).end(); return }
+  if (cors(req, res, { methods: 'POST, OPTIONS', headers: 'Content-Type, Authorization, X-Whacka-UID, X-Whacka-RT, X-Whacka-Live' })) return
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  if (rateLimited(`data:${clientIp(req)}`, 240, 60_000)) return res.status(429).json({ error: 'Too many requests' })
 
-  if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed' })
-    return
-  }
-
-  let body = req.body
-  if (typeof body === 'string') { try { body = JSON.parse(body) } catch { body = {} } }
-  body = body || {}
-  const { action } = body
+  const body = parseBody(req)
+  const action = String(body.action || '')
   const collection = body.collection
+  const shared = action.endsWith('Shared')
+  const base = shared ? action.slice(0, -6) : action
 
   try {
-    if (action === 'select' || action === 'selectShared') {
-      let rows = await readCol(collection)
-      rows = applyFilters(rows, body.filters || {})
-      rows = applyOrder(rows, body.order)
-      rows = applyLimit(rows, body.limit, body.offset)
-      res.status(200).json(rows)
-      return
+    const noCollection = ['liveChannels', 'history', 'checkSecret', 'readSecret', 'setSecret', 'clearSecret', 'migrateSharedToGroup', 'batch']
+    if (!noCollection.includes(action) && !NAME_RE.test(String(collection || ''))) {
+      throw new HttpError(400, 'Invalid collection')
     }
 
-    if (action === 'get' || action === 'getShared') {
-      const rows = await readCol(collection)
-      const row = rows.find((r) => r.id === body.id) || null
-      res.status(200).json(row)
-      return
-    }
+    // Identity: verified user, else the anonymous device id (private data only).
+    const user = await getAuthUser(req)
+    const uidHeader = String(req.headers['x-whacka-uid'] || '')
+    const guest = UID_RE.test(uidHeader) ? `g:${uidHeader}` : null
+    const owner = user ? `u:${user.id}` : guest
 
-    if (action === 'insert' || action === 'insertShared') {
-      const rows = await readCol(collection)
-      const id = body.id || genId()
-      const record = { id, ...(body.data || {}), _createdAt: now(), _updatedAt: now() }
-      if (body.expiresAt) record._expiresAt = body.expiresAt
-      if (action.endsWith('Shared')) record._createdBy = body._createdBy || null
-      const idx = rows.findIndex((r) => r.id === id)
-      if (idx >= 0) rows[idx] = record; else rows.push(record)
-      await writeCol(collection, rows)
-      res.status(200).json(record)
-      return
-    }
-
-    if (action === 'insertMany' || action === 'insertManyShared') {
-      const rows = await readCol(collection)
-      const input = Array.isArray(body.rows) ? body.rows : []
-      const idField = body.idField
-      const inserted = []
-      for (const r of input) {
-        const id = idField && r[idField] != null ? String(r[idField]) : genId()
-        const record = { id, ...r, _createdAt: now(), _updatedAt: now() }
-        if (body.expiresAt) record._expiresAt = body.expiresAt
-        if (action.endsWith('Shared')) record._createdBy = body._createdBy || null
-        const idx = rows.findIndex((x) => x.id === id)
-        if (idx >= 0) rows[idx] = record; else rows.push(record)
-        inserted.push(record)
-      }
-      await writeCol(collection, rows)
-      res.status(200).json(inserted)
-      return
-    }
-
-    if (action === 'update' || action === 'updateShared') {
-      const rows = await readCol(collection)
-      const idx = rows.findIndex((r) => r.id === body.id)
-      if (idx < 0) { res.status(200).json({ updated: false }); return }
-      rows[idx] = { ...rows[idx], ...(body.data || {}), _updatedAt: now() }
-      await writeCol(collection, rows)
-      res.status(200).json(rows[idx])
-      return
-    }
-
-    if (action === 'delete' || action === 'deleteShared') {
-      const rows = await readCol(collection)
-      const idx = rows.findIndex((r) => r.id === body.id)
-      if (idx < 0) { res.status(200).json({ deleted: false }); return }
-      rows.splice(idx, 1)
-      await writeCol(collection, rows)
-      res.status(200).json({ deleted: true })
-      return
-    }
-
-    if (action === 'upsert' || action === 'upsertShared') {
-      const rows = await readCol(collection)
-      const id = body.id
-      if (!id) { res.status(400).json({ error: 'id required' }); return }
-      const idx = rows.findIndex((r) => r.id === id)
-      const record = { ...(idx >= 0 ? rows[idx] : {}), ...(body.data || {}), id, _updatedAt: now() }
-      if (idx < 0) record._createdAt = now()
-      if (body.expiresAt) record._expiresAt = body.expiresAt
-      if (action.endsWith('Shared') && !record._createdBy) record._createdBy = body._createdBy || null
-      if (idx >= 0) rows[idx] = record; else rows.push(record)
-      await writeCol(collection, rows)
-      res.status(200).json(record)
-      return
-    }
-
-    if (action === 'count' || action === 'countShared') {
-      const rows = await readCol(collection)
-      const filtered = applyFilters(rows, body.filters || {})
-      res.status(200).json({ count: filtered.length })
-      return
-    }
-
-    if (action === 'sum' || action === 'sumShared') {
-      const rows = await readCol(collection)
-      const filtered = applyFilters(rows, body.filters || {})
-      const field = body.field
-      const total = filtered.reduce((acc, r) => acc + (Number(r[field]) || 0), 0)
-      res.status(200).json({ sum: total, value: total })
-      return
-    }
-
-    if (action === 'avg' || action === 'avgShared') {
-      const rows = await readCol(collection)
-      const filtered = applyFilters(rows, body.filters || {})
-      const field = body.field
-      const total = filtered.reduce((acc, r) => acc + (Number(r[field]) || 0), 0)
-      const avg = filtered.length ? total / filtered.length : 0
-      res.status(200).json({ avg, value: avg })
-      return
-    }
-
-    if (action === 'search' || action === 'searchShared') {
-      const rows = await readCol(collection)
-      const q = String(body.query || '').toLowerCase()
-      const filtered = rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q))
-      const limited = applyLimit(applyOrder(filtered, body.order), body.limit, body.offset)
-      res.status(200).json(limited)
-      return
-    }
+    if (action === 'liveChannels' || action === 'history') return res.status(200).json([])
+    if (action === 'checkSecret' || action === 'readSecret') return res.status(200).json(null)
+    if (['setSecret', 'clearSecret', 'migrateSharedToGroup'].includes(action)) return res.status(403).json({ error: 'Not supported' })
 
     if (action === 'batch') {
-      const ops = Array.isArray(body.ops) ? body.ops : []
+      if (!owner) throw new HttpError(401, 'Identity required')
+      const ops = Array.isArray(body.ops) ? body.ops.slice(0, MAX_BATCH) : []
       const results = []
       for (const op of ops) {
         try {
-          const o = op.op || op.action
-          const coll = op.collection || collection
-          if (o === 'insert' || o === 'create') {
-            const rows = await readCol(coll)
-            const id = op.id || genId()
-            const record = { id, ...(op.data || {}), _createdAt: now(), _updatedAt: now() }
-            const idx = rows.findIndex((r) => r.id === id)
-            if (idx >= 0) rows[idx] = record; else rows.push(record)
-            await writeCol(coll, rows)
-            results.push(record)
-          } else if (o === 'update') {
-            const rows = await readCol(coll)
-            const idx = rows.findIndex((r) => r.id === op.id)
-            if (idx >= 0) { rows[idx] = { ...rows[idx], ...(op.data || {}), _updatedAt: now() }; await writeCol(coll, rows); results.push(rows[idx]) }
-            else results.push(null)
-          } else if (o === 'delete') {
-            const rows = await readCol(coll)
-            const idx = rows.findIndex((r) => r.id === op.id)
-            if (idx >= 0) { rows.splice(idx, 1); await writeCol(coll, rows) }
-            results.push({ deleted: idx >= 0 })
-          } else {
-            results.push(null)
-          }
+          if (!op || !NAME_RE.test(String(op.collection || ''))) { results.push(null); continue }
+          results.push(await mutate(String(op.op || op.action || ''), { ...op }, { owner, user, shared: false }))
         } catch (e) { results.push({ error: e.message }) }
       }
-      res.status(200).json(results)
-      return
+      return res.status(200).json(results)
     }
 
-    if (action === 'increment' || action === 'incrementShared') {
-      const rows = await readCol(collection)
-      const idx = rows.findIndex((r) => r.id === body.id)
-      if (idx < 0) { res.status(200).json({ updated: false }); return }
-      const by = Number(body.by ?? 1)
-      const field = body.field
-      rows[idx][field] = (Number(rows[idx][field]) || 0) + by
-      rows[idx]._updatedAt = now()
-      await writeCol(collection, rows)
-      res.status(200).json(rows[idx])
-      return
+    const readOnly = ['select', 'get', 'count', 'sum', 'avg', 'search']
+    if (readOnly.includes(base)) {
+      if (!shared && !owner) return res.status(200).json(base === 'get' ? null : base === 'count' ? { count: 0 } : [])
+      const key = colKey(collection, shared ? null : owner)
+      const rows = visible(await readCol(key))
+      const filtered = applyFilters(rows, body.filters || {})
+      if (base === 'select') return res.status(200).json(applyLimit(applyOrder(filtered, body.order), body.limit, body.offset))
+      if (base === 'get') return res.status(200).json(rows.find((r) => r.id === body.id) || null)
+      if (base === 'count') return res.status(200).json({ count: filtered.length })
+      if (base === 'sum' || base === 'avg') {
+        const total = filtered.reduce((a, r) => a + (Number(r[body.field]) || 0), 0)
+        const v = base === 'sum' ? total : filtered.length ? total / filtered.length : 0
+        return res.status(200).json(base === 'sum' ? { sum: v, value: v } : { avg: v, value: v })
+      }
+      const q = String(body.query || '').toLowerCase().slice(0, 200)
+      return res.status(200).json(applyLimit(applyOrder(filtered.filter((r) => JSON.stringify(r).toLowerCase().includes(q)), body.order), body.limit, body.offset))
     }
 
-    if (action === 'liveChannels') { res.status(200).json([]); return }
-    if (action === 'history') { res.status(200).json([]); return }
-    if (action === 'checkSecret' || action === 'readSecret') { res.status(200).json(null); return }
-    if (action === 'setSecret' || action === 'clearSecret') { res.status(200).json({ ok: true }); return }
-    if (action === 'migrateSharedToGroup') { res.status(200).json({ ok: true }); return }
+    const writes = ['insert', 'insertMany', 'update', 'delete', 'upsert', 'increment']
+    if (writes.includes(base)) {
+      if (shared && !user) throw new HttpError(401, 'Sign in required')
+      if (!shared && !owner) throw new HttpError(401, 'Identity required')
+      const out = await mutate(base, body, { owner, user, shared })
+      return res.status(200).json(out)
+    }
 
-    res.status(200).json(null)
+    return res.status(200).json(null)
   } catch (e) {
+    if (e instanceof HttpError) return res.status(e.status).json({ error: e.message })
     console.error('data handler error:', e)
-    res.status(500).json({ error: e.message })
+    return res.status(500).json({ error: 'Internal error' })
   }
+}
+
+async function mutate(base, body, { owner, user, shared }) {
+  const collection = String(body.collection)
+  const key = colKey(collection, shared ? null : owner)
+  const admin = shared ? await isAdminUser(user) : false
+  const canTouch = (row) => !shared || admin || (row && row._createdBy === user.id)
+
+  return withLock(key, async () => {
+    const rows = await readCol(key)
+    const stamp = (extra = {}) => ({ ...extra, ...(shared ? { _createdBy: user.id } : {}) })
+    const expires = body.expiresAt ? { _expiresAt: String(body.expiresAt).slice(0, 40) } : {}
+
+    if (base === 'insert') {
+      const id = String(body.id || genId()).slice(0, 128)
+      const idx = rows.findIndex((r) => r.id === id)
+      if (idx >= 0 && !canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
+      const record = { id, ...clean(body.data), ...stamp(), ...expires, _createdAt: now(), _updatedAt: now() }
+      if (idx >= 0) rows[idx] = record; else rows.push(record)
+      await writeCol(key, rows)
+      return record
+    }
+
+    if (base === 'insertMany') {
+      const input = (Array.isArray(body.rows) ? body.rows : []).slice(0, MAX_BATCH * 10)
+      const idField = typeof body.idField === 'string' && !DANGEROUS.has(body.idField) ? body.idField : null
+      const inserted = []
+      for (const r of input) {
+        const id = String(idField && r?.[idField] != null ? r[idField] : genId()).slice(0, 128)
+        const idx = rows.findIndex((x) => x.id === id)
+        if (idx >= 0 && !canTouch(rows[idx])) continue
+        const record = { id, ...clean(r), ...stamp(), ...expires, _createdAt: now(), _updatedAt: now() }
+        if (idx >= 0) rows[idx] = record; else rows.push(record)
+        inserted.push(record)
+      }
+      await writeCol(key, rows)
+      return inserted
+    }
+
+    if (base === 'update') {
+      const idx = rows.findIndex((r) => r.id === body.id)
+      if (idx < 0) return { updated: false }
+      if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
+      rows[idx] = { ...rows[idx], ...clean(body.data || body), _updatedAt: now() }
+      await writeCol(key, rows)
+      return rows[idx]
+    }
+
+    if (base === 'delete') {
+      const idx = rows.findIndex((r) => r.id === body.id)
+      if (idx < 0) return { deleted: false }
+      if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
+      rows.splice(idx, 1)
+      await writeCol(key, rows)
+      return { deleted: true }
+    }
+
+    if (base === 'upsert') {
+      const id = String(body.id || '').slice(0, 128)
+      if (!id) throw new HttpError(400, 'id required')
+      const idx = rows.findIndex((r) => r.id === id)
+      if (idx >= 0 && !canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
+      const prev = idx >= 0 ? rows[idx] : {}
+      const record = { ...prev, ...clean(body.data), id, ...expires, _updatedAt: now() }
+      if (idx < 0) { record._createdAt = now(); if (shared) record._createdBy = user.id }
+      if (idx >= 0) rows[idx] = record; else rows.push(record)
+      await writeCol(key, rows)
+      return record
+    }
+
+    if (base === 'increment') {
+      const idx = rows.findIndex((r) => r.id === body.id)
+      const field = String(body.field || '')
+      if (idx < 0) return { updated: false }
+      if (!field || DANGEROUS.has(field) || field.startsWith('_')) throw new HttpError(400, 'Invalid field')
+      if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
+      rows[idx][field] = (Number(rows[idx][field]) || 0) + (Number(body.by ?? 1) || 0)
+      rows[idx]._updatedAt = now()
+      await writeCol(key, rows)
+      return rows[idx]
+    }
+    return null
+  })
 }
 
 export default handler

@@ -1,58 +1,65 @@
 import { getAuthUser, serviceHeaders } from './_lib/auth.js'
+import { cors, clientIp, rateLimited, parseBody, verifyPlayToken, canSign } from './_lib/guard.js'
 
-const GAMES = new Set(['moto', 'minecraft', 'farm', 'arena', 'star'])
+// Upper bound of plausible points per second of play, and an absolute cap, per game.
+// Generous on purpose: this stops absurd forged scores, not a determined cheater
+// (a score computed in the browser can never be fully trusted).
+const LIMITS = {
+  moto: { perSec: 1500, max: 1000000 },
+  minecraft: { perSec: 1500, max: 1000000 },
+  farm: { perSec: 1500, max: 1000000 },
+  arena: { perSec: 1500, max: 1000000 },
+  star: { perSec: 1500, max: 1000000 },
+}
+const MIN_PLAY_MS = 5_000
+const TOKEN_TTL_MS = 3 * 60 * 60 * 1000
+const MAX_SUBMITS_PER_TOKEN = 30
+const USED = globalThis.__KG_TOKENS || (globalThis.__KG_TOKENS = new Map())
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  if (req.method === 'OPTIONS') {
-    res.status(204).end()
-    return
-  }
-  if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed' })
-    return
-  }
-  let body = req.body
-  if (typeof body === 'string') {
-    try {
-      body = JSON.parse(body)
-    } catch {
-      body = {}
-    }
-  }
-  const game = String(body?.game || '').slice(0, 32)
-  const score = Math.round(Number(body?.score) || 0)
-  const playerName = String(body?.playerName || 'Player').slice(0, 18)
-  const duration = body?.duration == null ? null : Math.max(0, Math.round(Number(body.duration) || 0))
+  if (cors(req, res, { methods: 'POST, OPTIONS' })) return
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
-  if (!GAMES.has(game)) return res.status(400).json({ error: 'Invalid game id' })
-  if (!Number.isFinite(score) || score <= 0 || score > 1000000) {
-    return res.status(400).json({ error: 'Invalid score' })
-  }
+  const body = parseBody(req)
+  const game = String(body.game || '').slice(0, 32)
+  const score = Math.round(Number(body.score) || 0)
+  const playerName = String(body.playerName || 'Player').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18) || 'Player'
+  const limit = LIMITS[game]
+  if (!limit) return res.status(400).json({ error: 'Invalid game id' })
+  if (!Number.isFinite(score) || score <= 0 || score > limit.max) return res.status(400).json({ error: 'Invalid score' })
 
-  const user = await getAuthUser(req)
+  const ip = clientIp(req)
+  if (rateLimited(`score:${ip}`, 10, 60_000)) return res.status(429).json({ error: 'Too many requests' })
+
   const { url, headers } = serviceHeaders()
   if (!url || !headers.apikey) {
-    // No backend configured: accept locally (frontend falls back anyway).
     return res.status(200).json({ id: `local-${Date.now()}`, game, name: playerName, score, at: new Date().toISOString().slice(0, 10), offline: true })
   }
 
-  const row = {
-    game_id: game,
-    score,
-    player_name: playerName,
-    user_id: user?.id || null,
-    duration_seconds: duration,
-    metadata: {},
-  }
+  // The score must follow a real game start (signed token from /api/games-play).
+  if (!canSign()) return res.status(503).json({ error: 'Scores unavailable' })
+  const session = verifyPlayToken(body.token)
+  if (!session || session.game !== game) return res.status(400).json({ error: 'Invalid play session' })
+  const elapsed = Date.now() - session.startedAt
+  if (elapsed < MIN_PLAY_MS || elapsed > TOKEN_TTL_MS) return res.status(400).json({ error: 'Play session expired' })
+  if (score > Math.ceil((elapsed / 1000) * limit.perSec) + 100) return res.status(400).json({ error: 'Score not plausible' })
+  const used = (USED.get(session.id) || 0) + 1
+  USED.set(session.id, used)
+  if (USED.size > 5000) USED.clear()
+  if (used > MAX_SUBMITS_PER_TOKEN) return res.status(429).json({ error: 'Too many scores for this session' })
+
+  const user = await getAuthUser(req)
+  const duration = Math.round(elapsed / 1000) // measured by the server, not claimed by the client
+  const row = { game_id: game, score, player_name: playerName, user_id: user?.id || null, duration_seconds: duration, metadata: {} }
   const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/game_results`, {
     method: 'POST',
     headers: { ...headers, Prefer: 'return=representation' },
     body: JSON.stringify(row),
   })
-  if (!r.ok) return res.status(500).json({ error: `DB insert failed: ${(await r.text()).slice(0, 200)}` })
+  if (!r.ok) {
+    console.error('score insert failed', r.status, (await r.text()).slice(0, 200))
+    return res.status(500).json({ error: 'Could not save score' })
+  }
   const rows = await r.json()
   const saved = Array.isArray(rows) ? rows[0] : rows
   res.status(200).json({ id: saved.id, game, name: playerName, score, at: (saved.created_at || '').slice(0, 10) })

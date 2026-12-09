@@ -62,11 +62,15 @@ export async function fetchLeaderboard(game = null, limit = 100) {
 
 const MAX_SCORE = 1000000
 
+// Signed play-session tokens: issued by /api/games-play when a game opens,
+// required by /api/scores. Kept per game, in memory.
+const playTokens = new Map()
+
 export async function recordScore(game, score, playerName) {
   const value = Math.round(Number(score) || 0)
   if (!game || !Number.isFinite(value) || value <= 0 || value > MAX_SCORE) return null
   const name = String(playerName || '').trim().slice(0, 18) || 'Player'
-  const payload = { game, score: value, playerName: name }
+  const payload = { game, score: value, playerName: name, token: playTokens.get(game) || null }
   try {
     return await apiFetch('/api/scores', { method: 'POST', body: payload })
   } catch {
@@ -87,7 +91,8 @@ export async function recordScore(game, score, playerName) {
 export async function bumpPlayCount(key) {
   if (!key) return
   try {
-    await apiFetch('/api/games-play', { method: 'POST', body: { game: key } })
+    const r = await apiFetch('/api/games-play', { method: 'POST', body: { game: key } })
+    if (r?.token) playTokens.set(key, r.token)
   } catch {
     try {
       const raw = JSON.parse(localStorage.getItem('king:plays') || '{}')
