@@ -31,7 +31,8 @@ export function clientIp(req) {
   // trusted only with the shared PROXY_KEY.
   const key = process.env.PROXY_KEY
   const proxied = String(req.headers?.['x-kg-client-ip'] || '').trim()
-  if (key && proxied && req.headers?.['x-kg-proxy-key'] === key) return proxied
+  const sent = String(req.headers?.['x-kg-proxy-key'] || '')
+  if (key && proxied && sent.length === key.length && timingSafeEqual(Buffer.from(sent), Buffer.from(key))) return proxied
   const xf = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim()
   return xf || req.socket?.remoteAddress || 'unknown'
 }

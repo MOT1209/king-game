@@ -3,6 +3,8 @@
 // /api/* is forwarded there so the custom domain works like the Vercel site;
 // everything else is the static Vite build.
 
+let warnedNoKey = false
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -14,6 +16,9 @@ export default {
     const target = origin + url.pathname + url.search
     const headers = new Headers(request.headers)
     headers.delete('host')
+    // Never trust proxy headers coming from the browser: only the Worker sets them.
+    headers.delete('x-kg-client-ip')
+    headers.delete('x-kg-proxy-key')
     // Same-origin for the browser, so the Vercel CORS allow-list is not involved.
     headers.delete('origin')
     // Let the API rate-limit per player, not per Cloudflare egress IP.
@@ -21,6 +26,10 @@ export default {
     if (ip && env.PROXY_KEY) {
       headers.set('x-kg-client-ip', ip)
       headers.set('x-kg-proxy-key', env.PROXY_KEY)
+    } else if (!env.PROXY_KEY && !warnedNoKey) {
+      // Without it every player shares the Worker's egress IP and one rate limit.
+      warnedNoKey = true
+      console.warn('PROXY_KEY is not set: the API cannot rate-limit per player IP')
     }
 
     const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
