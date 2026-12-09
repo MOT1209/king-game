@@ -20,6 +20,27 @@ function noteRecoveryFromUrl() {
   } catch {}
 }
 noteRecoveryFromUrl()
+// Google / GitHub sign-in comes back to "<site>/?signin=1#access_token=…"; supabase-js
+// reads the hash while booting, then we open the profile and tidy the address bar.
+let oauthReturn = false
+let oauthError = ''
+try {
+  oauthReturn = new URLSearchParams(window.location.search).get('signin') === '1'
+  if (oauthReturn) {
+    // A refused or failed sign-in comes back as "#error=…&error_description=…".
+    const h = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    oauthError = String(h.get('error_description') || h.get('error') || '').slice(0, 200)
+  }
+} catch {}
+function finishOAuthReturn(signedIn) {
+  if (!oauthReturn) return
+  oauthReturn = false
+  try {
+    window.history.replaceState(null, '', `${window.location.pathname}#${signedIn ? '/profile' : '/login'}`)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  } catch {}
+}
+export const OAUTH_PROVIDERS = ['google', 'github']
 function goToResetPage() {
   try {
     window.history.replaceState(null, '', `${window.location.pathname}#/reset-password`)
@@ -35,6 +56,7 @@ function toUser(sbUser, profile = null) {
     displayName:
       (profile && (profile.display_name || profile.username)) ||
       sbUser.user_metadata?.display_name ||
+      sbUser.user_metadata?.full_name ||
       sbUser.user_metadata?.username ||
       (sbUser.email ? sbUser.email.split('@')[0] : 'Player'),
     avatarUrl: profile?.avatar_url || sbUser.user_metadata?.avatar_url || null,
@@ -55,13 +77,15 @@ async function ensureProfile(sb, sbUser) {
   try {
     const existing = await fetchProfile(sb, sbUser.id)
     if (existing) return existing
+    const meta = sbUser.user_metadata || {}
     const display =
-      sbUser.user_metadata?.display_name ||
+      meta.display_name || meta.full_name || meta.name || meta.user_name ||
       (sbUser.email ? sbUser.email.split('@')[0] : 'Player')
+    const avatar = typeof meta.avatar_url === 'string' && /^https:\/\//i.test(meta.avatar_url) ? meta.avatar_url.slice(0, 500) : null
     const { data } = await sb
       .from('profiles')
       .upsert(
-        { id: sbUser.id, display_name: String(display).slice(0, 40), username: null, avatar_url: null },
+        { id: sbUser.id, display_name: String(display).slice(0, 40), username: null, avatar_url: avatar },
         { onConflict: 'id' },
       )
       .select()
@@ -107,9 +131,11 @@ async function boot() {
       const profile = await ensureProfile(sb, sbUser)
       currentUser = toUser(sbUser, profile)
       if (recovering) goToResetPage()
+      else finishOAuthReturn(true)
     } else {
       currentUser = null
       recovering = false
+      finishOAuthReturn(false)
     }
     sb.auth.onAuthStateChange(async (event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
@@ -184,6 +210,23 @@ export const auth = {
     return currentUser
   },
 
+  /** Full-page redirect to Google or GitHub; the session is picked up on return (see finishOAuthReturn). */
+  async signInWithProvider(provider) {
+    const sb = getSupabase()
+    if (!sb) throw new Error('Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)')
+    if (!OAUTH_PROVIDERS.includes(provider)) throw new Error('Unsupported sign-in provider')
+    const redirectTo = `${window.location.origin}${window.location.pathname}?signin=1`
+    const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo } })
+    if (error) throw error
+  },
+
+  /** The error from a failed Google/GitHub return, once. */
+  takeOAuthError() {
+    const e = oauthError
+    oauthError = ''
+    return e
+  },
+
   async signOut() {
     try {
       await getSupabase()?.auth.signOut()
@@ -244,6 +287,10 @@ export const auth = {
   },
 
   isAppOwner() {
+    // The profile role is the source of truth (the server checks the same).
+    // VITE_ADMIN_EMAILS is a legacy fallback: once the owner's profile has
+    // role 'owner', remove it so admin emails stop shipping in the bundle.
+    if (currentUser?.role === 'owner') return true
     const admins = String(import.meta.env.VITE_ADMIN_EMAILS || '')
       .split(',')
       .map((s) => s.trim().toLowerCase())

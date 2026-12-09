@@ -34,14 +34,14 @@ async function supaReq(path, opts = {}) {
 
 async function storeGet(key) {
   if (isSupa()) {
-    try {
-      const rows = await supaReq(`/rest/v1/kg_store?key=eq.${encodeURIComponent(key)}&select=value`)
-      if (Array.isArray(rows) && rows.length) {
-        const v = rows[0].value
-        return v === undefined ? null : v
-      }
-      return null
-    } catch (e) { console.error('supa get err', e.message); return null }
+    // Errors propagate: a failed read must not look like an empty value, or the
+    // caller's next write (read-modify-write of a whole collection) wipes it.
+    const rows = await supaReq(`/rest/v1/kg_store?key=eq.${encodeURIComponent(key)}&select=value`)
+    if (Array.isArray(rows) && rows.length) {
+      const v = rows[0].value
+      return v === undefined ? null : v
+    }
+    return null
   }
   if (kvCfg()) {
     const r = await kvRaw('GET', key)

@@ -108,6 +108,18 @@ function applyLimit(rows, limit, offset) {
   return rows.slice(off, off + lim)
 }
 
+// `expect` (updateShared / deleteShared / incrementShared): write only while the
+// row still has these field values, so two people cannot both take the same slot.
+function meetsExpect(row, expect) {
+  if (!expect || typeof expect !== 'object' || Array.isArray(expect)) return true
+  for (const [k, v] of Object.entries(expect)) {
+    if (DANGEROUS.has(k)) continue
+    const have = row[k] === undefined ? null : row[k]
+    if (have !== v) return false
+  }
+  return true
+}
+
 function visible(rows) {
   const t = Date.now()
   return rows.filter((r) => !r._expiresAt || Date.parse(r._expiresAt) > t)
@@ -231,7 +243,8 @@ async function mutate(base, body, { owner, user, shared, anyone = false }) {
       const idx = rows.findIndex((r) => r.id === body.id)
       if (idx < 0) return { updated: false }
       if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
-      rows[idx] = { ...rows[idx], ...clean(body.data || body), _updatedAt: now() }
+      if (!meetsExpect(rows[idx], body.expect)) throw new HttpError(409, 'EXPECT_FAILED')
+      rows[idx] = { ...rows[idx], ...clean(body.data), _updatedAt: now() }
       await writeCol(key, rows)
       return rows[idx]
     }
@@ -240,6 +253,7 @@ async function mutate(base, body, { owner, user, shared, anyone = false }) {
       const idx = rows.findIndex((r) => r.id === body.id)
       if (idx < 0) return { deleted: false }
       if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
+      if (!meetsExpect(rows[idx], body.expect)) throw new HttpError(409, 'EXPECT_FAILED')
       rows.splice(idx, 1)
       await writeCol(key, rows)
       return { deleted: true }
@@ -264,6 +278,7 @@ async function mutate(base, body, { owner, user, shared, anyone = false }) {
       if (idx < 0) return { updated: false }
       if (!field || DANGEROUS.has(field) || field.startsWith('_')) throw new HttpError(400, 'Invalid field')
       if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
+      if (!meetsExpect(rows[idx], body.expect)) throw new HttpError(409, 'EXPECT_FAILED')
       rows[idx][field] = (Number(rows[idx][field]) || 0) + (anyone ? 1 : Number(body.by ?? 1) || 0)
       rows[idx]._updatedAt = now()
       await writeCol(key, rows)

@@ -122,3 +122,20 @@ test('clientIp trusts the Worker header only with the matching PROXY_KEY', () =>
     if (prev === undefined) delete process.env.PROXY_KEY; else process.env.PROXY_KEY = prev
   }
 })
+
+test('shared writes honour expect, and update writes only data', async () => {
+  const jwt = (sub) => {
+    const head = `${b64({ alg: 'HS256' })}.${b64({ sub, exp: 9999999999 })}`
+    return `${head}.${createHmac('sha256', 's3cret').update(head).digest('base64url')}`
+  }
+  process.env.SUPABASE_JWT_SECRET = 's3cret'
+  const me = { authorization: `Bearer ${jwt('slot-owner')}` }
+  await d({ action: 'insertShared', collection: 'slots', id: 's1', data: { takenBy: null, seats: 2 } }, me)
+  const ok = await d({ action: 'updateShared', collection: 'slots', id: 's1', data: { takenBy: 'a' }, expect: { takenBy: null } }, me)
+  assert.equal(ok.code, 200)
+  assert.equal(ok.out.action, undefined, 'request fields must not leak into the record')
+  const late = await d({ action: 'updateShared', collection: 'slots', id: 's1', data: { takenBy: 'b' }, expect: { takenBy: null } }, me)
+  assert.equal(late.code, 409)
+  assert.equal((await d({ action: 'incrementShared', collection: 'slots', id: 's1', field: 'seats', by: -1, expect: { takenBy: 'b' } }, me)).code, 409)
+  assert.equal((await d({ action: 'deleteShared', collection: 'slots', id: 's1', expect: { takenBy: 'a' } }, me)).code, 200)
+})
