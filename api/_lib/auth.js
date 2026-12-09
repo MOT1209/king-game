@@ -1,5 +1,5 @@
 // Server-side identity. Never trusts a token's claims without verifying it.
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, createPublicKey, timingSafeEqual, verify } from 'node:crypto'
 
 function b64urlDecode(s) {
   const b = s.replace(/-/g, '+').replace(/_/g, '/')
@@ -16,11 +16,41 @@ function supaUrl() {
   return (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
 }
 
+// Supabase's public signing keys (newer projects sign tokens with ES256/RS256).
+let jwksCache = { at: 0, keys: [] }
+async function signingKey(kid) {
+  const url = supaUrl()
+  if (!url || !kid) return null
+  const fresh = Date.now() - jwksCache.at < 10 * 60_000
+  let key = fresh ? jwksCache.keys.find((k) => k.kid === kid) : null
+  if (!key) {
+    const r = await fetch(`${url}/auth/v1/.well-known/jwks.json`)
+    if (!r.ok) return null
+    const body = await r.json()
+    jwksCache = { at: Date.now(), keys: Array.isArray(body?.keys) ? body.keys : [] }
+    key = jwksCache.keys.find((k) => k.kid === kid)
+  }
+  return key || null
+}
+
+async function verifyAsymmetric(header, parts) {
+  const jwk = await signingKey(header.kid)
+  if (!jwk) return false
+  const data = Buffer.from(`${parts[0]}.${parts[1]}`)
+  const sig = Buffer.from(parts[2], 'base64url')
+  const key = createPublicKey({ key: jwk, format: 'jwk' })
+  if (header.alg === 'ES256') return verify('sha256', data, { key, dsaEncoding: 'ieee-p1363' }, sig)
+  if (header.alg === 'RS256') return verify('sha256', data, key, sig)
+  return false
+}
+
 /**
  * Returns { id, email } for a verified Supabase access token, else null.
- *  - With SUPABASE_JWT_SECRET: HS256 signature is checked locally.
- *  - Without it: the token is validated by Supabase itself (/auth/v1/user).
- *  - With neither configured: fails closed (null).
+ *  - HS256 with SUPABASE_JWT_SECRET: signature checked locally.
+ *  - ES256 / RS256: signature checked with the project's public keys (JWKS).
+ *  - Anything else, or when a local check is not possible: Supabase itself
+ *    validates the token (/auth/v1/user).
+ *  - With nothing configured: fails closed (null).
  */
 export async function getAuthUser(req) {
   const h = req.headers?.authorization || req.headers?.Authorization || ''
@@ -34,14 +64,22 @@ export async function getAuthUser(req) {
     const payload = JSON.parse(b64urlDecode(parts[1]))
     if (!payload?.sub) return null
     if (!payload.exp || payload.exp * 1000 < Date.now()) return null
+    const alg = header?.alg
 
     const secret = process.env.SUPABASE_JWT_SECRET || ''
-    if (secret) {
-      if (header?.alg !== 'HS256') return null
+    if (alg === 'HS256' && secret) {
       const sig = createHmac('sha256', secret).update(`${parts[0]}.${parts[1]}`).digest('base64url')
       if (!safeEq(sig, parts[2])) return null
       return { id: payload.sub, email: payload.email || '' }
     }
+
+    if ((alg === 'ES256' || alg === 'RS256') && header.kid) {
+      try {
+        if (await verifyAsymmetric(header, parts)) return { id: payload.sub, email: payload.email || '' }
+        if (jwksCache.keys.some((k) => k.kid === header.kid)) return null // known key, bad signature
+      } catch {}
+    }
+    if (alg !== 'HS256' && alg !== 'ES256' && alg !== 'RS256') return null
 
     const url = supaUrl()
     const anon = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || ''

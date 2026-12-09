@@ -139,3 +139,28 @@ test('shared writes honour expect, and update writes only data', async () => {
   assert.equal((await d({ action: 'incrementShared', collection: 'slots', id: 's1', field: 'seats', by: -1, expect: { takenBy: 'b' } }, me)).code, 409)
   assert.equal((await d({ action: 'deleteShared', collection: 'slots', id: 's1', expect: { takenBy: 'a' } }, me)).code, 200)
 })
+
+test('ES256 tokens are verified with the project public key', async () => {
+  const { generateKeyPairSync, sign } = await import('node:crypto')
+  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'ES256' }
+  process.env.SUPABASE_URL = 'https://proj.test'
+  process.env.SUPABASE_JWT_SECRET = 'legacy-secret' // set on Vercel; must not block ES256
+  delete process.env.SUPABASE_ANON_KEY; delete process.env.VITE_SUPABASE_ANON_KEY
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (u) => {
+    assert.equal(String(u), 'https://proj.test/auth/v1/.well-known/jwks.json')
+    return { ok: true, json: async () => ({ keys: [jwk] }) }
+  }
+  try {
+    const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+    const head = `${b({ alg: 'ES256', kid: 'k1', typ: 'JWT' })}.${b({ sub: 'u9', email: 'o@x.com', exp: 9999999999 })}`
+    const sig = sign('sha256', Buffer.from(head), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')
+    const bearer = (t) => ({ headers: { authorization: `Bearer ${t}` } })
+    assert.deepEqual(await getAuthUser(bearer(`${head}.${sig}`)), { id: 'u9', email: 'o@x.com' })
+    const forged = `${head.split('.')[0]}.${b({ sub: 'evil', exp: 9999999999 })}.${sig}`
+    assert.equal(await getAuthUser(bearer(forged)), null)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
