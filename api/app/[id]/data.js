@@ -173,9 +173,12 @@ async function handler(req, res) {
 
     const writes = ['insert', 'insertMany', 'update', 'delete', 'upsert', 'increment']
     if (writes.includes(base)) {
-      if (shared && !user) throw new HttpError(401, 'Sign in required')
+      // A play counter is the one shared write open to guests: +1 on 'plays' only.
+      const isPlayCount = shared && base === 'increment' && body.field === 'plays' && Math.abs(Number(body.by ?? 1)) === 1
+      if (shared && !user && !(isPlayCount && owner)) throw new HttpError(401, 'Sign in required')
       if (!shared && !owner) throw new HttpError(401, 'Identity required')
-      const out = await mutate(base, body, { owner, user, shared })
+      if (isPlayCount && rateLimited(`plays:${clientIp(req)}`, 60, 60_000)) throw new HttpError(429, 'Too many requests')
+      const out = await mutate(base, body, { owner, user, shared, anyone: isPlayCount })
       return res.status(200).json(out)
     }
 
@@ -187,11 +190,11 @@ async function handler(req, res) {
   }
 }
 
-async function mutate(base, body, { owner, user, shared }) {
+async function mutate(base, body, { owner, user, shared, anyone = false }) {
   const collection = String(body.collection)
   const key = colKey(collection, shared ? null : owner)
-  const admin = shared ? await isAdminUser(user) : false
-  const canTouch = (row) => !shared || admin || (row && row._createdBy === user.id)
+  const admin = shared && user && !anyone ? await isAdminUser(user) : false
+  const canTouch = (row) => !shared || anyone || admin || (row && row._createdBy === user.id)
 
   return withLock(key, async () => {
     const rows = await readCol(key)
@@ -261,7 +264,7 @@ async function mutate(base, body, { owner, user, shared }) {
       if (idx < 0) return { updated: false }
       if (!field || DANGEROUS.has(field) || field.startsWith('_')) throw new HttpError(400, 'Invalid field')
       if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
-      rows[idx][field] = (Number(rows[idx][field]) || 0) + (Number(body.by ?? 1) || 0)
+      rows[idx][field] = (Number(rows[idx][field]) || 0) + (anyone ? 1 : Number(body.by ?? 1) || 0)
       rows[idx]._updatedAt = now()
       await writeCol(key, rows)
       return rows[idx]

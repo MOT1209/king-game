@@ -15,6 +15,15 @@ const MAX_SCORE = 1000000
 const SANDBOX_BASE =
   'allow-scripts allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-modals allow-forms allow-downloads allow-orientation-lock'
 const SANDBOX_URL = SANDBOX_BASE + ' allow-same-origin'
+// A game hosted on this site's own origin would escape the sandbox with allow-same-origin
+// (it could read the player's session), so it never gets that flag.
+function isOwnOrigin(url) {
+  try {
+    return new URL(url, window.location.href).origin === window.location.origin
+  } catch {
+    return true
+  }
+}
 
 /**
  * مشغّل ألعاب المطورين — يعرض اللعبة داخل إطار محمي،
@@ -354,7 +363,7 @@ export default function Play() {
             title={game.name || 'game'}
             src={useSrc ? externalUrl : undefined}
             srcDoc={useSrc ? undefined : doc}
-            sandbox={useSrc ? SANDBOX_URL : SANDBOX_BASE}
+            sandbox={useSrc && !isOwnOrigin(externalUrl) ? SANDBOX_URL : SANDBOX_BASE}
             allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"
             allowFullScreen
             className="h-full w-full border-0 bg-black"

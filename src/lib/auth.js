@@ -124,6 +124,9 @@ export const auth = {
     })
     if (error) throw error
     const sbUser = data?.user || null
+    // With email confirmation on, Supabase returns a user but no session: the
+    // person is NOT signed in until they open the link. Don't pretend otherwise.
+    if (sbUser && !data?.session) return { pendingConfirmation: true }
     if (sbUser) {
       const profile = await ensureProfile(sb, sbUser)
       currentUser = toUser(sbUser, profile)

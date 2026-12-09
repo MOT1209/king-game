@@ -29,7 +29,8 @@ import { includeOf, createLinkedMarks } from './_include'
 import { notSavedYet } from './_hold-codes'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
-const PROJECT_ID = import.meta.env.VITE_PROJECT_ID
+// Namespace segment of /api/app/<id>/*. Defaults so a missing env var cannot silently disable the data layer.
+const PROJECT_ID = import.meta.env.VITE_PROJECT_ID || 'king-game'
 // Every data call — reads, writes, each selectAll page — carries this deadline
 // (L2 pass, 2026-09-27). A stalled request used to hang the caller for as long
 // as the browser cared to wait; past it the call throws code TIMEOUT with no

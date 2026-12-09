@@ -4,7 +4,14 @@ import { cors, clientIp, rateLimited } from '../../../_lib/guard.js'
 
 const MAX_BYTES = 4 * 1024 * 1024 // Vercel's request body limit is ~4.5MB
 // Only inert media types. No HTML/SVG/JS: those would run on our origin.
+// HTML game files are accepted but only ever served back as text/plain (see api/file.js),
+// so they can be fetched and run inside a sandboxed iframe but never rendered on our origin.
+const looksLikeHtml = (b) => {
+  const head = b.slice(0, 2048).toString('utf8').toLowerCase()
+  return !head.includes('\u0000') && /<!doctype html|<html|<head|<body|<script/.test(head)
+}
 const MAGIC = {
+  'text/html': looksLikeHtml,
   'image/png': (b) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
   'image/jpeg': (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   'image/gif': (b) => b.length > 6 && b.slice(0, 3).toString() === 'GIF',

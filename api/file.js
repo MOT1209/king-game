@@ -3,7 +3,7 @@ import { getAuthUser } from './_lib/auth.js'
 import { cors, clientIp, rateLimited } from './_lib/guard.js'
 
 const ID_RE = /^f_[a-f0-9]{32}$/
-const SAFE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'audio/mpeg', 'audio/ogg', 'audio/wav'])
+const SAFE_TYPES = new Set(['text/html', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'audio/mpeg', 'audio/ogg', 'audio/wav'])
 
 export default async function handler(req, res) {
   if (cors(req, res, { methods: 'GET, OPTIONS' })) return
@@ -22,7 +22,8 @@ export default async function handler(req, res) {
       if (!user || user.id !== record.ownerId) { res.status(403).end('forbidden'); return }
     }
     const buf = Buffer.from(record.data, 'base64')
-    res.setHeader('Content-Type', type)
+    // HTML is served as plain text: fetchable for the sandboxed player, never rendered here.
+    res.setHeader('Content-Type', type === 'text/html' ? 'text/plain; charset=utf-8' : type)
     res.setHeader('Content-Length', buf.length)
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")

@@ -46,7 +46,9 @@ npm run dev                  # http://localhost:5173
 2. اربط المستودع بـ Vercel، وأضف المتغيرات (انظر `.env.example`):
    - للمتصفح: `VITE_SUPABASE_URL`، `VITE_SUPABASE_ANON_KEY`.
    - للخادم فقط: `SUPABASE_URL`، `SUPABASE_SERVICE_ROLE_KEY`، `SUPABASE_JWT_SECRET`، `SCORE_SECRET`، `ADMIN_EMAILS`.
-3. اختياري: `ALLOWED_ORIGINS` لأي نطاق آخر يستدعي الـ API من متصفح.
+3. تسجيل الدخول (Supabase → Authentication): فعّل مزوّد **Email**، واضبط **Site URL** وRedirect URLs على نطاق موقعك.
+   إن فعّلت «Confirm email» فسيرى المستخدم رسالة «افتح رابط التأكيد ثم سجّل الدخول» بعد التسجيل.
+4. اختياري: `VITE_PROJECT_ID` (افتراضي `king-game`)، و`ALLOWED_ORIGINS` لأي نطاق آخر يستدعي الـ API من متصفح.
 
 > لا تضع مفاتيح الخادم (`SERVICE_ROLE`، `JWT_SECRET`) في متغيرات تبدأ بـ `VITE_`.
 
@@ -56,6 +58,11 @@ Vercel هو النشر الأساسي لأن الـ API يعيش هناك. GitHu
 
 > Vercel Hobby يسمح بـ 12 دالة كحد أقصى؛ لذلك دُمجت المسارات الشكلية القديمة (`badge`/`session`/`gate`/`files`) في `api/app/[id]/[...slug].js` (9 دوال حاليًا).
 > إعداد Cloudflare (`wrangler.toml`, `npm run deploy`) محفوظ كما كان لمن يستخدمه.
+
+## King SDK (ألعاب المطوّرين)
+المطوّر يرفع ملف HTML أو رابط https من صفحة `/dev`، وتُشغَّل اللعبة داخل iframe معزول (ملف: بلا `allow-same-origin`؛ رابط: بأصله فقط، وأي رابط على نطاق الموقع نفسه يُعزل أيضًا).
+عبر `KingGame.score/gameOver/save/load` تُحفظ النتيجة الفضلى والتقدّم في حساب اللاعب. ملفات HTML المرفوعة تُخدَّم كـ `text/plain` فلا تُعرَض أبدًا على نطاق الموقع.
+**حدّ معروف:** لوحة الصدارة العامة (`/api/scores`) خاصة بالألعاب الخمس المدمجة؛ نتائج ألعاب المطوّرين تُحفظ في حسابات لاعبيها ولا تظهر في اللوحة العامة.
 
 ## الأمان (ملخص)
 

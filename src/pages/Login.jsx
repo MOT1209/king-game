@@ -20,6 +20,7 @@ export default function Login() {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   if (acct.user && acct.role !== 'guest') {
     return (
@@ -47,9 +48,15 @@ export default function Login() {
     e?.preventDefault()
     setBusy(true)
     setError('')
+    setNotice('')
     try {
       if (mode === 'signup') {
-        await auth.signUp({ email, password, displayName: name.trim() || 'Player' })
+        const r = await auth.signUp({ email, password, displayName: name.trim() || 'Player' })
+        if (r && r.pendingConfirmation) {
+          setNotice(t('login.form.checkEmail'))
+          setMode('signin')
+          return
+        }
       } else {
         await auth.signIn({ email, password })
       }
@@ -91,12 +98,13 @@ export default function Login() {
         )}
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="mb-3 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[13px] text-white/90 placeholder-white/30 outline-none focus:border-amber-400/40" autoComplete="email" />
         <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('login.form.password')} className="mb-4 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[13px] text-white/90 placeholder-white/30 outline-none focus:border-amber-400/40" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />
+        {notice && <p className="mb-3 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-[12px] text-emerald-200">{notice}</p>}
         {error && <p className="mb-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200">{error}</p>}
         <button type="submit" disabled={busy} className="pad-btn inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-2.5 text-[13px] font-bold text-[#20160a] transition disabled:opacity-60">
           <Gamepad2 className="h-4 w-4" />{busy ? t('login.form.busy') : mode === 'signup' ? t('login.form.signup') : t('login.form.submit')}
         </button>
         <button type="button" onClick={handleGuest} disabled={busy} className="mt-2 w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-[12px] text-white/70 transition hover:bg-white/10">
-          {t('login.form.help')}
+          {t('login.form.guest')}
         </button>
       </form>
     </div>
