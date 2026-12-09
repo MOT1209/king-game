@@ -50,6 +50,11 @@ export default function Login() {
     setError('')
     setNotice('')
     try {
+      if (mode === 'forgot') {
+        await auth.resetPassword(email)
+        setNotice(t('login.form.forgotSent'))
+        return
+      }
       if (mode === 'signup') {
         const r = await auth.signUp({ email, password, displayName: name.trim() || 'Player' })
         if (r && r.pendingConfirmation) {
@@ -86,26 +91,37 @@ export default function Login() {
           <div className="font-display text-lg gold-leaf">King Game</div>
           <p className="text-[12px] text-white/50">Alking.ai — {t('login.sub')}</p>
         </div>
-        <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-white/5 p-1 text-[12px]">
+        {mode !== 'forgot' && (<div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-white/5 p-1 text-[12px]">
           {['signin', 'signup'].map((m) => (
             <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-lg px-3 py-2 font-bold ${mode === m ? 'bg-amber-400 text-[#20160a]' : 'text-white/60'}`}>
               {m === 'signin' ? t('login.form.submit') : t('login.form.signup')}
             </button>
           ))}
-        </div>
+        </div>)}
         {mode === 'signup' && (
           <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('login.form.usernameHint')} className="mb-3 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[13px] text-white/90 placeholder-white/30 outline-none focus:border-amber-400/40" />
         )}
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="mb-3 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[13px] text-white/90 placeholder-white/30 outline-none focus:border-amber-400/40" autoComplete="email" />
-        <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('login.form.password')} className="mb-4 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[13px] text-white/90 placeholder-white/30 outline-none focus:border-amber-400/40" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />
+        {mode !== 'forgot' && <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('login.form.password')} className="mb-4 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[13px] text-white/90 placeholder-white/30 outline-none focus:border-amber-400/40" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />}
+        {mode === 'forgot' && <div className="mb-4" />}
         {notice && <p className="mb-3 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-[12px] text-emerald-200">{notice}</p>}
         {error && <p className="mb-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200">{error}</p>}
         <button type="submit" disabled={busy} className="pad-btn inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-2.5 text-[13px] font-bold text-[#20160a] transition disabled:opacity-60">
-          <Gamepad2 className="h-4 w-4" />{busy ? t('login.form.busy') : mode === 'signup' ? t('login.form.signup') : t('login.form.submit')}
+          <Gamepad2 className="h-4 w-4" />{busy ? t('login.form.busy') : mode === 'signup' ? t('login.form.signup') : mode === 'forgot' ? t('login.form.sendLink') : t('login.form.submit')}
         </button>
-        <button type="button" onClick={handleGuest} disabled={busy} className="mt-2 w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-[12px] text-white/70 transition hover:bg-white/10">
+        {mode === 'signin' && (
+          <button type="button" onClick={() => { setMode('forgot'); setError(''); setNotice('') }} className="mt-2 w-full text-center text-[12px] text-amber-200/80 underline-offset-2 hover:underline">
+            {t('login.form.forgot')}
+          </button>
+        )}
+        {mode === 'forgot' && (
+          <button type="button" onClick={() => { setMode('signin'); setError(''); setNotice('') }} className="mt-2 w-full text-center text-[12px] text-white/60 underline-offset-2 hover:underline">
+            {t('login.form.back')}
+          </button>
+        )}
+        {mode !== 'forgot' && <button type="button" onClick={handleGuest} disabled={busy} className="mt-2 w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-[12px] text-white/70 transition hover:bg-white/10">
           {t('login.form.guest')}
-        </button>
+        </button>}
       </form>
     </div>
   )

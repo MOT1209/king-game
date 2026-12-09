@@ -21,6 +21,7 @@ import AdminPermissions from './pages/AdminPermissions'
 import AdminUsers from './pages/AdminUsers'
 import Audit from './pages/Audit'
 import Logout from './pages/Logout'
+import ResetPassword from './pages/ResetPassword'
 import Login from './pages/Login'
 import LangSwitch from './components/LangSwitch'
 import NotificationsBell from './components/NotificationsBell'
@@ -152,6 +153,7 @@ function Shell() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/login" element={<Login />} />
           <Route path="/logout" element={<Logout />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/admin/permissions" element={<AdminPermissions />} />
           <Route path="/admin/users" element={<AdminUsers />} />

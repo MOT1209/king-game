@@ -48,6 +48,8 @@ npm run dev                  # http://localhost:5173
    - للخادم فقط: `SUPABASE_URL`، `SUPABASE_SERVICE_ROLE_KEY`، `SUPABASE_JWT_SECRET`، `SCORE_SECRET`، `ADMIN_EMAILS`.
 3. تسجيل الدخول (Supabase → Authentication): فعّل مزوّد **Email**، واضبط **Site URL** وRedirect URLs على نطاق موقعك.
    إن فعّلت «Confirm email» فسيرى المستخدم رسالة «افتح رابط التأكيد ثم سجّل الدخول» بعد التسجيل.
+   **استعادة كلمة المرور:** زر «نسيت كلمة المرور؟» يرسل رابطًا يعيد المستخدم إلى `<موقعك>/?recovery=1` ثم إلى صفحة `/#/reset-password`.
+   أضف نطاق موقعك (مثل `https://your-site.vercel.app/**`) إلى **Redirect URLs** وإلا رفضها Supabase، وعدّل قالب بريد «Reset Password» إن أردت.
 4. اختياري: `VITE_PROJECT_ID` (افتراضي `king-game`)، و`ALLOWED_ORIGINS` لأي نطاق آخر يستدعي الـ API من متصفح.
 
 > لا تضع مفاتيح الخادم (`SERVICE_ROLE`، `JWT_SECRET`) في متغيرات تبدأ بـ `VITE_`.
