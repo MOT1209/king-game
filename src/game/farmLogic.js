@@ -41,6 +41,14 @@ export const CROPS = {
 
 export const CROP_KEYS = Object.keys(CROPS)
 
+export // Season affects growth rate and crop appearance
+const SEASON_CONFIG = {
+  'spring': { growthMultiplier: 1.2, leafColor: 0x4ade80, fruitColor: 0xe9538a },
+  'summer': { growthMultiplier: 1.0, leafColor: 0x65c466, fruitColor: 0xf97316 },
+  'autumn': { growthMultiplier: 0.8, leafColor: 0x3f8a45, fruitColor: 0xf59e0b },
+  'winter': { growthMultiplier: 0.5, leafColor: 0x7a5236, fruitColor: 0x2f7a3c }
+}
+
 export function freshFarm() {
   // Random season at start
   const seasons = Object.keys(SEASON_CONFIG)

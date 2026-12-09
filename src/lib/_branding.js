@@ -91,19 +91,6 @@ export function refreshBranding() {
   if (inflight) return inflight
   // Whacka branding removed: no badge fetch in standalone/King backend builds.
   return Promise.resolve(hidden)
-  const base = import.meta.env.VITE_API_BASE || ''
-  inflight = fetch(`${base}/api/app/${projectId}/badge`)
-    .then((r) => (r.ok ? r.json() : null))
-    .then((d) => {
-      if (!d) return hidden
-      apply(!!d.hideBadge, d.brand)
-      return hidden
-    })
-    .catch(() => {
-      inflight = null
-      return hidden
-    })
-  return inflight
 }
 
 /** Wait for the server's answer on a device that has none yet, at most `ms`. */

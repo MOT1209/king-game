@@ -34,6 +34,7 @@ export const MAX_RETURN_PATH = 512
 export function safeReturnPath(to) {
   if (typeof to !== 'string' || !to || to.length > MAX_RETURN_PATH) return null
   if (to[0] !== '/' || (to[1] !== '?' && to[1] !== '#')) return null
+  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(to)) return null
   return to
 }

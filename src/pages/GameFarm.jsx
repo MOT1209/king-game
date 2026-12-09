@@ -154,7 +154,7 @@ export default function GameFarm() {
     },
     [flash, msgText],
   )
-  const useTool = useCallback(
+  const selectTool = useCallback(
     (id) => {
       setTool(id)
       const idx = gameRef.current ? gameRef.current.getSelected() : selected
@@ -320,7 +320,7 @@ export default function GameFarm() {
           return (
             <button
               key={id}
-              onClick={() => useTool(id)}
+              onClick={() => selectTool(id)}
               className={`pad-btn flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-2xl border backdrop-blur-md transition ${
                 active ? TONE[tone] : 'border-white/15 bg-black/45 text-white/70'
               }`}

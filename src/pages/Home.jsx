@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Gamepad2, Search, X, UserRound, LogIn } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'

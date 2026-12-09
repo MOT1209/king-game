@@ -27,7 +27,7 @@ import Avatar from '../components/Avatar'
 const TABS = [{ id: 'site', labelKey: 'settings.tab.site', icon: SlidersHorizontal }]
 
 export default function Settings() {
-  const { t, lang, langs, setLang, useDeviceLang, auto } = useI18n()
+  const { t, lang, langs, setLang, applyDeviceLang, auto } = useI18n()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'dev' ? 'dev' : 'site'
   const { data } = useLiveShared('site')
@@ -232,7 +232,7 @@ export default function Settings() {
                 <button
                   type="button"
                   onClick={() => {
-                    const resolved = useDeviceLang()
+                    const resolved = applyDeviceLang()
                     setToast(t('lang.autoApplied', { lang: LANG_LABEL[resolved] }))
                   }}
                   className="pad-btn inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[12px] text-white/70 transition hover:bg-white/10"

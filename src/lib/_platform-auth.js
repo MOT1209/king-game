@@ -1,25 +1,18 @@
 /**
- * Platform identity bridge — receives a short-lived JWT from the parent
- * frame (whacka.app Explore) via postMessage. This token is used by
- * _headers.js as the Authorization header so the server can resolve the
- * platform user's real identity instead of falling back to anonymous.
- *
- * The listener is set up at module load time (side-effect) so it's ready
- * before any API calls are made.
+ * Identity bridge for /api calls: returns the signed-in user's Supabase access
+ * token (read from the session supabase-js keeps in localStorage under
+ * "king-auth"), or null for guests. _headers.js sends it as the Bearer token,
+ * and the server verifies it - nothing here is trusted on its own.
  */
-
-let platformToken = null
-
-window.addEventListener('message', (event) => {
-  try {
-    const host = new URL(event.origin).hostname
-    if (!host.endsWith('whacka.app') && !host.includes('localhost')) return
-  } catch { return }
-  if (event.data?.type === 'whacka-platform-auth' && event.data.token) {
-    platformToken = event.data.token
-  }
-})
+const STORAGE_KEY = 'king-auth'
 
 export function getPlatformToken() {
-  return platformToken
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const s = JSON.parse(raw)
+    return (s && (s.access_token || (s.currentSession && s.currentSession.access_token))) || null
+  } catch {
+    return null
+  }
 }

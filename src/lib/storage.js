@@ -30,7 +30,7 @@ import { throwFromResponse } from './_errors'
 import { overUploadCap } from './_too-large'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
-const PROJECT_ID = import.meta.env.VITE_PROJECT_ID
+const PROJECT_ID = import.meta.env.VITE_PROJECT_ID || 'king-game'
 // A 25MB upload on a slow uplink, or a slow remote host behind from-url. An
 // account with a raised per-file cap gets the same time per megabyte.
 const UPLOAD_TIMEOUT_MS = 120_000

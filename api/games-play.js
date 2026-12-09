@@ -1,34 +1,31 @@
 import { serviceHeaders } from './_lib/auth.js'
+import { cors, clientIp, rateLimited, parseBody, signPlayToken, canSign } from './_lib/guard.js'
 
+const GAMES = new Set(['moto', 'minecraft', 'farm', 'arena', 'star'])
+
+// Called when a game opens. Counts the play and hands back a signed play token
+// that /api/scores requires, so a score can only follow a real game start.
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  if (req.method === 'OPTIONS') {
-    res.status(204).end()
-    return
-  }
+  if (cors(req, res, { methods: 'POST, OPTIONS' })) return
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
-  let body = req.body
-  if (typeof body === 'string') {
-    try {
-      body = JSON.parse(body)
-    } catch {
-      body = {}
-    }
-  }
-  const game = String(body?.game || '').slice(0, 32)
-  if (!game) return res.status(400).json({ error: 'game required' })
+
+  const game = String(parseBody(req).game || '').slice(0, 32)
+  if (!GAMES.has(game)) return res.status(400).json({ error: 'Invalid game id' })
+
+  const ip = clientIp(req)
+  const limited = rateLimited(`play:${ip}`, 30, 60_000)
+  const token = canSign() ? signPlayToken(game) : null
+  if (limited) return res.status(200).json({ ok: true, counted: false, token })
+
   const { url, headers } = serviceHeaders()
-  if (!url || !headers.apikey) return res.status(200).json({ ok: true, offline: true })
+  if (!url || !headers.apikey) return res.status(200).json({ ok: true, offline: true, token })
   const base = url.replace(/\/$/, '')
-  // Read then increment (simple + safe under low concurrency).
-  const cur = await fetch(`${base}/rest/v1/game_plays?game_id=eq.${encodeURIComponent(game)}&select=plays`, { headers }).then((r) => r.json()).catch(() => [])
-  const plays = (Array.isArray(cur) && cur[0] ? Number(cur[0].plays) : 0) + 1
-  await fetch(`${base}/rest/v1/game_plays`, {
-    method: 'POST',
-    headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify({ game_id: game, plays, updated_at: new Date().toISOString() }),
-  })
-  res.status(200).json({ ok: true, plays })
+
+  // Atomic increment through the SQL function (migration 0002).
+  let plays = null
+  try {
+    const r = await fetch(`${base}/rest/v1/rpc/increment_play`, { method: 'POST', headers, body: JSON.stringify({ p_game: game }) })
+    if (r.ok) plays = Number(await r.json())
+  } catch {}
+  return res.status(200).json({ ok: true, counted: plays != null, plays, token })
 }

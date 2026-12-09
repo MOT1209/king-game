@@ -10,6 +10,22 @@ import { getAppUserId } from './user'
 const listeners = new Set()
 let currentUser = null
 let initialized = false
+// Password-recovery state. The reset email links back to "<site>/?recovery=1#access_token=…&type=recovery";
+// supabase-js turns that hash into a session while it boots, then we send the person to the new-password page.
+let recovering = false
+function noteRecoveryFromUrl() {
+  try {
+    const q = new URLSearchParams(window.location.search)
+    if (q.get('recovery') === '1' || /[#&]type=recovery\b/.test(window.location.hash)) recovering = true
+  } catch {}
+}
+noteRecoveryFromUrl()
+function goToResetPage() {
+  try {
+    window.history.replaceState(null, '', `${window.location.pathname}#/reset-password`)
+    window.dispatchEvent(new PopStateEvent('popstate'))  // HashRouter listens to popstate
+  } catch {}
+}
 
 function toUser(sbUser, profile = null) {
   if (!sbUser) return null
@@ -90,10 +106,16 @@ async function boot() {
     if (sbUser) {
       const profile = await ensureProfile(sb, sbUser)
       currentUser = toUser(sbUser, profile)
+      if (recovering) goToResetPage()
     } else {
       currentUser = null
+      recovering = false
     }
-    sb.auth.onAuthStateChange(async (_event, session) => {
+    sb.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        recovering = true
+        goToResetPage()
+      }
       const u = session?.user || null
       if (!u) {
         currentUser = null
@@ -124,6 +146,9 @@ export const auth = {
     })
     if (error) throw error
     const sbUser = data?.user || null
+    // With email confirmation on, Supabase returns a user but no session: the
+    // person is NOT signed in until they open the link. Don't pretend otherwise.
+    if (sbUser && !data?.session) return { pendingConfirmation: true }
     if (sbUser) {
       const profile = await ensureProfile(sb, sbUser)
       currentUser = toUser(sbUser, profile)
@@ -164,7 +189,37 @@ export const auth = {
       await getSupabase()?.auth.signOut()
     } catch {}
     currentUser = null
+    recovering = false
     notify(null)
+  },
+
+  /** Emails a reset link. Always resolves the same way so it never reveals whether an address has an account. */
+  async resetPassword(email) {
+    const sb = getSupabase()
+    if (!sb) throw new Error('Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)')
+    const address = String(email || '').trim()
+    if (!address) throw new Error('Email is required')
+    const redirectTo = `${window.location.origin}${window.location.pathname}?recovery=1`
+    const { error } = await sb.auth.resetPasswordForEmail(address, { redirectTo })
+    // Rate-limit errors are worth showing; everything else stays generic.
+    if (error && /rate|too many|seconds/i.test(error.message || '')) throw error
+    return true
+  },
+
+  /** True only while the person arrived through a reset link and has not chosen a new password yet. */
+  isRecovery() {
+    return recovering && !!currentUser
+  },
+
+  async updatePassword(password) {
+    const sb = getSupabase()
+    if (!sb) throw new Error('Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)')
+    const pw = String(password || '')
+    if (pw.length < 8) throw new Error('Password must be at least 8 characters')
+    const { error } = await sb.auth.updateUser({ password: pw })
+    if (error) throw error
+    recovering = false
+    return true
   },
 
   getCurrentUser() {
@@ -199,7 +254,9 @@ export const auth = {
 
   async getToken() {
     try {
-      const { data } = await getSupabase()?.auth.getSession()
+      const sb = getSupabase()
+      if (!sb) return null
+      const { data } = await sb.auth.getSession()
       return data?.session?.access_token || null
     } catch {
       return null

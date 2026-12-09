@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import { adoptSession } from './lib/auth'
 import './index.css'
 import { getAuthHeaders } from './lib/_headers'
 import { installHostBridge } from './lib/_host-bridge'
@@ -334,202 +335,6 @@ function _wkBadgeLang() {
   return resolveFaceLang()
 }
 
-// A game shows no badge at all (ran 2026-11-06: 针对游戏就完全不要): stamped at publish for a game project.
-const _WK_GAME = import.meta.env.VITE_WHACKA_GAME === '1'
-
-function WhackaBadge() {
-  // KING GAME: third-party badge permanently removed (Alking.ai owns all chrome).
-  return null
-  // Per-device dismiss (the ✕). Kept for everyone.
-  const [dismissed, setDismissed] = React.useState(() => {
-    try { return localStorage.getItem('_whacka_badge_hidden') === '1' } catch { return false }
-  })
-  // Pro/Ultra owners can remove Whacka branding for ALL visitors — the badge
-  // here plus the sign-in surfaces (see lib/_branding.js). Seeded from the
-  // cached answer so repeat loads don't flicker, then confirmed with the
-  // server. This mount is the app's launch-time fetch point.
-  const [proHidden, setProHidden] = React.useState(brandingHidden)
-  // First-ever visit (no cached branding answer): hold the badge's first
-  // paint briefly so a white-labeled app never flashes it while the server
-  // confirms. Devices with a cached answer keep today's instant behavior;
-  // fail-open stands — normal apps just show the badge ~1.2s later once.
-  const [holdFirstPaint, setHoldFirstPaint] = React.useState(() => !brandingKnown())
-  // Language of the badge. Re-read after the app's first paint and whenever
-  // the app flips <html>/<body> dir/lang (in-app language toggles; the
-  // observer lives in _lang.js) — apps set these during their own boot, after
-  // this component first renders.
-  const [lang, setLang] = React.useState(_wkBadgeLang)
-  const ar = lang === 'ar'
-  const words = shellWords(lang)
-  React.useEffect(() => {
-    let timeoutId
-    const sync = () => { clearTimeout(timeoutId); setLang(_wkBadgeLang()) }
-    timeoutId = setTimeout(sync, 900)
-    const off = onFaceLangChange(sync)
-    return () => {
-      clearTimeout(timeoutId)
-      off()
-    }
-  }, [])
-
-  React.useEffect(() => {
-    refreshBranding()
-    return onBrandingChange(setProHidden)
-  }, [])
-
-  React.useEffect(() => {
-    if (!holdFirstPaint) return
-    const t = setTimeout(() => setHoldFirstPaint(false), 1200)
-    return () => clearTimeout(t)
-  }, [holdFirstPaint])
-
-  const visible = !dismissed && !proHidden && !holdFirstPaint
-
-  // Lift the badge above the app's own fixed bottom bar / FAB so it never covers
-  // the app's primary action. Probe a few points along the bottom edge for a
-  // bottom-anchored fixed/sticky element (skipping the badge's own corner) and
-  // sit just above the tallest one; re-check on resize/orientation.
-  const [liftPx, setLiftPx] = React.useState(0)
-  React.useEffect(() => {
-    if (!visible) return
-    const measure = () => {
-      setLang(_wkBadgeLang())
-      try {
-        const vw = window.innerWidth, vh = window.innerHeight
-        // A real bottom bar / FAB is bottom-anchored AND short. The platform shell
-        // wraps the app in a full-viewport `position:fixed` #root — it must NOT be
-        // mistaken for a bar (that sent the badge flying to the top). So require
-        // the matched element to sit in the lower portion and be at most ~a third
-        // of the viewport tall, and hard-cap the lift.
-        const MAX_BAR = Math.min(vh * 0.34, 200)
-        const MAX_LIFT = Math.round(vh * 0.35)
-        let best = 0
-        for (const x of [vw * 0.5, vw * 0.28, vw * 0.72]) {
-          let n = document.elementFromPoint(Math.round(x), vh - 6)
-          for (let i = 0; n && n !== document.body && i < 6; i++) {
-            if (n.closest && n.closest('[data-whacka-badge]')) break
-            const cs = getComputedStyle(n)
-            if (cs.position === 'fixed' || cs.position === 'sticky') {
-              const r = n.getBoundingClientRect()
-              if (r.bottom >= vh - 16 && r.height >= 28 && r.height <= MAX_BAR &&
-                  r.top >= vh * 0.5 && (r.width >= vw * 0.5 || r.width >= 48)) {
-                best = Math.max(best, vh - r.top)
-              }
-              break
-            }
-            n = n.parentElement
-          }
-        }
-        setLiftPx(best > 0 ? Math.min(Math.round(best + 10), MAX_LIFT) : 0)
-      } catch { setLiftPx(0) }
-    }
-    measure()
-    const t = setTimeout(measure, 900) // after the app finishes its first paint
-    window.addEventListener('resize', measure)
-    return () => { clearTimeout(t); window.removeEventListener('resize', measure) }
-  }, [visible])
-
-  if (!visible) return null
-
-  // utm_campaign = which app referred this visitor: the subdomain on
-  // *.whacka.app, the full host on custom domains. Editor preview, platform
-  // apex, and native-shell/local hosts send no campaign (nothing meaningful
-  // to attribute them to).
-  // Landing follows the APP's language, not the phone's (2026-09-02): 90% of
-  // Arabic-country badge visitors ran English phone UIs and landed on the
-  // English home while the app they came from was Arabic. The app is the
-  // better signal — an Arabic app's visitor reads Arabic.
-  let campaign = ''
-  try {
-    const h = window.location.hostname
-    if (h.endsWith('.whacka.app')) campaign = h.slice(0, -'.whacka.app'.length)
-    else if (h && h !== 'whacka.app' && !/^(localhost|127\.|192\.168\.|10\.)/.test(h)) campaign = h
-  } catch { /* keep source-only */ }
-  // Twin for the landing: Arabic from the badge's own `ar` read (dir/lang/
-  // device), Portuguese/Spanish only when the APP declares it on <html lang>
-  // (a pt/es phone is already redirected by the middleware; the app's
-  // language is the signal the middleware can't see).
-  let twin = ar ? 'ar' : ''
-  try {
-    const l = (document.documentElement.lang || '').toLowerCase()
-    if (!twin && /^pt\b/.test(l)) twin = 'pt'
-    else if (!twin && /^es\b/.test(l)) twin = 'es'
-  } catch { /* English */ }
-
-  return (
-    <a
-      href={`https://whacka.app/${twin}?utm_source=whacka_badge${campaign ? `&utm_campaign=${encodeURIComponent(campaign)}` : ''}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-whacka-badge=""
-      dir={ar ? 'rtl' : 'ltr'}
-      lang={lang}
-      onClick={(e) => { e.stopPropagation() }}
-      style={{
-        // Clear the iOS home-indicator gesture area in installed standalone mode,
-        // and lift above the app's own bottom bar/FAB when one is detected.
-        // v5 pill silhouette (ran preferred it), re-inked to the Riso deep blue;
-        // print wordmark since 0817 (the script face was the badge's alone).
-        // Always the bottom-RIGHT corner, whatever the app's direction (ran
-        // 0817) — the badge is platform chrome, not part of the app's reading
-        // flow. The 0703 `insetInlineEnd` put it bottom-left on every RTL app
-        // AND mirrored the flex row into "✕ Whacka Made with"; the explicit
-        // dir above keeps the row's own order stable in both editions.
-        position: 'fixed',
-        bottom: liftPx > 0 ? liftPx : 'max(16px, env(safe-area-inset-bottom))',
-        right: 16, zIndex: 99998,
-        display: 'flex', alignItems: 'center', gap: 6,
-        padding: '6px 0', paddingInlineStart: 12, paddingInlineEnd: 14,
-        background: 'rgba(32,37,92,0.85)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
-        color: '#fff', fontSize: 12, fontFamily: 'system-ui, -apple-system, sans-serif',
-        borderRadius: 20, textDecoration: 'none',
-        boxShadow: '0 2px 12px rgba(32,37,92,0.25)',
-      }}
-    >
-      {ar ? (
-        // Arabic edition: brand-first, then the tagline. With dir="rtl" the row
-        // reads right→left: Whacka · اصنع تطبيقك ✕.
-        <>
-          <span style={_WK_WORDMARK}>Whacka</span>
-          <span aria-hidden="true" style={{ opacity: 0.45, lineHeight: 1 }}>·</span>
-          <span style={{ opacity: 0.85, fontFamily: "system-ui, -apple-system, 'Segoe UI', 'Noto Sans Arabic', 'Noto Naskh Arabic', sans-serif", fontSize: 13, lineHeight: 1.6 }}>اصنع تطبيقك</span>
-        </>
-      ) : (
-        <>
-          <span style={{ opacity: 0.7 }}>{words.madeWith}</span>
-          <span style={_WK_WORDMARK}>Whacka</span>
-        </>
-      )}
-      {/* Real button, ≥44px hit area via padding + negative margin (visual size
-          unchanged), keyboard-focusable, labeled for screen readers. */}
-      <button
-        type="button"
-        aria-label={words.dismiss}
-        onClick={(e) => {
-          e.stopPropagation(); e.preventDefault()
-          setDismissed(true)
-          try { localStorage.setItem('_whacka_badge_hidden', '1') } catch {}
-        }}
-        style={{
-          margin: -14, marginInlineStart: -12, padding: 14,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'transparent', border: 'none', cursor: 'pointer',
-          color: 'inherit', font: 'inherit',
-        }}
-      >
-        <span
-          style={{
-            width: 16, height: 16,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            borderRadius: '50%', background: 'rgba(255,255,255,0.15)',
-            fontSize: 10, lineHeight: 1,
-          }}
-        >✕</span>
-      </button>
-    </a>
-  )
-}
-
 class ErrorBoundary extends React.Component {
   state = { error: null }
   static getDerivedStateFromError(error) { return { error } }
@@ -728,10 +533,9 @@ function exchangeWkCode(code, continueBoot) {
       } catch { /* ignore */ }
       if (supabaseToken) setSupabaseToken(supabaseToken)
       if (storageDenied() && typeof continueBoot === 'function') {
-        // Adopt the in-memory session and boot in place. Dynamic import: apps
-        // that never touch auth don't pay for the modal bundle on this rare path.
-        import('./lib/auth')
-          .then(({ adoptSession }) => adoptSession(user || null))
+        // Adopt the in-memory session and boot in place.
+        Promise.resolve()
+          .then(() => adoptSession(user || null))
           .catch(() => {})
           .finally(continueBoot)
         return
