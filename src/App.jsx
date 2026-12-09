@@ -1,5 +1,5 @@
 import { useEffect, useRef, lazy, Suspense } from 'react'
-import { HashRouter, Routes, Route, NavLink, useLocation, Link } from 'react-router-dom'
+import { HashRouter, Routes, Route, NavLink, useLocation, Link, Navigate } from 'react-router-dom'
 import { Home as HomeIcon, SlidersHorizontal, Crown, Rocket, UserRound, ShieldCheck } from 'lucide-react'
 import HomePage from './pages/Home'
 import Settings from './pages/Settings'
@@ -17,9 +17,7 @@ import GameDetail from './pages/GameDetail'
 import Policies from './pages/Policies'
 import Profile from './pages/Profile'
 import Admin from './pages/Admin'
-import AdminPermissions from './pages/AdminPermissions'
-import AdminUsers from './pages/AdminUsers'
-import Audit from './pages/Audit'
+import AdminDashboard from './pages/AdminDashboard'
 import Logout from './pages/Logout'
 import ResetPassword from './pages/ResetPassword'
 import Login from './pages/Login'
@@ -154,10 +152,11 @@ function Shell() {
           <Route path="/login" element={<Login />} />
           <Route path="/logout" element={<Logout />} />
           <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/admin" element={<Admin />} />
-          <Route path="/admin/permissions" element={<AdminPermissions />} />
-          <Route path="/admin/users" element={<AdminUsers />} />
-          <Route path="/admin/audit" element={<Audit />} />
+          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/studio" element={<Admin />} />
+          <Route path="/admin/permissions" element={<Navigate to="/admin?tab=users" replace />} />
+          <Route path="/admin/users" element={<Navigate to="/admin?tab=users" replace />} />
+          <Route path="/admin/audit" element={<Navigate to="/admin?tab=audit" replace />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/about" element={<About />} />
           <Route path="/play/moto" element={<GameMoto />} />
