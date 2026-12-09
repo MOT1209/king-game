@@ -7,6 +7,7 @@ import file from '../api/file.js'
 import scores from '../api/scores.js'
 import play from '../api/games-play.js'
 import { getAuthUser } from '../api/_lib/auth.js'
+import { clientIp } from '../api/_lib/guard.js'
 
 let ipN = 0
 async function call(handler, { method = 'POST', body, headers = {}, query = {} }) {
@@ -105,4 +106,19 @@ test('guests may only +1 the shared "plays" counter, nothing else shared', async
   assert.equal((await d({ action: 'incrementShared', collection: 'library', id: 'g1', field: 'name', by: 1 }, A)).code, 401)
   assert.equal((await d({ action: 'updateShared', collection: 'library', id: 'g1', data: { name: 'hacked' } }, A)).code, 401)
   assert.equal((await d({ action: 'updateShared', collection: 'library', id: 'g1', data: { name: 'hacked' } }, { authorization: `Bearer ${jwt('someone-else')}` })).code, 403)
+})
+
+test('clientIp trusts the Worker header only with the matching PROXY_KEY', () => {
+  const prev = process.env.PROXY_KEY
+  const req = (h) => ({ headers: { 'x-forwarded-for': '1.1.1.1', ...h }, socket: { remoteAddress: '9.9.9.9' } })
+  try {
+    process.env.PROXY_KEY = 'secret-key'
+    assert.equal(clientIp(req({ 'x-kg-client-ip': '2.2.2.2', 'x-kg-proxy-key': 'secret-key' })), '2.2.2.2')
+    assert.equal(clientIp(req({ 'x-kg-client-ip': '2.2.2.2', 'x-kg-proxy-key': 'wrong-key!' })), '1.1.1.1')
+    assert.equal(clientIp(req({ 'x-kg-client-ip': '2.2.2.2' })), '1.1.1.1')
+    delete process.env.PROXY_KEY
+    assert.equal(clientIp(req({ 'x-kg-client-ip': '2.2.2.2', 'x-kg-proxy-key': 'secret-key' })), '1.1.1.1')
+  } finally {
+    if (prev === undefined) delete process.env.PROXY_KEY; else process.env.PROXY_KEY = prev
+  }
 })
