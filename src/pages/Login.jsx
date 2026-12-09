@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Gamepad2, LogOut, UserRound } from 'lucide-react'
+import { Gamepad2, LogIn, LogOut, UserRound } from 'lucide-react'
 import Logo from '../components/Logo'
 import Avatar from '../components/Avatar'
 import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
-import { auth } from '../lib/auth'
+import { auth, OAUTH_PROVIDERS } from '../lib/auth'
 
 export default function Login() {
   const { t } = useI18n()
@@ -19,7 +19,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => auth.takeOAuthError())
   const [notice, setNotice] = useState('')
 
   if (acct.user && acct.role !== 'guest') {
@@ -73,6 +73,18 @@ export default function Login() {
     }
   }
 
+  async function handleProvider(provider) {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await auth.signInWithProvider(provider) // navigates away on success
+    } catch (err) {
+      setError(err?.message || 'Sign-in failed')
+      setBusy(false)
+    }
+  }
+
   async function handleGuest() {
     setBusy(true)
     try {
@@ -91,6 +103,18 @@ export default function Login() {
           <div className="font-display text-lg gold-leaf">King Game</div>
           <p className="text-[12px] text-white/50">Alking.ai — {t('login.sub')}</p>
         </div>
+        {mode !== 'forgot' && (
+          <div className="mb-4 flex flex-col gap-2">
+            {OAUTH_PROVIDERS.map((p) => (
+              <button key={p} type="button" onClick={() => handleProvider(p)} disabled={busy} className="pad-btn inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white px-4 py-2.5 text-[13px] font-bold text-[#1f2328] transition hover:bg-white/90 disabled:opacity-60">
+                <LogIn className="h-4 w-4" />{t('login.form.' + p)}
+              </button>
+            ))}
+            <div className="flex items-center gap-3 text-[11px] text-white/40" aria-hidden="true">
+              <span className="h-px flex-1 bg-white/10" />{t('login.form.or')}<span className="h-px flex-1 bg-white/10" />
+            </div>
+          </div>
+        )}
         {mode !== 'forgot' && (<div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-white/5 p-1 text-[12px]">
           {['signin', 'signup'].map((m) => (
             <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-lg px-3 py-2 font-bold ${mode === m ? 'bg-amber-400 text-[#20160a]' : 'text-white/60'}`}>
