@@ -31,7 +31,7 @@ const ar = {
   // ── الموقع ──────────────────────────────────────────────
   'site.name': 'كينغ للألعاب',
   'site.tagline':
-    'منصة ألعاب بطابع ملكي: مكتبة بطاقات تفاعلية وخمس ألعاب قابلة للعب مباشرة، أربع منها بعالم ثلاثي الأبعاد.',
+    'منصة ألعاب بطابع ملكي: مكتبة بطاقات تفاعلية وست ألعاب قابلة للعب مباشرة، كلها بعالم ثلاثي الأبعاد.',
   'site.developer': 'راشد',
 
   'status.online': 'المنصة متاحة',
@@ -48,6 +48,11 @@ const ar = {
   'game.minecraft.sub': 'عالم ثلاثي الأبعاد حقيقي: تجوّل بحرية، اكسر المكعبات، وابنِ ما تشاء.',
   'game.minecraft.tag': 'بناء',
   'game.minecraft.hint': 'تجوّل · اكسر · ابنِ',
+
+  'game.kingcraft.title': 'كينغ كرافت',
+  'game.kingcraft.sub': 'عالم مكعبات كامل: بقاء أو إبداع، أربع درجات صعوبة، وبناء بلا حدود.',
+  'game.kingcraft.tag': 'بناء',
+  'game.kingcraft.hint': 'بقاء · إبداع · بناء',
 
   'game.farm.title': 'مزرعة الملك 3D',
   'game.farm.sub': 'حقل ثلاثي الأبعاد: تجوّل بين المربعات، ازرع، اسقِ، واحصد.',
@@ -382,13 +387,14 @@ const ar = {
   'about.games.title': 'الألعاب المتاحة الآن',
   'about.games.moto': 'مسار ثلاثي الأبعاد بفيزياء قفز، شقلبة كاملة، وفجوات لا تنتهي.',
   'about.games.minecraft': 'تجربة ثلاثية الأبعاد: تجوّل بحرية، اكسر المكعبات، وابنِ ما تريد.',
+  'about.games.kingcraft': 'مغامرة مكعبات كاملة: عدّن وابنِ في البقاء، أو أطلق العنان للبناء في الإبداع.',
   'about.games.farm': 'حقل ثلاثي الأبعاد: تجوّل، ازرع، اسقِ، وأنهِ اليوم لتحصد الربح.',
   'about.games.arena': 'ساحة ملكية ثلاثية الأبعاد: حركة حرة، ضربات سيف، وموجات وحوش تزداد سرعة.',
   'about.games.star':
     'مطلق نجوم ثلاثي الأبعاد: ممر ضوئي بين النجوم، سفن معادية، ودروع لا تُلمس.',
   'about.next.title': 'ما تعمل عليه المنصة الآن',
   'about.next.text':
-    'خمس ألعاب قابلة للعب فعلياً، ولوحة صدارة عامة تُحدّث لحظياً، ومكتبة مطورين مع King SDK ودليل ومراجعة، وثلاث لغات واجهة — إضافة لعبة أو تحسين الحالية تتم دون إعادة هيكلة المشروع.',
+    'ست ألعاب قابلة للعب فعلياً، ولوحة صدارة عامة تُحدّث لحظياً، ومكتبة مطورين مع King SDK ودليل ومراجعة، وثلاث لغات واجهة — إضافة لعبة أو تحسين الحالية تتم دون إعادة هيكلة المشروع.',
   'about.footer': '© {year} كينغ للألعاب',
 
   // ── الإعدادات ───────────────────────────────────────────
@@ -1032,6 +1038,12 @@ const de = {
   'game.minecraft.tag': 'Bauen',
   'game.minecraft.hint': 'Bewegen · Abbauen · Bauen',
 
+  'game.kingcraft.title': 'King Craft',
+  'game.kingcraft.sub':
+    'Eine komplette Blockwelt: Überleben oder Kreativ, vier Schwierigkeiten, grenzenloses Bauen.',
+  'game.kingcraft.tag': 'Bauen',
+  'game.kingcraft.hint': 'Überleben · Kreativ · Bauen',
+
   'game.farm.title': '3D Farming Simulator',
   'game.farm.sub': 'Ein Feld in 3D: über die Beete laufen, säen, gießen und ernten.',
   'game.farm.tag': 'Farm',
@@ -1361,6 +1373,8 @@ const de = {
   'about.games.title': 'Jetzt spielbare Spiele',
   'about.games.moto': 'Eine 3D-Strecke mit Sprungphysik, einem vollen Flip und endlosen Lücken.',
   'about.games.minecraft': 'Ein 3D-Erlebnis: frei bewegen, Blöcke abbauen, Beliebiges bauen.',
+  'about.games.kingcraft':
+    'Ein komplettes Blockabenteuer: abbauen und bauen im Überleben oder frei bauen im Kreativmodus.',
   'about.games.farm': 'Ein Feld in 3D: bewegen, säen, gießen und den Tag beenden, um zu ernten.',
   'about.games.arena':
     'Eine königliche Arena in 3D: freie Bewegung, Schwertstreiche und immer schnellere Monsterwellen.',
@@ -1982,7 +1996,7 @@ const en = {
 
   'site.name': 'King Game',
   'site.tagline':
-    'A royal-themed game platform: an interactive library with five games you can play right away, four of them in 3D.',
+    'A royal-themed game platform: an interactive library with six games you can play right away, all in 3D.',
   'site.developer': 'Rashed',
 
   'status.online': 'Platform online',
@@ -1999,6 +2013,11 @@ const en = {
   'game.minecraft.sub': 'A real 3D world: roam freely, break blocks and build anything you like.',
   'game.minecraft.tag': 'Building',
   'game.minecraft.hint': 'Roam · Break · Build',
+
+  'game.kingcraft.title': 'King Craft',
+  'game.kingcraft.sub': 'A full block world: survival or creative, four difficulties, build without limits.',
+  'game.kingcraft.tag': 'Building',
+  'game.kingcraft.hint': 'Survive · Create · Build',
 
   'game.farm.title': '3D Farming Simulator',
   'game.farm.sub': 'A field in 3D: walk the plots, plant, water and harvest.',
@@ -2328,6 +2347,8 @@ const en = {
   'about.games.title': 'Games available now',
   'about.games.moto': 'A 3D track with jump physics, a full flip and endless gaps.',
   'about.games.minecraft': 'A 3D experience: roam freely, break blocks and build what you want.',
+  'about.games.kingcraft':
+    'A full block adventure: mine and build in survival, or build freely in creative.',
   'about.games.farm': 'A 3D field: walk, plant, water and end the day to harvest a profit.',
   'about.games.arena': 'A 3D royal arena: free movement, sword strikes and ever faster waves of monsters.',
   'about.games.star':

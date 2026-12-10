@@ -161,6 +161,7 @@ function Shell() {
           <Route path="/about" element={<About />} />
           <Route path="/play/moto" element={<GameMoto />} />
           <Route path="/play/minecraft" element={<GameMine />} />
+          <Route path="/play/kingcraft" element={<GameMine />} />
           <Route path="/play/farm" element={<GameFarm />} />
           <Route path="/play/arena" element={<GameArena />} />
           <Route path="/play/star" element={<GameStar />} />

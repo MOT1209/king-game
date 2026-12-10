@@ -4,9 +4,9 @@
 //     in the shared 'library' collection (approved in the developer studio).
 import { storeGet } from './store.js'
 
-export const BUILTIN = new Set(['moto', 'minecraft', 'farm', 'arena', 'star', 'moto-daily'])
+export const BUILTIN = new Set(['moto', 'minecraft', 'kingcraft', 'farm', 'arena', 'star', 'moto-daily'])
 // Built-in ids added after the seed migration: their public.games row is created on first play.
-const LATE_BUILTIN = { 'moto-daily': 'Bike Racing — daily track' }
+const LATE_BUILTIN = { 'moto-daily': 'Bike Racing — daily track', kingcraft: 'King Craft' }
 const COMMUNITY_RE = /^g:[A-Za-z0-9_-]{1,64}$/
 
 /** Cheap shape check, no I/O. */

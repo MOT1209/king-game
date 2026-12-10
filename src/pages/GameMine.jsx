@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, Loader2, Maximize2, ExternalLink, RotateCcw } from 'lucide-react'
 import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -9,6 +9,9 @@ const DIFFICULTIES = ['peaceful', 'easy', 'normal', 'hard']
 
 export default function GameMine() {
   const { t } = useI18n()
+  const { pathname } = useLocation()
+  // نفس المحرك يخدم بطاقتين في المكتبة: المنجم وKing Craft
+  const gkey = pathname.startsWith('/play/kingcraft') ? 'kingcraft' : 'minecraft'
   const wrapRef = useRef(null)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -17,8 +20,8 @@ export default function GameMine() {
   const [nonce, setNonce] = useState(0)
 
   usePageMeta({
-    title: `${t('game.minecraft.title')} | King Game`,
-    description: t('game.minecraft.sub'),
+    title: `${t(`game.${gkey}.title`)} | King Game`,
+    description: t(`game.${gkey}.sub`),
     full: true,
   })
 
@@ -70,7 +73,7 @@ export default function GameMine() {
     <div ref={wrapRef} className="fixed inset-0 overflow-hidden bg-[#0b0f14]">
       <iframe
         key={src}
-        title="Block World"
+        title={t(`game.${gkey}.title`)}
         src={src}
         onLoad={() => {
           setReady(true)

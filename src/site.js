@@ -12,14 +12,16 @@ export const HERO_IMG = `${import.meta.env.BASE_URL || '/'}games/hero.webp`
 export const MINER_IMG = '/icon-512.png'
 
 /** صور حقيقية من داخل كل لعبة (public/games) — تظهر أعلى بطاقة المكتبة */
-export const gameCover = (key) => `${import.meta.env.BASE_URL || '/'}games/${key}.webp`
+const COVER_FILE = { kingcraft: 'kingcraft.jpg' }
+export const gameCover = (key) =>
+  `${import.meta.env.BASE_URL || '/'}games/${COVER_FILE[key] || `${key}.webp`}`
 
 export const SITE_ID = 'site'
 
 export const SITE_DEFAULTS = {
   siteName: 'كينغ للألعاب',
   siteNameEn: 'King Game',
-  tagline: 'منصة ألعاب بطابع ملكي: مكتبة بطاقات تفاعلية وخمس ألعاب قابلة للعب مباشرة، أربع منها بعالم ثلاثي الأبعاد.',
+  tagline: 'منصة ألعاب بطابع ملكي: مكتبة بطاقات تفاعلية وست ألعاب قابلة للعب مباشرة، كلها بعالم ثلاثي الأبعاد.',
   status: 'online',
   company: 'Alking.ai',
   developer: 'راشد',
@@ -49,6 +51,14 @@ export const GAMES = [
     emoji: '⛏️',
     accent: 'from-cyan-500/25 via-teal-500/10 to-transparent',
     ring: 'group-hover:border-cyan-400/60',
+  },
+  {
+    key: 'kingcraft',
+    to: '/play/kingcraft',
+    tags: ['3d', 'build'],
+    emoji: '🟩',
+    accent: 'from-emerald-500/25 via-lime-400/10 to-transparent',
+    ring: 'group-hover:border-lime-400/60',
   },
   {
     key: 'farm',

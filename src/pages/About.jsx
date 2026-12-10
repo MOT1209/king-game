@@ -19,6 +19,7 @@ export default function About() {
   const games = [
     { key: 'moto', label: t('game.moto.title'), desc: t('about.games.moto') },
     { key: 'minecraft', label: t('game.minecraft.title'), desc: t('about.games.minecraft') },
+    { key: 'kingcraft', label: t('game.kingcraft.title'), desc: t('about.games.kingcraft') },
     { key: 'farm', label: t('game.farm.title'), desc: t('about.games.farm') },
     { key: 'arena', label: t('game.arena.title'), desc: t('about.games.arena') },
     { key: 'star', label: t('game.star.title'), desc: t('about.games.star') },
