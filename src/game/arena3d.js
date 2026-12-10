@@ -93,8 +93,8 @@ function noise(opts) {
 
 export function createArena3D({ THREE, input, size, canvas }) {
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x04141a)
-  scene.fog = new THREE.Fog(0x04141a, 42, 78)
+  scene.background = new THREE.Color(0x0b1a2b)
+  scene.fog = new THREE.Fog(0x0b1a2b, 46, 90)
 
   const BASE_FOV = 56
   const camera = new THREE.PerspectiveCamera(BASE_FOV, size.aspect, 0.1, 220)
@@ -111,9 +111,30 @@ export function createArena3D({ THREE, input, size, canvas }) {
   }
 
   // ── الساحة ───────────────────────────────────────────────
+  // أرضية رملية بنسيج مولَّد (بلا ملفات)
+  const sandTex = (() => {
+    try {
+      const c = document.createElement('canvas')
+      c.width = c.height = 256
+      const g = c.getContext('2d')
+      g.fillStyle = '#b79a68'
+      g.fillRect(0, 0, 256, 256)
+      for (let i = 0; i < 2600; i++) {
+        const v = 140 + Math.floor(Math.random() * 70)
+        g.fillStyle = `rgba(${v},${v - 28},${v - 70},${0.12 + Math.random() * 0.2})`
+        g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 2)
+      }
+      const tx = new THREE.CanvasTexture(c)
+      tx.wrapS = tx.wrapT = THREE.RepeatWrapping
+      tx.repeat.set(5, 5)
+      return tx
+    } catch {
+      return null
+    }
+  })()
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(R, R, 0.9, 56),
-    new THREE.MeshLambertMaterial({ color: 0x0e3540 }),
+    new THREE.MeshLambertMaterial(sandTex ? { map: sandTex, color: 0xffe0b0 } : { color: 0x4a5a52 }),
   )
   floor.position.y = -0.45
   scene.add(floor)
@@ -144,6 +165,112 @@ export function createArena3D({ THREE, input, size, canvas }) {
     scene.add(post, flame)
     torches.push(flame)
   }
+
+  // مدرّجات حجرية حول الساحة + جمهور (قطعة مُنسَّخة واحدة)
+  const stoneMat = new THREE.MeshLambertMaterial({ color: 0x5b6470 })
+  for (let tier = 0; tier < 3; tier++) {
+    const rIn = R + 1.4 + tier * 2.2
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(rIn + 2.2, rIn + 2.2, 1.4 + tier * 1.3, 48, 1, true), stoneMat)
+    wall.position.y = (1.4 + tier * 1.3) / 2
+    const top = new THREE.Mesh(new THREE.RingGeometry(rIn, rIn + 2.2, 48), new THREE.MeshLambertMaterial({ color: 0x6d7683 }))
+    top.rotation.x = -Math.PI / 2
+    top.position.y = 1.4 + tier * 1.3
+    scene.add(wall, top)
+  }
+  const crowdGeo = new THREE.BoxGeometry(0.5, 0.8, 0.4)
+  const CROWD = 150
+  const crowd = new THREE.InstancedMesh(crowdGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), CROWD)
+  {
+    const m = new THREE.Matrix4()
+    const col = new THREE.Color()
+    const palette = [0xd9534f, 0x5bc0de, 0xf0ad4e, 0x9b59b6, 0x2ecc71, 0xecf0f1]
+    for (let i = 0; i < CROWD; i++) {
+      const tier = i % 3
+      const a = Math.random() * TAU
+      const rr = R + 2.2 + tier * 2.2 + Math.random() * 1.2
+      m.makeTranslation(Math.cos(a) * rr, 1.4 + tier * 1.3 + 0.45, Math.sin(a) * rr)
+      crowd.setMatrixAt(i, m)
+      crowd.setColorAt(i, col.setHex(palette[Math.floor(Math.random() * palette.length)]))
+    }
+    crowd.instanceMatrix.needsUpdate = true
+    if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true
+  }
+  scene.add(crowd)
+  // رايات بين الأعمدة
+  const bannerMat = new THREE.MeshLambertMaterial({ color: 0xa3202b, side: THREE.DoubleSide })
+  for (let i = 0; i < 10; i += 2) {
+    const a = ((i + 0.5) / 10) * TAU
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.4), bannerMat)
+    b.position.set(Math.cos(a) * (R + 0.9), 3.0, Math.sin(a) * (R + 0.9))
+    b.rotation.y = -a + Math.PI / 2
+    scene.add(b)
+  }
+  // هالات المشاعل (إضافية) + ضوء نقطي واحد يتراقص
+  const haloMat = new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false })
+  const haloGeo = new THREE.CircleGeometry(1.4, 16)
+  const halos = torches.map((f) => {
+    const h = new THREE.Mesh(haloGeo, haloMat)
+    h.position.copy(f.position)
+    scene.add(h)
+    return h
+  })
+  const torchLight = new THREE.PointLight(0xffa24a, 0.6, 30)
+  torchLight.position.set(0, 4, 0)
+  scene.add(torchLight)
+
+  // ── جسيمات: شرر وغبار موت (InstancedMesh مُعاد استخدامه) ──
+  const PMAX = 160
+  const pMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.14, 0.14, 0.14),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    PMAX,
+  )
+  pMesh.frustumCulled = false
+  scene.add(pMesh)
+  const parts = []
+  const pm = new THREE.Matrix4()
+  const pcol = new THREE.Color()
+  const hide = new THREE.Matrix4().makeScale(0, 0, 0)
+  for (let i = 0; i < PMAX; i++) { pMesh.setMatrixAt(i, hide); pMesh.setColorAt(i, pcol.setHex(0xffffff)) }
+  function burst(x, y, z, color, n, speed) {
+    for (let i = 0; i < n && parts.length < PMAX; i++) {
+      const a = Math.random() * TAU
+      const sp = speed * (0.4 + Math.random())
+      parts.push({ x, y, z, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * speed * 0.7, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.3, max: 0.7, c: color })
+    }
+  }
+  function updateParticles(dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const q = parts[i]
+      q.life -= dt
+      if (q.life <= 0) parts.splice(i, 1)
+      else {
+        q.vy -= 9 * dt
+        q.x += q.vx * dt
+        q.y = Math.max(0.05, q.y + q.vy * dt)
+        q.z += q.vz * dt
+      }
+    }
+    for (let i = 0; i < PMAX; i++) {
+      const q = parts[i]
+      if (!q) { pMesh.setMatrixAt(i, hide); continue }
+      const k = Math.max(0.1, q.life / q.max)
+      pm.makeScale(k, k, k)
+      pm.setPosition(q.x, q.y, q.z)
+      pMesh.setMatrixAt(i, pm)
+      pMesh.setColorAt(i, pcol.setHex(q.c))
+    }
+    pMesh.instanceMatrix.needsUpdate = true
+    if (pMesh.instanceColor) pMesh.instanceColor.needsUpdate = true
+  }
+
+  // أثر السيف: قوس مسطّح يظهر أثناء الضربة
+  const trailMat = new THREE.MeshBasicMaterial({ color: 0xbff3ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+  const trail = new THREE.Mesh(new THREE.RingGeometry(1.1, SWORD_RANGE, 24, 1, -SWORD_ARC / 2, SWORD_ARC), trailMat)
+  trail.rotation.x = -Math.PI / 2
+  trail.position.y = 0.9
+  trail.visible = false
+  scene.add(trail)
 
   // ── الفارس ───────────────────────────────────────────────
   const player = new THREE.Group()
@@ -227,6 +354,8 @@ export function createArena3D({ THREE, input, size, canvas }) {
   let charge = 0
   let specialT = 0
   let shake = 0
+  let hitStop = 0
+  let beatT = 0
 
   function spawnEnemy(wave) {
     const typeKey = pickType(wave)
@@ -307,6 +436,8 @@ export function createArena3D({ THREE, input, size, canvas }) {
     charge = 0
     specialT = 0
     shake = 0
+    hitStop = 0
+    parts.length = 0
     facing = 0
     player.position.set(0, 0, 0)
     // موجة أولى خفيفة: وحش واحد فقط
@@ -437,13 +568,18 @@ export function createArena3D({ THREE, input, size, canvas }) {
     // أصعب موجة = نقاط أعلى
     state.score += Math.round(tp.score * (1 + (state.wave - 1) * 0.1))
     charge = Math.min(100, charge + CHARGE_KILL)
+    burst(e.x, 0.7, e.z, tp.color, 14, 4.2)
+    hitStop = Math.max(hitStop, 0.06)
+    shake = Math.max(shake, 0.14)
     removeEnemy(i)
     const nextWave = 1 + Math.floor(state.kills / KILLS_PER_WAVE)
     if (nextWave > state.wave) {
       state.wave = nextWave
       // مكافأة الصمود: كل موجة جديدة تعيد بعض الصحة
       state.health = Math.min(MAX_HEALTH, state.health + WAVE_HEAL)
-      beep({ freq: 520, dur: 0.22, type: 'triangle', gain: 0.06, slide: 260 })
+      beep({ freq: 392, dur: 0.18, type: 'triangle', gain: 0.05 })
+      setTimeout(() => beep({ freq: 523, dur: 0.18, type: 'triangle', gain: 0.05 }), 140)
+      setTimeout(() => beep({ freq: 659, dur: 0.32, type: 'triangle', gain: 0.055 }), 280)
       emit('wave')
     }
     beep({ freq: 640, dur: 0.1, type: 'sine', gain: 0.04, slide: 220 })
@@ -465,6 +601,8 @@ export function createArena3D({ THREE, input, size, canvas }) {
     e.z += (dz / d) * kb
     clampToArena(e, R - 0.8)
     e.pop = 1
+    burst(e.x, 0.8, e.z, 0xfff1b0, 6, 3)
+    hitStop = Math.max(hitStop, 0.035)
     return false
   }
 
@@ -473,6 +611,7 @@ export function createArena3D({ THREE, input, size, canvas }) {
     if (e) facing = Math.atan2(e.x - state.x, e.z - state.z)
   }
 
+  let lastHitType = 'standard'
   function attack(aimLocked) {
     attackCd = ATTACK_CD
     swingT = SWING
@@ -487,6 +626,7 @@ export function createArena3D({ THREE, input, size, canvas }) {
       const close = dist < CLOSE_RANGE + e.r
       if (!close && Math.abs(normAng(Math.atan2(dx, dz) - facing)) > SWORD_ARC / 2) continue
       hit = true
+      lastHitType = e.type
       charge = Math.min(100, charge + CHARGE_HIT)
       damageEnemy(i, 1, 1.9)
     }
@@ -503,7 +643,7 @@ export function createArena3D({ THREE, input, size, canvas }) {
     }
     if (hit) {
       noise({ dur: 0.05, gain: 0.03 })
-      beep({ freq: 420, dur: 0.09, type: 'triangle', gain: 0.05, slide: 180 })
+      beep({ freq: lastHitType === 'tank' ? 220 : 420, dur: 0.09, type: 'triangle', gain: 0.05, slide: 180 })
       emit('hit')
     } else {
       // صفير السيف في الهواء
@@ -528,6 +668,8 @@ export function createArena3D({ THREE, input, size, canvas }) {
         shots.splice(i, 1)
       }
     }
+    for (let k = 0; k < 24; k++) burst(state.x + Math.cos(k) * 2.2, 0.3, state.z + Math.sin(k) * 2.2, 0xffc95a, 1, 3)
+    shake = Math.max(shake, 0.3)
     noise({ dur: 0.2, gain: 0.05 })
     beep({ freq: 260, dur: 0.32, type: 'sine', gain: 0.06, slide: 640 })
     emit('special')
@@ -614,8 +756,13 @@ export function createArena3D({ THREE, input, size, canvas }) {
     return BASE_FOV + clamp((1.35 - aspect) * 14, 0, 12)
   }
 
-  function update(dt) {
+  function update(rawDt) {
     if (paused) return
+    let dt = rawDt
+    if (hitStop > 0) {
+      hitStop -= rawDt
+      dt = rawDt * 0.12
+    }
     t += dt
     const playing = running && !gameOver
     const pad = readPad()
@@ -785,7 +932,8 @@ export function createArena3D({ THREE, input, size, canvas }) {
         e.group.rotation.y = Math.atan2(state.x - e.x, state.z - e.z)
         e.pop = Math.max(0, e.pop - dt * 5)
         const windUp = e.wind > 0 ? 1 - e.wind / 0.55 : 0
-        e.blob.scale.setScalar(1 + e.pop * 0.3 + windUp * 0.35)
+        const walk = 1 + Math.sin(t * 9 + e.phase) * 0.05
+        e.blob.scale.set((1 + e.pop * 0.3 + windUp * 0.35) / walk, (1 + e.pop * 0.3 + windUp * 0.35) * walk, 1 + e.pop * 0.3 + windUp * 0.35)
       }
     } else {
       // مشهد خامل خلف شاشات القوائم
@@ -793,6 +941,26 @@ export function createArena3D({ THREE, input, size, canvas }) {
       swordPivot.rotation.z = -0.15 + Math.sin(t * 1.6) * 0.1
     }
 
+    // طبول خلفية تشتد مع الموجات
+    if (playing) {
+      beatT -= rawDt
+      if (beatT <= 0) {
+        beatT = Math.max(0.32, 0.62 - state.wave * 0.025)
+        beep({ freq: 70, dur: 0.14, type: 'sine', gain: 0.03 + Math.min(0.02, state.wave * 0.002), slide: -25 })
+      }
+    }
+    updateParticles(rawDt)
+    // أثر السيف
+    if (playing && swingT > 0) {
+      trail.visible = true
+      trail.position.set(state.x, 0.9, state.z)
+      trail.rotation.z = facing - Math.PI / 2
+      trailMat.opacity = 0.55 * (swingT / SWING)
+    } else {
+      trail.visible = false
+    }
+    halos.forEach((h, i) => { h.scale.setScalar(1 + Math.sin(t * 6 + i) * 0.1); h.lookAt(camera.position) })
+    torchLight.intensity = 0.55 + Math.sin(t * 9) * 0.08
     hurtFlash = Math.max(0, hurtFlash - dt)
     shake = Math.max(0, shake - dt * 2.2)
 
@@ -931,6 +1099,14 @@ export function createArena3D({ THREE, input, size, canvas }) {
       specialRing.geometry.dispose()
       specialRingMat.dispose()
       bladeMat.dispose()
+      pMesh.geometry.dispose()
+      pMesh.material.dispose()
+      trail.geometry.dispose()
+      trailMat.dispose()
+      haloGeo.dispose()
+      haloMat.dispose()
+      crowdGeo.dispose()
+      if (sandTex) sandTex.dispose()
     },
   }
 }
