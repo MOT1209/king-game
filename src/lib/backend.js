@@ -33,11 +33,12 @@ function localScores(game) {
   }
 }
 
-export async function fetchLeaderboard(game = null, limit = 100) {
+export async function fetchLeaderboard(game = null, limit = 100, since = '') {
   // 1) Vercel API (server-validated, RLS-safe)
   try {
     const q = new URLSearchParams()
     if (game) q.set('game', game)
+    if (since) q.set('since', since)
     q.set('limit', String(limit))
     const data = await apiFetch(`/api/leaderboard?${q.toString()}`)
     if (Array.isArray(data?.rows)) return data.rows
@@ -48,6 +49,7 @@ export async function fetchLeaderboard(game = null, limit = 100) {
       const sb = getSupabase()
       let query = sb.from('game_results').select('id,game_id,score,player_name,user_id,created_at').order('score', { ascending: false }).limit(limit)
       if (game) query = query.eq('game_id', game)
+      if (since) query = query.gte('created_at', since + 'T00:00:00Z')
       const { data } = await query
       if (Array.isArray(data)) {
         return data.map((r) => ({ id: r.id, game: r.game_id, name: r.player_name || '', playerKey: r.user_id ? 'u-' + r.user_id : null, score: Number(r.score) || 0, at: (r.created_at || '').slice(0, 10) }))
@@ -56,6 +58,7 @@ export async function fetchLeaderboard(game = null, limit = 100) {
   } catch {}
   // 3) Local fallback (offline)
   return localScores(game)
+    .filter((r) => !since || String(r.at || '') >= since)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
 }
@@ -66,11 +69,11 @@ const MAX_SCORE = 1000000
 // required by /api/scores. Kept per game, in memory.
 const playTokens = new Map()
 
-export async function recordScore(game, score, playerName) {
+export async function recordScore(game, score, playerName, meta = null) {
   const value = Math.round(Number(score) || 0)
   if (!game || !Number.isFinite(value) || value <= 0 || value > MAX_SCORE) return null
   const name = String(playerName || '').trim().slice(0, 18) || 'Player'
-  const payload = { game, score: value, playerName: name, token: playTokens.get(game) || null }
+  const payload = { game, score: value, playerName: name, token: playTokens.get(game) || null, ...(meta ? { meta } : {}) }
   try {
     return await apiFetch('/api/scores', { method: 'POST', body: payload })
   } catch {

@@ -1,19 +1,21 @@
 /**
- * سباق الدراجات 3D — Three.js (الإصدار 2)
+ * سباق الدراجات 3D — Three.js (الإصدار 3)
  *
- * مسار ملكي ليلي مولّد بلا نهاية، فيه مخاطر حقيقية تجعل لكل جولة نهاية:
- *  - حفر: من يسقط تحت مستوى منصة الهبوط يصطدم بحافتها. الحفر الصغيرة تُعبر
- *    بالسرعة، والكبيرة تحتاج قفزة (وغازاً عندما يصعب المسار).
- *  - حواجز: نصف المسار (التفّ حولها أو اقفز فوقها) أو عرضه كله (اقفز).
- *  - منصات تعزيز ذهبية: دفعة سرعة قصيرة.
- *  - هبوط مائل بعد الشقلبة = تحطّم.
+ * مسار ملكي مولّد من بذرة (seed): الوضع اللانهائي ببذرة عشوائية، و«مسار اليوم»
+ * ببذرة التاريخ فيلعبه الجميع بالشكل نفسه.
  *
- * العدالة مضمونة في المولّد: الأرض لا ترتفع عبر حفرة، والحفرة تأتي بعد أرض
- * مسطحة فقط، وكل حاجز يُعطى مسافة رؤية، وأي حفرة قابلة للعبور بقفزة وغاز.
+ * المخاطر: حفر (اقفز عند الشريط البرتقالي)، حواجز نصف المسار وحواجز متحركة
+ * (انحرف أو اقفز)، وجدران كاملة (اقفز)، وهبوط مائل بعد الشقلبة.
+ * المكافآت: عملات، تعزيز، قوى مؤقتة (درع، مغناطيس، حركة بطيئة)، شقلبات خلفية
+ * وأمامية، ويلي، ومرور قريب — وكلها تضاعف بالسلسلة (كومبو).
+ * العوالم تتبدل كل 1000 متر: ليل ملكي، صحراء ذهبية، مدينة نيون، جليد، فضاء.
  *
- * يُستخدم من <GameCanvas3D setup={createBike3D} />.
+ * العدالة مضمونة في المولّد: الأرض لا ترتفع عبر حفرة، والحفرة بعد أرض مسطحة
+ * فقط، ولا حفرة بعد جدار مباشرة، ومنصات الهبوط تطول مع السرعة.
+ *
+ * يُستخدم من <GameCanvas3D setup={createBike3D} />، ويُضبط قبل start() بـ configure().
  */
-import { clamp, sfx } from '../lib/game3d'
+import { clamp, sfx, rng } from '../lib/game3d'
 import { createBikeModel, WHEEL_R } from './bikeModel'
 
 function disposeMeshes(obj) {
@@ -22,22 +24,36 @@ function disposeMeshes(obj) {
   })
 }
 
-const HALF_W = 3.1 // نصف عرض المسار
-const THICK = 3.2 // سماكة بلاطة المسار
+const HALF_W = 3.1
+const THICK = 3.2
 const GRAVITY = 26
 const START_X = -18
 const RIDE_START = START_X + 9
-const RIDE_W = HALF_W - 0.7 // أقصى انحراف جانبي
-const SAFE_ZONE = START_X + 90 // بداية آمنة بلا مخاطر
+const RIDE_W = HALF_W - 0.7
+const SAFE_ZONE = START_X + 90
 const Y_MIN = -6
 const Y_MAX = 11
-const CRASH_TILT = 1.8 // زاوية التحطّم عند الهبوط بالنسبة لميل السطح
+const CRASH_TILT = 1.8
 const FLIP_RATE = 9.6
 const JUMP_V = 10.6
-const LAND_TOL = 0.75 // أقصى انخفاض تحت حافة منصة الهبوط قبل الاصطدام بها
+const LAND_TOL = 0.75
 const BOOST_TIME = 1.3
-const CRASH_ANIM = 1.1 // ثوانٍ من التدحرج قبل شاشة النهاية
-const HINT_UNTIL = 900 // التلميحات تظهر في أول هذه المسافة فقط
+const CRASH_ANIM = 1.5
+const HINT_UNTIL = 900
+const COMBO_TIME = 5 // ثوانٍ لإبقاء السلسلة حيّة بين حركة وأخرى
+const BIOME_LEN = 1000
+const GHOST_HZ = 10
+
+/** العوالم: تتبدل كل BIOME_LEN متر وتتداخل ألوانها تدريجياً */
+export const BIOMES = [
+  { key: 'night', bg: 0x05161d, deck: 0x123845, edge: 0x37e6ff, sky: 0x9fe8ff, ground: 0x0a2530, prop: 0xffc95a, star: 0xbfefff },
+  { key: 'desert', bg: 0x2a1408, deck: 0x6b4423, edge: 0xffb347, sky: 0xffd9a0, ground: 0x3a1d0a, prop: 0xe8b04a, star: 0xffe2b0 },
+  { key: 'neon', bg: 0x0d0420, deck: 0x1e1240, edge: 0xff3cf2, sky: 0xc4a3ff, ground: 0x12062b, prop: 0x3cf2ff, star: 0xff9cf7 },
+  { key: 'ice', bg: 0x0a1f33, deck: 0x2f5f80, edge: 0xbdf3ff, sky: 0xe6fbff, ground: 0x123a55, prop: 0xdff8ff, star: 0xffffff },
+  { key: 'space', bg: 0x02030a, deck: 0x1a1d33, edge: 0xffd34d, sky: 0x8fa0ff, ground: 0x05060f, prop: 0x9b7bff, star: 0xffffff },
+]
+
+const POWERS = ['shield', 'magnet', 'slow']
 
 function normAng(a) {
   return Math.atan2(Math.sin(a), Math.cos(a))
@@ -51,20 +67,34 @@ function noise(opts) {
 
 export function createBike3D({ THREE, input, size }) {
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x05161d)
-  scene.fog = new THREE.Fog(0x05161d, 60, 170)
+  const bgColor = new THREE.Color(BIOMES[0].bg)
+  scene.background = bgColor
+  scene.fog = new THREE.Fog(BIOMES[0].bg, 60, 170)
 
   const BASE_FOV = 60
   const camera = new THREE.PerspectiveCamera(BASE_FOV, size.aspect, 0.1, 500)
   let aspect = size.aspect
 
-  scene.add(new THREE.HemisphereLight(0x9fe8ff, 0x0a2530, 1.15))
+  const hemi = new THREE.HemisphereLight(BIOMES[0].sky, BIOMES[0].ground, 1.15)
+  scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xffe9b0, 1.6)
   sun.position.set(-10, 18, 12)
   scene.add(sun)
   const rim = new THREE.DirectionalLight(0x37e6ff, 0.9)
   rim.position.set(12, 6, -14)
   scene.add(rim)
+
+  // ── الإعدادات (configure قبل start) ──────────────────────
+  const cfg = {
+    mode: 'endless',
+    seed: 1,
+    upgrades: { engine: 0, suspension: 0, nitro: 0 },
+    look: null,
+    ghost: null,
+    quality: 'high',
+    autoGas: false,
+  }
+  let R = rng(1)
 
   // ── نجوم ─────────────────────────────────────────────────
   const starPos = []
@@ -73,23 +103,29 @@ export function createBike3D({ THREE, input, size }) {
   }
   const starGeo = new THREE.BufferGeometry()
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3))
-  const stars = new THREE.Points(
-    starGeo,
-    new THREE.PointsMaterial({ color: 0xbfefff, size: 1.1, transparent: true, opacity: 0.85, depthWrite: false }),
-  )
+  const starMat = new THREE.PointsMaterial({ color: BIOMES[0].star, size: 1.1, transparent: true, opacity: 0.85, depthWrite: false })
+  const stars = new THREE.Points(starGeo, starMat)
   scene.add(stars)
 
   // ── مواد مشتركة ──────────────────────────────────────────
-  const deckMat = new THREE.MeshLambertMaterial({ color: 0x123845, side: THREE.DoubleSide })
-  const edgeMat = new THREE.MeshBasicMaterial({ color: 0x37e6ff })
-  const lipMat = new THREE.MeshBasicMaterial({ color: 0xffb02e }) // حافة قبل حفرة: «اقفز هنا»
+  const deckMat = new THREE.MeshLambertMaterial({ color: BIOMES[0].deck, side: THREE.DoubleSide })
+  const edgeMat = new THREE.MeshBasicMaterial({ color: BIOMES[0].edge })
+  const propMat = new THREE.MeshLambertMaterial({ color: BIOMES[0].prop, emissive: 0x000000 })
+  const lipMat = new THREE.MeshBasicMaterial({ color: 0xffb02e })
   const goldMat = new THREE.MeshBasicMaterial({ color: 0xffc95a })
   const coinMat = new THREE.MeshLambertMaterial({ color: 0xffc32f, emissive: 0x6b4a00 })
   const barrierA = new THREE.MeshLambertMaterial({ color: 0xe0413a, emissive: 0x3a0806 })
   const barrierB = new THREE.MeshLambertMaterial({ color: 0xf4efe6, emissive: 0x202020 })
+  const moverMat = new THREE.MeshLambertMaterial({ color: 0xff7a1a, emissive: 0x4a1a00 })
   const wallMat = new THREE.MeshLambertMaterial({ color: 0x8a2be2, emissive: 0x2a0a4a })
   const wallGlow = new THREE.MeshBasicMaterial({ color: 0xd59bff })
   const boostMat = new THREE.MeshBasicMaterial({ color: 0xffc95a, transparent: true, opacity: 0.9 })
+  const powerMats = {
+    shield: new THREE.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.9 }),
+    magnet: new THREE.MeshBasicMaterial({ color: 0xff5edb, transparent: true, opacity: 0.9 }),
+    slow: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }),
+  }
+  const shieldMat = new THREE.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })
 
   function makePrism(x0, y0, x1, y1, halfW, thick) {
     const T = [
@@ -121,9 +157,11 @@ export function createBike3D({ THREE, input, size }) {
   const props = []
   const obstacles = []
   const boosts = []
+  const powers = []
   let cursorX = START_X
   let cursorY = 0
   let archAt = START_X + 45
+  let decoAt = START_X + 20
   let lastFlat = true
   let lastWall = false
 
@@ -148,7 +186,6 @@ export function createBike3D({ THREE, input, size }) {
     return seg
   }
 
-  /** شريط برتقالي على حافة المنصة قبل الحفرة — إشارة القفز */
   function addLip(seg) {
     const lip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, HALF_W * 2), lipMat)
     lip.position.set(seg.x1 - 0.25, seg.y1 + 0.06, 0)
@@ -170,6 +207,27 @@ export function createBike3D({ THREE, input, size }) {
     props.push({ x0: x, x1: x, group: g })
   }
 
+  /** زخارف جانبية بعيدة عن المسار — شكلها يتبع العالم الحالي */
+  function addDeco(x, y) {
+    const biome = BIOMES[Math.floor(Math.max(0, x - RIDE_START) / BIOME_LEN) % BIOMES.length].key
+    const g = new THREE.Group()
+    for (const side of [-1, 1]) {
+      const z = side * (HALF_W + 6 + R() * 10)
+      const h = 3 + R() * 9
+      let m
+      if (biome === 'desert') m = new THREE.Mesh(new THREE.ConeGeometry(1.8 + R(), h, 4), propMat)
+      else if (biome === 'neon') m = new THREE.Mesh(new THREE.BoxGeometry(1.4, h * 1.6, 1.4), propMat)
+      else if (biome === 'ice') m = new THREE.Mesh(new THREE.ConeGeometry(0.9, h, 6), propMat)
+      else if (biome === 'space') m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8 + R() * 1.6, 0), propMat)
+      else m = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, h, 6), propMat)
+      m.position.set(x + R() * 6, y - THICK - 2 + (biome === 'space' ? h : h / 2), z)
+      if (biome === 'space') m.rotation.set(R() * 3, R() * 3, 0)
+      g.add(m)
+    }
+    scene.add(g)
+    props.push({ x0: x, x1: x + 6, group: g })
+  }
+
   function addCoin(x, y, z) {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 14), coinMat)
     mesh.rotation.x = Math.PI / 2
@@ -180,7 +238,7 @@ export function createBike3D({ THREE, input, size }) {
 
   function coinLine(x0, x1, y0, y1 = y0, zFn = null) {
     const n = Math.max(2, Math.floor((x1 - x0) / 7))
-    const lane = (Math.random() - 0.5) * (HALF_W * 1.1)
+    const lane = (R() - 0.5) * (HALF_W * 1.1)
     for (let i = 1; i <= n; i++) {
       const f = i / (n + 1)
       const x = x0 + (x1 - x0) * f
@@ -190,39 +248,45 @@ export function createBike3D({ THREE, input, size }) {
 
   function coinArc(x, y) {
     for (let i = 0; i < 3; i++) {
-      addCoin(x + i * 3.2, y + 2.2 + Math.sin((i + 1) * 0.9) * 1.4, (Math.random() - 0.5) * 2)
+      addCoin(x + i * 3.2, y + 2.2 + Math.sin((i + 1) * 0.9) * 1.4, (R() - 0.5) * 2)
     }
   }
 
-  /** حاجز: kind 'half' يسدّ نصف المسار، 'wall' يسدّه كله (اقفز) */
+  /** حاجز: 'half' نصف المسار، 'move' نصف متحرك، 'wall' المسار كله */
   function addObstacle(x, y, kind) {
     const g = new THREE.Group()
     let z0 = -HALF_W
     let z1 = HALF_W
     let h = 0.85
-    if (kind === 'half') {
-      const side = Math.random() < 0.5 ? -1 : 1
-      z0 = side < 0 ? -HALF_W : -0.15
-      z1 = side < 0 ? 0.15 : HALF_W
+    let phase = 0
+    if (kind === 'half' || kind === 'move') {
+      const side = R() < 0.5 ? -1 : 1
+      const w = kind === 'move' ? 2.2 : HALF_W + 0.15
+      z0 = side < 0 ? -HALF_W : HALF_W - w
+      z1 = z0 + w
       h = 1.15
-      const w = z1 - z0
-      const n = 4
+      const n = kind === 'move' ? 3 : 4
       for (let i = 0; i < n; i++) {
-        const block = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, w / n - 0.04), i % 2 ? barrierB : barrierA)
-        block.position.set(x, y + h / 2, z0 + (w / n) * (i + 0.5))
+        const mat = kind === 'move' ? (i % 2 ? barrierB : moverMat) : i % 2 ? barrierB : barrierA
+        const block = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, w / n - 0.04), mat)
+        block.position.set(0, h / 2, -w / 2 + (w / n) * (i + 0.5))
         g.add(block)
       }
+      g.position.set(x, y, (z0 + z1) / 2)
+      phase = R() * Math.PI * 2
     } else {
       const wall = new THREE.Mesh(new THREE.BoxGeometry(0.55, h, HALF_W * 2), wallMat)
-      wall.position.set(x, y + h / 2, 0)
+      wall.position.set(0, h / 2, 0)
       g.add(wall)
       const glow = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, HALF_W * 2 + 0.1), wallGlow)
-      glow.position.set(x, y + h + 0.04, 0)
+      glow.position.set(0, h + 0.04, 0)
       g.add(glow)
+      g.position.set(x, y, 0)
     }
     scene.add(g)
-    obstacles.push({ x, y, z0, z1, h, kind, group: g, hit: false })
-    return { z0, z1 }
+    const o = { x, y, z0, z1, w: z1 - z0, h, kind, group: g, hit: false, passed: false, phase }
+    obstacles.push(o)
+    return o
   }
 
   function addBoost(x, y) {
@@ -242,32 +306,44 @@ export function createBike3D({ THREE, input, size }) {
     boosts.push({ x, x1: x + 2.6, y, group: g, used: false })
   }
 
+  function addPower(x, y, kind) {
+    const g = new THREE.Group()
+    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), powerMats[kind]))
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 6, 20), powerMats[kind]))
+    const z = (R() - 0.5) * HALF_W
+    g.position.set(x, y + 1.4, z)
+    scene.add(g)
+    powers.push({ x, y: y + 1.4, z, kind, group: g, taken: false })
+  }
+
   // ── مولّد المسار ─────────────────────────────────────────
   function flatRun(len, difficulty, allowHazard = true) {
     const x0 = cursorX
     const x1 = cursorX + len
     const seg = addSegment(x0, x1, cursorY, cursorY)
-    let hazardZ = null
+    let hz = null
     lastWall = false
     if (allowHazard && x0 > SAFE_ZONE && len >= 24) {
-      const r = Math.random()
+      const r = R()
       const pHazard = 0.35 + difficulty * 0.4
       if (r < pHazard) {
-        // مسافة رؤية قبل الحاجز، ومسافة هبوط بعده قبل أي حفرة تالية
-        const ox = x0 + 11 + Math.random() * (len - 24)
-        const kind = difficulty > 0.2 && Math.random() < 0.3 + difficulty * 0.25 ? 'wall' : 'half'
-        hazardZ = { x: ox, ...addObstacle(ox, cursorY, kind), kind }
+        const ox = x0 + 11 + R() * (len - 24)
+        const k = R()
+        const kind =
+          difficulty > 0.2 && k < 0.28 + difficulty * 0.2 ? 'wall' : difficulty > 0.3 && k > 0.72 - difficulty * 0.15 ? 'move' : 'half'
+        hz = addObstacle(ox, cursorY, kind)
         lastWall = kind === 'wall'
-      } else if (r < pHazard + 0.16) {
-        addBoost(x0 + 6 + Math.random() * (len - 12), cursorY)
+      } else if (r < pHazard + 0.14) {
+        addBoost(x0 + 6 + R() * (len - 12), cursorY)
+      } else if (r < pHazard + 0.24) {
+        addPower(x0 + 8 + R() * (len - 16), cursorY, POWERS[Math.floor(R() * POWERS.length)])
       }
     }
-    if (hazardZ && hazardZ.kind === 'half') {
-      // العملات في الحارة المفتوحة قرب الحاجز
-      const free = hazardZ.z0 <= -HALF_W ? HALF_W * 0.5 : -HALF_W * 0.5
-      coinLine(x0, x1, cursorY, cursorY, (x) => (Math.abs(x - hazardZ.x) < 8 ? free : free * 0.4))
-    } else if (hazardZ) {
-      coinArc(hazardZ.x - 1.5, cursorY)
+    if (hz && hz.kind === 'half') {
+      const free = hz.z0 <= -HALF_W ? HALF_W * 0.5 : -HALF_W * 0.5
+      coinLine(x0, x1, cursorY, cursorY, (x) => (Math.abs(x - hz.x) < 8 ? free : free * 0.4))
+    } else if (hz) {
+      coinArc(hz.x - 1.5, cursorY)
     } else {
       coinLine(x0, x1, cursorY)
     }
@@ -285,47 +361,45 @@ export function createBike3D({ THREE, input, size }) {
       if (cursorX < SAFE_ZONE) {
         flatRun(22, 0, false)
       } else {
-        const roll = Math.random()
+        const roll = R()
         if (roll < 0.36) {
-          flatRun(20 + Math.random() * 18, difficulty)
+          flatRun(20 + R() * 18, difficulty)
         } else if (roll < 0.58) {
-          // تلة متصلة لطيفة (الميل ≤ 0.28)
-          const len = 20 + Math.random() * 14
-          const dir = cursorY > 3 ? -1 : cursorY < -3 ? 1 : Math.random() < 0.5 ? -1 : 1
-          const y1 = clamp(cursorY + dir * (1.8 + Math.random() * 4.2), Y_MIN, Y_MAX)
+          const len = 20 + R() * 14
+          const dir = cursorY > 3 ? -1 : cursorY < -3 ? 1 : R() < 0.5 ? -1 : 1
+          const y1 = clamp(cursorY + dir * (1.8 + R() * 4.2), Y_MIN, Y_MAX)
           addSegment(cursorX, cursorX + len, cursorY, y1)
           coinLine(cursorX, cursorX + len, cursorY, y1)
           cursorY = y1
           cursorX += len
           lastFlat = false
         } else if (roll < 0.84) {
-          // حفرة على نفس الارتفاع — دائماً بعد أرض مسطحة، حتى لا يسقطك منحدر نازل فيها
-          // بعد منحدر نازل أو حاجز يُقفز فوقه: أرض مسطحة أولاً حتى لا تهبط القفزة داخل الحفرة
           if (!lastFlat || lastWall) flatRun(lastWall ? 30 : 10, difficulty, false)
           const prev = segs[segs.length - 1]
           addLip(prev)
-          // أصغر حفرة تُعبر بالسرعة وحدها، وأكبرها يحتاج قفزة مع غاز
-          const gap = 3.2 + difficulty * 8.5 + Math.random() * (2 + difficulty * 2)
+          const gap = 3.2 + difficulty * 8.5 + R() * (2 + difficulty * 2)
           coinArc(cursorX + gap * 0.25, cursorY + 0.6)
           cursorX += gap
-          // منصة الهبوط تطول مع السرعة: القفزة السريعة لا تتجاوزها إلى حفرة تالية
-          flatRun(20 + difficulty * 18 + Math.random() * 12, difficulty, false)
+          flatRun(20 + difficulty * 18 + R() * 12, difficulty, false)
         } else {
-          // كيكر: صعود حاد يطلق الدراجة، ثم منصة هبوط طويلة
           if (!lastFlat) flatRun(8, difficulty, false)
-          const y1 = clamp(cursorY + 5 + Math.random() * 3, Y_MIN, Y_MAX)
+          const y1 = clamp(cursorY + 5 + R() * 3, Y_MIN, Y_MAX)
           addSegment(cursorX, cursorX + 14, cursorY, y1)
           cursorY = y1
           cursorX += 14
           coinArc(cursorX + 4, cursorY)
           cursorX += 3
-          flatRun(40 + Math.random() * 18, difficulty, false)
+          flatRun(40 + R() * 18, difficulty, false)
         }
       }
 
       if (cursorX > archAt) {
         addArch(cursorX, cursorY)
         archAt = cursorX + 95
+      }
+      while (decoAt < cursorX) {
+        if (cfg.quality !== 'low') addDeco(decoAt, cursorY)
+        decoAt += 14 + R() * 10
       }
     }
   }
@@ -336,6 +410,11 @@ export function createBike3D({ THREE, input, size }) {
       if (x >= s.x0 && x <= s.x1) return s
     }
     return null
+  }
+  function heightAt(x) {
+    const seg = surfaceAt(x)
+    if (!seg) return null
+    return seg.y0 + ((seg.y1 - seg.y0) / Math.max(0.001, seg.x1 - seg.x0)) * (x - seg.x0)
   }
 
   function trimList(list, px, back, getX = (o) => o.x1 ?? o.x) {
@@ -352,6 +431,7 @@ export function createBike3D({ THREE, input, size }) {
     trimList(props, px, 70)
     trimList(obstacles, px, 40, (o) => o.x)
     trimList(boosts, px, 40)
+    trimList(powers, px, 40, (o) => (o.taken ? -Infinity : o.x))
     for (let i = coins.length - 1; i >= 0; i--) {
       if (coins[i].x < px - 40 || coins[i].taken) {
         scene.remove(coins[i].mesh)
@@ -361,11 +441,25 @@ export function createBike3D({ THREE, input, size }) {
     }
   }
 
-  // ── الدراجة والراكب ──────────────────────────────────────
+  // ── الدراجة والراكب والشبح ───────────────────────────────
   const bike = createBikeModel(THREE)
   const bikeGroup = bike.group
   scene.add(bikeGroup)
-  // ضوء أمامي حقيقي يتبع الدراجة ويضيء المسار
+  const shieldBubble = new THREE.Mesh(new THREE.SphereGeometry(1.5, 18, 12), shieldMat)
+  shieldBubble.position.set(0, 1, 0)
+  shieldBubble.visible = false
+  bikeGroup.add(shieldBubble)
+
+  let ghost = null
+  function ensureGhost() {
+    if (ghost) return ghost
+    ghost = createBikeModel(THREE)
+    ghost.makeGhost()
+    ghost.group.visible = false
+    scene.add(ghost.group)
+    return ghost
+  }
+
   const headLight = new THREE.PointLight(0xfff1c0, 18, 14, 1.6)
   scene.add(headLight)
 
@@ -377,8 +471,8 @@ export function createBike3D({ THREE, input, size }) {
   shadow.scale.set(1.3, 0.6, 1)
   scene.add(shadow)
 
-  // ── جزيئات (غبار الهبوط، شرر التحطّم، وهج التعزيز) ────────
-  const PCOUNT = 160
+  // ── جزيئات ──────────────────────────────────────────────
+  const PCOUNT = 180
   const pPos = new Float32Array(PCOUNT * 3)
   const pCol = new Float32Array(PCOUNT * 3)
   const parts = Array.from({ length: PCOUNT }, () => ({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, r: 1, g: 1, b: 1 }))
@@ -386,7 +480,6 @@ export function createBike3D({ THREE, input, size }) {
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3))
   pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3))
   const pMat = new THREE.PointsMaterial({ size: 0.34, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-  // نقطة دائرية ناعمة بدل المربع (في المتصفح فقط)
   if (typeof document !== 'undefined') {
     const c = document.createElement('canvas')
     c.width = c.height = 32
@@ -406,8 +499,10 @@ export function createBike3D({ THREE, input, size }) {
   scene.add(particles)
   let pNext = 0
   function emit(n, x, y, z, color, speed = 4, up = 3, life = 0.6) {
+    if (cfg.quality === 'low') n = Math.ceil(n / 3)
     for (let i = 0; i < n; i++) {
-      const p = parts[pNext]
+      const k = pNext
+      const p = parts[k]
       pNext = (pNext + 1) % PCOUNT
       p.life = p.max = life * (0.6 + Math.random() * 0.6)
       p.vx = (Math.random() - 0.5) * speed
@@ -416,7 +511,6 @@ export function createBike3D({ THREE, input, size }) {
       p.r = color[0]
       p.g = color[1]
       p.b = color[2]
-      const k = (pNext === 0 ? PCOUNT : pNext) - 1
       pPos[k * 3] = x
       pPos[k * 3 + 1] = y
       pPos[k * 3 + 2] = z
@@ -445,39 +539,87 @@ export function createBike3D({ THREE, input, size }) {
   const DUST = [0.35, 0.75, 0.85]
   const SPARK = [1, 0.7, 0.25]
   const GOLD = [1, 0.8, 0.3]
+  const CYAN = [0.4, 0.95, 1]
 
   // ── حالة الجولة ──────────────────────────────────────────
   const st = {
     x: RIDE_START, y: 0, z: 0,
     vx: 16, vy: 0,
-    pitch: 0, totalRot: 0,
+    pitch: 0, totalRot: 0, frontRot: 0,
     grounded: true, coyote: 0,
   }
+
+  // ── خطوط السرعة ─────────────────────────────────────────
+  const LINES = 46
+  const lPos = new Float32Array(LINES * 6)
+  const lData = Array.from({ length: LINES }, () => ({ x: 0, y: 0, z: 0 }))
+  const lGeo = new THREE.BufferGeometry()
+  lGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3))
+  const lMat = new THREE.LineBasicMaterial({ color: 0xcff8ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })
+  const speedLines = new THREE.LineSegments(lGeo, lMat)
+  speedLines.frustumCulled = false
+  scene.add(speedLines)
+  function respawnLine(l, ahead) {
+    l.x = st.x + (ahead ? 30 + Math.random() * 30 : Math.random() * 60)
+    l.y = st.y + 0.5 + Math.random() * 6
+    l.z = (Math.random() < 0.5 ? -1 : 1) * (2.2 + Math.random() * 7)
+  }
+
   let running = false
   let paused = false
   let gameOver = false
   let crashing = 0
   let crashReason = ''
   let coinsGot = 0
-  let trickScore = 0
+  let bonus = 0 // نقاط الحركات (بعد المضاعف)
   let trickFlash = 0
+  let trickKind = ''
   let boostT = 0
   let boostFlash = 0
   let lastSlope = 0
   let lastGroundY = 0
   let shake = 0
   let hint = ''
-  let danger = '' // الخطر القادم دائماً؛ hint هو نفسه لكن في أول الجولة فقط
-  let flipsTotal = 0
+  let danger = ''
+  let dangerDist = 0
+  let combo = 1
+  let comboT = 0
+  let maxCombo = 1
+  let nearFlash = 0
+  let shield = false
+  let magnetT = 0
+  let slowT = 0
+  let powerFlash = 0
+  let powerKind = ''
+  let wheelie = 0
+  let wheelieTime = 0
+  let biomeIdx = 0
+  let biomeFlash = 0
+  let runTime = 0
+  let ghostRec = []
+  let ghostAcc = 0
+  let menuShift = 0
+  let menuShiftNow = 0
+  const stats = { flips: 0, frontFlips: 0, nearMiss: 0, powerups: 0, boosts: 0, brakeUsed: false }
   const crashVel = { x: 0, y: 0, spin: 0 }
+  const tmpColor = new THREE.Color()
 
-  // النقاط: كل 10 وحدات مسافة = نقطة، كل عملة = 5، كل شقلبة كاملة = 50
   function liveScore() {
-    return Math.max(0, Math.floor((st.x - RIDE_START) / 10)) + coinsGot * 5 + trickScore
+    return Math.max(0, Math.floor((st.x - RIDE_START) / 10)) + Math.round(bonus)
+  }
+
+  /** نقاط حركة تُضرب في السلسلة، وتمدّد عمرها */
+  function award(points, grow = true) {
+    bonus += points * combo
+    if (grow) {
+      combo = Math.min(8, combo + 1)
+      maxCombo = Math.max(maxCombo, combo)
+    }
+    comboT = COMBO_TIME
   }
 
   function clearTrack() {
-    for (const list of [segs, props, obstacles, boosts]) {
+    for (const list of [segs, props, obstacles, boosts, powers]) {
       for (const o of list) { scene.remove(o.group); disposeMeshes(o.group) }
       list.length = 0
     }
@@ -485,11 +627,32 @@ export function createBike3D({ THREE, input, size }) {
     coins.length = 0
   }
 
+  function applyBiome(dt) {
+    const pos = Math.max(0, st.x - RIDE_START) / BIOME_LEN
+    const idx = Math.floor(pos) % BIOMES.length
+    if (idx !== biomeIdx) {
+      biomeIdx = idx
+      biomeFlash = 2.6
+    }
+    const a = BIOMES[idx]
+    const k = Math.min(1, dt * 1.2)
+    bgColor.lerp(tmpColor.setHex(a.bg), k)
+    scene.fog.color.copy(bgColor)
+    deckMat.color.lerp(tmpColor.setHex(a.deck), k)
+    edgeMat.color.lerp(tmpColor.setHex(a.edge), k)
+    propMat.color.lerp(tmpColor.setHex(a.prop), k)
+    hemi.color.lerp(tmpColor.setHex(a.sky), k)
+    hemi.groundColor.lerp(tmpColor.setHex(a.ground), k)
+    starMat.color.lerp(tmpColor.setHex(a.star), k)
+  }
+
   function reset() {
+    R = rng(cfg.seed >>> 0 || 1)
     clearTrack()
     cursorX = START_X
     cursorY = 0
     archAt = START_X + 45
+    decoAt = START_X + 20
     lastFlat = true
     lastWall = false
     addSegment(START_X, START_X + 30, 0, 0)
@@ -498,11 +661,11 @@ export function createBike3D({ THREE, input, size }) {
     Object.assign(st, {
       x: RIDE_START, y: 0, z: 0,
       vx: 16, vy: 0,
-      pitch: 0, totalRot: 0,
+      pitch: 0, totalRot: 0, frontRot: 0,
       grounded: true, coyote: 0,
     })
     coinsGot = 0
-    trickScore = 0
+    bonus = 0
     trickFlash = 0
     boostT = 0
     boostFlash = 0
@@ -511,15 +674,57 @@ export function createBike3D({ THREE, input, size }) {
     crashing = 0
     crashReason = ''
     hint = ''
-    flipsTotal = 0
+    danger = ''
     shake = 0
+    combo = 1
+    comboT = 0
+    maxCombo = 1
+    nearFlash = 0
+    shield = false
+    magnetT = 0
+    slowT = 0
+    powerFlash = 0
+    wheelie = 0
+    wheelieTime = 0
+    biomeIdx = 0
+    biomeFlash = 0
+    runTime = 0
+    ghostRec = []
+    ghostAcc = 0
+    Object.assign(stats, { flips: 0, frontFlips: 0, nearMiss: 0, powerups: 0, boosts: 0, brakeUsed: false })
     for (const p of parts) p.life = 0
+    for (const l of lData) respawnLine(l, false)
+    lMat.opacity = 0
+    bgColor.setHex(BIOMES[0].bg)
+    deckMat.color.setHex(BIOMES[0].deck)
+    edgeMat.color.setHex(BIOMES[0].edge)
+    propMat.color.setHex(BIOMES[0].prop)
+    hemi.color.setHex(BIOMES[0].sky)
+    hemi.groundColor.setHex(BIOMES[0].ground)
+    starMat.color.setHex(BIOMES[0].star)
+    scene.fog.color.copy(bgColor)
     bikeGroup.rotation.set(0, 0, 0)
     bikeGroup.position.set(st.x, 0, 0)
+    shieldBubble.visible = false
+    if (ghost) ghost.group.visible = false
   }
 
   function crash(reason) {
     if (!running) return
+    // الدرع يمتص اصطداماً واحداً
+    if (shield) {
+      shield = false
+      shieldBubble.visible = false
+      shake = 0.35
+      emit(26, st.x, st.y + 1, st.z, CYAN, 8, 5, 0.6)
+      beep({ freq: 300, dur: 0.25, type: 'triangle', gain: 0.06, slide: 500 })
+      if (reason === 'pit') {
+        st.vy = JUMP_V * 1.25
+        st.y = Math.max(st.y, lastGroundY - 0.5)
+        st.grounded = false
+      }
+      return
+    }
     running = false
     crashing = CRASH_ANIM
     crashReason = reason
@@ -527,7 +732,7 @@ export function createBike3D({ THREE, input, size }) {
     crashVel.y = reason === 'pit' ? 2 : 7
     crashVel.spin = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 3)
     shake = 0.6
-    emit(40, st.x + 0.6, st.y + 0.8, st.z, SPARK, 9, 6, 0.8)
+    emit(44, st.x + 0.6, st.y + 0.8, st.z, SPARK, 9, 6, 0.9)
     noise({ dur: 0.45, gain: 0.16 })
     beep({ freq: 140, dur: 0.3, type: 'sawtooth', gain: 0.05, slide: -80 })
   }
@@ -539,15 +744,20 @@ export function createBike3D({ THREE, input, size }) {
       st.y = sy
       st.pitch = normAng(st.pitch)
       crash('landing')
-      return
+      if (!running) return
+      st.pitch = surfaceAng // أنقذه الدرع: يكمل مستقيماً
     }
     const impact = clamp(-st.vy / 14, 0.2, 1.4)
-    const flips = Math.floor(st.totalRot / (Math.PI * 2) + 0.15)
-    if (flips > 0) {
-      trickScore += flips * 50
-      flipsTotal += flips
+    const back = Math.floor(st.totalRot / (Math.PI * 2) + 0.15)
+    const front = Math.floor(st.frontRot / (Math.PI * 2) + 0.15)
+    if (back > 0 || front > 0) {
+      for (let i = 0; i < back; i++) award(50)
+      for (let i = 0; i < front; i++) award(70)
+      stats.flips += back
+      stats.frontFlips += front
       trickFlash = 1.4
-      beep({ freq: 720 + (flips - 1) * 20, dur: 0.16, type: 'triangle', gain: 0.06, slide: 320 })
+      trickKind = front > 0 ? (back > 0 ? 'mix' : 'front') : 'back'
+      beep({ freq: 720 + (back + front - 1) * 20, dur: 0.16, type: 'triangle', gain: 0.06, slide: 320 })
       emit(18, st.x, sy + 0.3, st.z, GOLD, 6, 4, 0.7)
     } else if (Math.abs(norm) < 0.22) {
       beep({ freq: 210, dur: 0.08, type: 'sine', gain: 0.04 })
@@ -558,6 +768,7 @@ export function createBike3D({ THREE, input, size }) {
     bike.bump(impact)
     shake = Math.max(shake, 0.12 * impact)
     st.totalRot = 0
+    st.frontRot = 0
     st.pitch = surfaceAng
     st.vy = 0
     st.y = sy
@@ -579,8 +790,6 @@ export function createBike3D({ THREE, input, size }) {
     gameOver = false
   }
 
-  // ── التلميحات (أول الجولة فقط) ───────────────────────────
-  let dangerDist = 0
   /** أقرب خطر أمام الدراجة: 'jump' أو 'steerLeft' أو 'steerRight' */
   function computeDanger() {
     const look = 15 + st.vx * 0.35
@@ -600,12 +809,14 @@ export function createBike3D({ THREE, input, size }) {
     }
     for (const o of obstacles) {
       const d = o.x - st.x
-      if (d < 0 || d > look || d >= bestD) continue
+      if (d < 0 || d > look || d >= bestD || o.hit) continue
       if (o.kind === 'wall') {
         best = 'jump'
         bestD = d
       } else if (st.z >= o.z0 - 0.4 && st.z <= o.z1 + 0.4) {
-        best = o.z0 <= -HALF_W ? 'steerRight' : 'steerLeft'
+        const spaceLeft = o.z0 + HALF_W
+        const spaceRight = HALF_W - o.z1
+        best = spaceRight >= spaceLeft ? 'steerRight' : 'steerLeft'
         bestD = d
       }
     }
@@ -622,16 +833,18 @@ export function createBike3D({ THREE, input, size }) {
   }
 
   function updateCamera(dt, t) {
-    const wide = aspect < 0.85 ? 1.35 : 1
+    // الهاتف عمودياً: الكاميرا خلف الدراجة أكثر من جانبها حتى تبقى في وسط الشاشة
+    const portrait = aspect < 0.85
     const speedPull = clamp((st.vx - 20) / 25, 0, 1)
-    desired.set(st.x - (7.4 + speedPull * 1.6) * wide, st.y + 4.1, st.z * 0.55 + 6.0 * wide)
+    if (portrait) desired.set(st.x - (10 + speedPull * 1.6), st.y + 5.2, st.z * 0.7 + 2.6)
+    else desired.set(st.x - (7.4 + speedPull * 1.6), st.y + 4.1, st.z * 0.55 + 6.0)
     camera.position.lerp(desired, Math.min(1, dt * 6.5))
     if (shake > 0) {
       camera.position.x += (Math.random() - 0.5) * shake
       camera.position.y += (Math.random() - 0.5) * shake
       shake = Math.max(0, shake - dt * 1.6)
     }
-    lookAt.set(st.x + 7.5, st.y + 1.1, st.z * 0.6)
+    lookAt.set(st.x + (portrait ? 9 : 7.5), st.y + 1.1, st.z * (portrait ? 0.8 : 0.6))
     camera.lookAt(lookAt)
     const fov = BASE_FOV + speedPull * 8 + (boostT > 0 ? 6 : 0)
     if (Math.abs(camera.fov - fov) > 0.05) {
@@ -642,20 +855,58 @@ export function createBike3D({ THREE, input, size }) {
     stars.rotation.y = t * 0.01
   }
 
-  function update(dt, t) {
-    stepParticles(dt)
+  function updateSpeedLines(dt) {
+    const target = cfg.quality === 'low' ? 0 : clamp((st.vx - 30) / 14, 0, 1) * 0.55 + (boostT > 0 ? 0.35 : 0)
+    lMat.opacity += (target - lMat.opacity) * Math.min(1, dt * 5)
+    speedLines.visible = lMat.opacity > 0.01
+    if (!speedLines.visible) return
+    const len = st.vx * 0.09
+    for (let i = 0; i < LINES; i++) {
+      const l = lData[i]
+      if (l.x < st.x - 8) respawnLine(l, true)
+      lPos[i * 6] = l.x
+      lPos[i * 6 + 1] = l.y
+      lPos[i * 6 + 2] = l.z
+      lPos[i * 6 + 3] = l.x + len
+      lPos[i * 6 + 4] = l.y
+      lPos[i * 6 + 5] = l.z
+    }
+    lGeo.attributes.position.needsUpdate = true
+  }
 
+  function updateGhost() {
+    const frames = cfg.ghost
+    if (!frames || !frames.length || cfg.mode !== 'daily') return
+    const g = ensureGhost()
+    const f = runTime * GHOST_HZ
+    const i = Math.floor(f)
+    if (i >= frames.length - 1) {
+      g.group.visible = false
+      return
+    }
+    const a = frames[i]
+    const b = frames[i + 1]
+    const k = f - i
+    g.group.visible = true
+    g.group.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + 0.02, a[2] + (b[2] - a[2]) * k)
+    g.group.rotation.z = a[3] + normAng(b[3] - a[3]) * k
+    g.roll(20, 1 / 60)
+  }
+
+  function update(rawDt, t) {
+    // الحركة البطيئة: قوة «الإبطاء» وأول لحظات التحطّم
+    const crashScale = crashing > CRASH_ANIM - 0.5 ? 0.35 : 1
+    const dt = rawDt * (crashing > 0 ? crashScale : slowT > 0 ? 0.6 : 1)
+    stepParticles(rawDt)
     if (paused) return
 
-    // رسوم التحطّم: الدراجة تتدحرج ثم تظهر شاشة النهاية
     if (crashing > 0) {
-      crashing -= dt
+      crashing -= rawDt
       crashVel.y -= GRAVITY * 0.8 * dt
       st.x += crashVel.x * dt
       st.y += crashVel.y * dt
       crashVel.x *= 1 - dt * 1.2
-      const seg = surfaceAt(st.x)
-      const sy = seg ? seg.y0 + ((seg.y1 - seg.y0) / Math.max(0.001, seg.x1 - seg.x0)) * (st.x - seg.x0) : null
+      const sy = heightAt(st.x)
       if (sy !== null && st.y < sy && crashReason !== 'pit') {
         st.y = sy
         crashVel.y = Math.abs(crashVel.y) * 0.35
@@ -665,37 +916,53 @@ export function createBike3D({ THREE, input, size }) {
       bikeGroup.rotation.z = st.pitch
       bikeGroup.rotation.x += dt * crashVel.spin * 0.3
       placeBike()
-      updateCamera(dt, t)
+      updateCamera(rawDt, t)
       if (crashing <= 0) gameOver = true
       return
     }
 
-    const throttle = input.held('up') || input.axis.y > 0.3
-    const brake = input.held('down') || input.axis.y < -0.3
+    const gasInput = input.held('up') || input.axis.y > 0.3
+    const brakeInput = input.held('down') || input.axis.y < -0.3
+    const throttle = gasInput || (cfg.autoGas && !brakeInput)
     const steer = clamp(input.axis.x, -1, 1)
     const flipHeld = input.held('dash') || input.held('fire')
-    const wantFlip = running && !st.grounded && flipHeld
 
     if (!running) {
       placeBike()
-      bike.pose({}, dt)
-      // لقطة عرض تدور ببطء حول الدراجة، والدراجة في الثلث العلوي فوق لوحة البداية
+      bike.pose({}, rawDt)
+      // لقطة عرض تدور ببطء؛ menuShift يزيح الدراجة جانباً لتفسح مكاناً للقائمة
       const a = 0.9 + Math.sin(t * 0.25) * 0.6
-      camera.position.set(st.x + Math.cos(a) * 4.6, st.y + 1.5, st.z + Math.sin(a) * 4.6)
-      camera.lookAt(st.x + 0.1, st.y - 0.5, st.z)
+      const fx = -Math.cos(a)
+      const fz = -Math.sin(a)
+      menuShiftNow += (menuShift - menuShiftNow) * Math.min(1, rawDt * 4)
+      const sh = menuShiftNow * 1.6
+      const land = aspect > 1.2
+      const dist = land ? 5.6 : 4.6
+      camera.position.set(st.x + Math.cos(a) * dist, st.y + 1.5, st.z + Math.sin(a) * dist)
+      camera.lookAt(st.x + 0.1 - fz * sh, st.y + (land ? 0.35 : -0.5), st.z + fx * sh)
       shadow.position.set(st.x, st.y + 0.03, st.z)
       headLight.position.set(st.x + 2.2, st.y + 1.4, st.z)
       stars.rotation.y = t * 0.01
       return
     }
 
-    // السرعة
+    runTime += dt
+    const up = cfg.mode === 'daily' ? { engine: 0, suspension: 0, nitro: 0 } : cfg.upgrades
     const travelled = st.x - RIDE_START
-    const maxSpeed = 24 + Math.min(18, travelled / 70) + (boostT > 0 ? 12 : 0)
+    const maxSpeed = 24 + Math.min(18, travelled / 70) + (boostT > 0 ? 12 : 0) + up.engine * 1.5
+    const brake = brakeInput && st.grounded
+    if (brake) stats.brakeUsed = true
     const target = brake ? 7 : throttle || boostT > 0 ? maxSpeed : maxSpeed * 0.62
-    st.vx += (target - st.vx) * Math.min(1, dt * (brake ? 3.6 : boostT > 0 ? 4 : 1.5))
-    st.vx = clamp(st.vx, 5, 52)
+    const accel = (brake ? 3.6 : boostT > 0 ? 4 : 1.5) * (1 + up.engine * 0.12)
+    st.vx += (target - st.vx) * Math.min(1, dt * accel)
+    st.vx = clamp(st.vx, 5, 56)
     if (boostT > 0) boostT -= dt
+    if (comboT > 0) {
+      comboT -= dt
+      if (comboT <= 0) combo = 1
+    }
+    if (magnetT > 0) magnetT -= dt
+    if (slowT > 0) slowT -= rawDt
 
     const prevX = st.x
     st.x += st.vx * dt
@@ -704,30 +971,41 @@ export function createBike3D({ THREE, input, size }) {
     const seg = surfaceAt(st.x)
     const slope = seg ? (seg.y1 - seg.y0) / Math.max(0.001, seg.x1 - seg.x0) : 0
     const sy = seg ? seg.y0 + slope * (st.x - seg.x0) : null
-
+    const jumpV = JUMP_V * (1 + up.suspension * 0.05)
     const jumpTap = input.pressed('jump') || input.swipe === 'up'
 
     if (st.grounded) {
       st.coyote = 0.12
       if (sy === null) {
+        wheelie = 0
         leaveGround(clamp(lastSlope, -1, 1) * st.vx * 0.55, clamp(Math.atan(lastSlope), -0.7, 0.7))
       } else if (jumpTap) {
+        wheelie = 0
         st.y = sy
         st.totalRot = 0
+        st.frontRot = 0
         st.pitch = clamp(Math.atan(slope), -0.7, 0.7)
-        leaveGround(JUMP_V, st.pitch)
+        leaveGround(jumpV, st.pitch)
         emit(6, st.x - 0.6, sy + 0.1, st.z, DUST, 3, 1.5, 0.4)
         beep({ freq: 420, dur: 0.1, type: 'triangle', gain: 0.05, slide: 220 })
       } else {
         st.y = sy
         lastSlope = slope
         lastGroundY = sy
-        st.pitch = clamp(Math.atan(slope), -0.7, 0.7)
+        // ويلي: زر الشقلبة على الأرض يرفع العجلة الأمامية ويجمع نقاطاً
+        const wantWheelie = flipHeld && st.vx > 12 && Math.abs(slope) < 0.05
+        wheelie += ((wantWheelie ? 0.5 : 0) - wheelie) * Math.min(1, dt * 6)
+        if (wantWheelie) {
+          wheelieTime += dt
+          bonus += 12 * dt * combo
+          if (comboT < 1) comboT = 1
+        }
+        st.pitch = clamp(Math.atan(slope), -0.7, 0.7) + wheelie
       }
     } else {
       st.coyote = Math.max(0, st.coyote - dt)
       if (st.coyote > 0 && jumpTap && st.vx > 0) {
-        st.vy = Math.max(st.vy, JUMP_V + 1.2)
+        st.vy = Math.max(st.vy, jumpV + 1.2)
         st.coyote = 0
         beep({ freq: 420, dur: 0.1, type: 'triangle', gain: 0.05, slide: 220 })
       }
@@ -735,17 +1013,21 @@ export function createBike3D({ THREE, input, size }) {
       st.vy -= GRAVITY * dt
       st.y += st.vy * dt
 
-      if (wantFlip) {
+      // شقلبة خلفية بزر الشقلبة، وأمامية بالفرامل في الهواء
+      if (flipHeld) {
         const d = FLIP_RATE * dt
-        st.pitch = normAng(st.pitch - d)
+        st.pitch = normAng(st.pitch + d)
         st.totalRot += d
+      } else if (brakeInput) {
+        const d = FLIP_RATE * 0.85 * dt
+        st.pitch = normAng(st.pitch - d)
+        st.frontRot += d
       } else if (Math.abs(st.pitch) > 0.02) {
         st.pitch -= normAng(st.pitch) * Math.min(1, dt * 5.5)
       }
 
       if (sy !== null && st.vy <= 0 && st.y <= sy) {
         if (st.y < sy - LAND_TOL - Math.max(0, -st.vy) * dt) {
-          // سقط في الحفرة واصطدم بحافة منصة الهبوط
           crash('pit')
         } else {
           land(sy, slope)
@@ -755,43 +1037,98 @@ export function createBike3D({ THREE, input, size }) {
       }
     }
 
-    // الحواجز (مسح بين الموضع السابق والحالي حتى لا تُتجاوز على سرعة عالية)
-    if (running) {
-      for (const o of obstacles) {
-        if (o.hit) continue
-        if (o.x < prevX - 0.9 || o.x > st.x + 0.9) continue
-        const inLane = st.z + 0.32 > o.z0 && st.z - 0.32 < o.z1
-        const clearance = st.y - o.y
-        if (inLane && clearance < o.h - 0.05) {
-          o.hit = true
-          crash(o.kind === 'wall' ? 'wall' : 'barrier')
-          break
+    // الحواجز: المتحركة تنزلق عبر المسار؛ مسح بين الموضعين؛ مرور قريب = مكافأة
+    for (const o of obstacles) {
+      if (o.kind === 'move') {
+        const span = 2 * HALF_W - o.w
+        const c = -HALF_W + o.w / 2 + (Math.sin(t * 1.6 + o.phase) * 0.5 + 0.5) * span
+        o.z0 = c - o.w / 2
+        o.z1 = c + o.w / 2
+        o.group.position.z = c
+      }
+      if (!running || o.hit || o.passed) continue
+      if (o.x < prevX - 0.9 || o.x > st.x + 0.9) continue
+      const inLane = st.z + 0.32 > o.z0 && st.z - 0.32 < o.z1
+      const clearance = st.y - o.y
+      if (inLane && clearance < o.h - 0.05) {
+        o.hit = true
+        crash(o.kind === 'wall' ? 'wall' : 'barrier')
+        if (running) {
+          // الدرع حطّم الحاجز
+          o.group.visible = false
+          emit(20, o.x, o.y + 0.6, st.z, SPARK, 7, 4, 0.6)
+        }
+        break
+      }
+      if (o.x <= st.x) {
+        o.passed = true
+        const gapSide = inLane ? clearance - o.h : Math.min(Math.abs(st.z - o.z0), Math.abs(st.z - o.z1)) - 0.32
+        if (gapSide < 0.75) {
+          stats.nearMiss += 1
+          nearFlash = 1.1
+          award(15)
+          beep({ freq: 980, dur: 0.08, type: 'square', gain: 0.04, slide: 400 })
         }
       }
     }
 
-    // منصات التعزيز
     if (running && st.grounded) {
       for (const b of boosts) {
         if (b.used || st.x < b.x || st.x > b.x1 + 0.6) continue
         b.used = true
-        boostT = BOOST_TIME
+        boostT = BOOST_TIME * (1 + up.nitro * 0.25)
         boostFlash = 1.2
-        st.vx = Math.min(52, st.vx + 8)
+        stats.boosts += 1
+        st.vx = Math.min(56, st.vx + 8)
+        award(10)
         beep({ freq: 520, dur: 0.22, type: 'sawtooth', gain: 0.04, slide: 600 })
         emit(16, st.x, st.y + 0.3, st.z, GOLD, 4, 2.5, 0.5)
       }
     }
-    if (boostT > 0 && Math.random() < 0.6) emit(1, st.x - 0.9, st.y + 0.8, st.z + 0.2, [0.4, 0.95, 1], 1, 0.5, 0.35)
+    if (boostT > 0 && Math.random() < 0.6) emit(1, st.x - 0.9, st.y + 0.8, st.z + 0.2, CYAN, 1, 0.5, 0.35)
     if (boostFlash > 0) boostFlash -= dt
 
-    // العملات
+    // القوى المؤقتة
+    for (const p of powers) {
+      if (p.taken) continue
+      p.group.rotation.y += dt * 2.4
+      p.group.position.y = p.y + Math.sin(t * 3 + p.x) * 0.2
+      if (running && Math.abs(p.x - st.x) < 1.4 && Math.abs(p.z - st.z) < 1.6 && Math.abs(p.y - (st.y + 0.9)) < 2.2) {
+        p.taken = true
+        p.group.visible = false
+        stats.powerups += 1
+        powerKind = p.kind
+        powerFlash = 1.6
+        if (p.kind === 'shield') {
+          shield = true
+          shieldBubble.visible = true
+        } else if (p.kind === 'magnet') {
+          magnetT = 8
+        } else {
+          slowT = 4
+        }
+        emit(20, p.x, p.y, p.z, CYAN, 5, 3, 0.6)
+        beep({ freq: 660, dur: 0.18, type: 'triangle', gain: 0.06, slide: 440 })
+      }
+    }
+    if (powerFlash > 0) powerFlash -= dt
+    shieldMat.opacity = 0.14 + Math.sin(t * 6) * 0.05
+
+    // العملات (المغناطيس يجذبها)
     const cy = st.y + 0.9
     for (const c of coins) {
       if (c.taken) continue
+      if (magnetT > 0 && Math.abs(c.x - st.x) < 9 && c.x > st.x - 2) {
+        const k = Math.min(1, dt * 7)
+        c.x += (st.x - c.x) * k
+        c.y += (cy - c.y) * k
+        c.z += (st.z - c.z) * k
+        c.mesh.position.set(c.x, c.y, c.z)
+      }
       if (Math.abs(c.x - st.x) < 1.4 && Math.abs(c.z - st.z) < 1.8 && Math.abs(c.y - cy) < 2.0) {
         c.taken = true
         coinsGot += 1
+        bonus += 5 * combo
         emit(5, c.x, c.y, c.z, GOLD, 3, 2, 0.35)
         beep({ freq: 880, dur: 0.07, type: 'square', gain: 0.05, slide: 240 })
       }
@@ -803,24 +1140,35 @@ export function createBike3D({ THREE, input, size }) {
     bikeGroup.rotation.x = -steer * 0.22
     bikeGroup.rotation.y = -steer * 0.1
     placeBike()
-    bike.pose({ throttle: throttle || boostT > 0, brake, steer, air: !st.grounded, flipping: wantFlip }, dt)
+    bike.pose({ throttle: throttle || boostT > 0, brake, steer, air: !st.grounded, flipping: !st.grounded && (flipHeld || brakeInput) }, dt)
     bike.roll(st.vx, dt)
     bike.setExhaust(throttle || boostT > 0 ? 1 : 0.2)
     headLight.position.set(st.x + 2.4, st.y + 1.3, st.z)
 
-    const hasGround = sy !== null
-    const groundY = hasGround ? sy : st.y
+    const groundY = sy !== null ? sy : st.y
     shadow.position.set(st.x, groundY + 0.03, st.z)
-    shadow.visible = st.grounded || (hasGround && st.y - groundY < 12)
+    shadow.visible = st.grounded || (sy !== null && st.y - groundY < 12)
     const spread = clamp(1 - (st.y - groundY) / 12, 0.35, 1)
     shadow.scale.set(1.3 * spread, 0.6 * spread, 1)
     shadow.material.opacity = 0.3 * spread
 
     if (trickFlash > 0) trickFlash -= dt
+    if (nearFlash > 0) nearFlash -= dt
+    if (biomeFlash > 0) biomeFlash -= dt
     danger = computeDanger()
     hint = st.x - RIDE_START < HINT_UNTIL ? danger : ''
 
-    updateCamera(dt, t)
+    // تسجيل الشبح (لمسار اليوم)
+    ghostAcc += dt
+    if (ghostAcc >= 1 / GHOST_HZ) {
+      ghostAcc -= 1 / GHOST_HZ
+      if (ghostRec.length < 6000) ghostRec.push([+st.x.toFixed(2), +st.y.toFixed(2), +st.z.toFixed(2), +st.pitch.toFixed(2)])
+    }
+
+    applyBiome(dt)
+    updateGhost()
+    updateSpeedLines(dt)
+    updateCamera(rawDt, t)
     generateAhead(st.x)
     trim(st.x)
   }
@@ -841,6 +1189,28 @@ export function createBike3D({ THREE, input, size }) {
     update,
     resize,
     start,
+    /** يُستدعى قبل start(): الوضع، البذرة، التطويرات، المظهر، الشبح، الجودة، الغاز التلقائي */
+    configure(next = {}) {
+      Object.assign(cfg, next)
+      if (next.upgrades) cfg.upgrades = { engine: 0, suspension: 0, nitro: 0, ...next.upgrades }
+      if (next.look) bike.setLook(next.look)
+      if (next.quality) {
+        headLight.visible = next.quality !== 'low'
+        scene.fog.far = next.quality === 'low' ? 120 : 170
+        stars.visible = next.quality !== 'low'
+      }
+    },
+    setLook(look) {
+      bike.setLook(look)
+    },
+    /** إزاحة الدراجة في لقطة القائمة: موجب = يسار الشاشة، سالب = يمينها */
+    setMenuShift(k) {
+      menuShift = clamp(Number(k) || 0, -1, 1)
+    },
+    /** توجيه بإمالة الهاتف (−1..1) */
+    setTiltAxis(x) {
+      if (input.setVirtualAxis) input.setVirtualAxis(clamp(x, -1, 1), 0)
+    },
     setInput(action, down) {
       input.press(action, down)
     },
@@ -851,6 +1221,10 @@ export function createBike3D({ THREE, input, size }) {
     isPaused() {
       return paused
     },
+    /** إطارات الشبح للجولة الأخيرة (10 في الثانية) */
+    recording() {
+      return ghostRec
+    },
     state() {
       return {
         running,
@@ -858,24 +1232,46 @@ export function createBike3D({ THREE, input, size }) {
         gameOver,
         crashing: crashing > 0,
         reason: crashReason,
+        mode: cfg.mode,
         score: liveScore(),
         distance: Math.max(0, Math.floor(st.x - RIDE_START)),
         speed: Math.round(st.vx * 3.4),
+        throttle: running && (input.held('up') || cfg.autoGas || boostT > 0),
         height: Math.round(st.y * 10),
         coins: coinsGot,
-        flips: flipsTotal,
+        flips: stats.flips,
+        frontFlips: stats.frontFlips,
+        nearMiss: stats.nearMiss,
+        powerups: stats.powerups,
+        boosts: stats.boosts,
+        brakeUsed: stats.brakeUsed,
+        wheelieTime: Math.round(wheelieTime * 10) / 10,
+        wheelie: wheelie > 0.2,
+        combo,
+        comboT: Math.max(0, comboT),
+        maxCombo,
         trick: Math.max(0, trickFlash),
+        trickKind,
+        near: Math.max(0, nearFlash),
         boost: Math.max(0, boostFlash),
+        power: powerFlash > 0 ? powerKind : '',
+        shield,
+        magnet: Math.max(0, magnetT),
+        slow: Math.max(0, slowT),
+        biome: BIOMES[biomeIdx].key,
+        biomeFlash: Math.max(0, biomeFlash),
         airborne: !st.grounded,
         tilt: normAng(st.pitch),
         hint,
         danger,
         dangerDist,
+        runTime: Math.round(runTime * 10) / 10,
       }
     },
     dispose() {
       if (pMat.map) pMat.map.dispose()
-      for (const m of [deckMat, edgeMat, lipMat, goldMat, coinMat, barrierA, barrierB, wallMat, wallGlow, boostMat, pMat, ...bike.materials]) m.dispose()
+      for (const m of [deckMat, edgeMat, propMat, lipMat, goldMat, coinMat, barrierA, barrierB, moverMat, wallMat, wallGlow, boostMat, shieldMat, pMat, lMat, starMat, ...Object.values(powerMats), ...bike.materials]) m.dispose()
+      if (ghost) for (const m of ghost.materials) m.dispose()
     },
   }
 }

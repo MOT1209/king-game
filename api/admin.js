@@ -90,7 +90,7 @@ const actions = {
   async overview(d, me) {
     need(me, 'overview.view')
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString()
-    const [users, admins, suspended, newUsers, results, resultsWeek, plays, recentUsers, recentScores] = await Promise.all([
+    const [users, admins, suspended, newUsers, results, resultsWeek, plays, recentUsers, recentScores, motoRows] = await Promise.all([
       d.count('profiles'),
       d.count('profiles', '&role=in.(admin,owner)'),
       d.count('profiles', '&suspended=is.true'),
@@ -100,9 +100,21 @@ const actions = {
       d.req('/rest/v1/game_plays?select=game_id,plays&order=plays.desc').then((x) => x.rows || []),
       d.req('/rest/v1/profiles?select=id,display_name,avatar_url,role,created_at&order=created_at.desc&limit=6').then((x) => x.rows || []),
       d.req('/rest/v1/game_results?select=id,game_id,score,player_name,created_at&order=created_at.desc&limit=6').then((x) => x.rows || []),
+      d.req('/rest/v1/game_results?select=metadata&game_id=in.(moto,moto-daily)&order=created_at.desc&limit=500').then((x) => x.rows || []).catch(() => []),
     ])
     const totalPlays = plays.reduce((s, p) => s + Number(p.plays || 0), 0)
-    return { users, admins, suspended, newUsers, results, resultsWeek, totalPlays, plays, recentUsers, recentScores }
+    // Bike game: where runs end (latest 500 runs that reported a reason)
+    const moto = { runs: 0, pit: 0, wall: 0, barrier: 0, landing: 0, avgDistance: 0 }
+    let distSum = 0
+    for (const r of motoRows) {
+      const m = r?.metadata || {}
+      if (!m.reason) continue
+      moto.runs += 1
+      moto[m.reason] = (moto[m.reason] || 0) + 1
+      distSum += Number(m.distance) || 0
+    }
+    moto.avgDistance = moto.runs ? Math.round(distSum / moto.runs) : 0
+    return { users, admins, suspended, newUsers, results, resultsWeek, totalPlays, plays, recentUsers, recentScores, moto }
   },
 
   async users(d, me, q) {

@@ -16,6 +16,9 @@ export default async function handler(req, res) {
 
   const q = new URLSearchParams({ select: 'id,game_id,score,player_name,user_id,created_at', order: 'score.desc', limit: String(limit) })
   if (game) q.set('game_id', `eq.${game}`)
+  // since=YYYY-MM-DD: only results from that UTC day on (daily boards)
+  const since = String(req.query?.since || '')
+  if (/^\d{4}-\d{2}-\d{2}$/.test(since)) q.set('created_at', `gte.${since}T00:00:00Z`)
   const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/game_results?${q.toString()}`, { headers })
   if (!r.ok) return res.status(500).json({ error: 'DB read failed' })
   const data = await r.json()

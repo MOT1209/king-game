@@ -11,6 +11,7 @@ const LIMITS = {
   farm: { perSec: 1500, max: 1000000 },
   arena: { perSec: 1500, max: 1000000 },
   star: { perSec: 1500, max: 1000000 },
+  'moto-daily': { perSec: 1500, max: 1000000 },
 }
 // Developer games score in their own way: a looser rate, the same absolute cap.
 const COMMUNITY_LIMIT = { perSec: 5000, max: 1000000 }
@@ -64,7 +65,13 @@ export default async function handler(req, res) {
   if (!info) return res.status(400).json({ error: 'Invalid game id' }) // e.g. unpublished meanwhile
   await ensureGameRow(url.replace(/\/$/, ''), headers, info)
   const duration = Math.round(elapsed / 1000) // measured by the server, not claimed by the client
-  const row = { game_id: game, score, player_name: playerName, user_id: user?.id || null, duration_seconds: duration, metadata: {} }
+  // Optional run details for the admin stats (whitelisted, never trusted for the score itself)
+  const m = body.meta && typeof body.meta === 'object' ? body.meta : {}
+  const metadata = {}
+  if (['pit', 'wall', 'barrier', 'landing'].includes(m.reason)) metadata.reason = m.reason
+  if (Number.isFinite(Number(m.distance))) metadata.distance = Math.max(0, Math.min(1e6, Math.round(Number(m.distance))))
+  if (['endless', 'daily'].includes(m.mode)) metadata.mode = m.mode
+  const row = { game_id: game, score, player_name: playerName, user_id: user?.id || null, duration_seconds: duration, metadata }
   const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/game_results`, {
     method: 'POST',
     headers: { ...headers, Prefer: 'return=representation' },
