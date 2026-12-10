@@ -39,32 +39,26 @@ const ar = {
   'status.soon': 'إصدار تجريبي',
 
   // ── الألعاب (البطاقات) ──────────────────────────────────
-  'game.moto.title': 'سباق الدراجات 3D',
   'game.moto.sub': 'سباق ثلاثي الأبعاد: غاز وفرامل وتوجيه على مسار ملكي ليلي، فجوات وكيكرات وشقلبات كاملة في الهواء.',
   'game.moto.tag': 'سرعة',
   'game.moto.hint': 'الغاز · القفز · الشقلبة',
 
-  'game.minecraft.title': 'عالم المكعبات 3D',
   'game.minecraft.sub': 'عالم ثلاثي الأبعاد حقيقي: تجوّل بحرية، اكسر المكعبات، وابنِ ما تشاء.',
   'game.minecraft.tag': 'بناء',
   'game.minecraft.hint': 'تجوّل · اكسر · ابنِ',
 
-  'game.kingcraft.title': 'كينغ كرافت',
   'game.kingcraft.sub': 'عالم مكعبات كامل: بقاء أو إبداع، أربع درجات صعوبة، وبناء بلا حدود.',
   'game.kingcraft.tag': 'بناء',
   'game.kingcraft.hint': 'بقاء · إبداع · بناء',
 
-  'game.farm.title': 'مزرعة الملك 3D',
   'game.farm.sub': 'حقل ثلاثي الأبعاد: تجوّل بين المربعات، ازرع، اسقِ، واحصد.',
   'game.farm.tag': 'زراعة',
   'game.farm.hint': 'تجوّل · ازرع · احصد',
 
-  'game.arena.title': 'ساحة الملك 3D',
   'game.arena.sub': 'ساحة ملكية ثلاثية الأبعاد: تحرّك بحرية، اضرب بسيفك، واصمد أمام موجات الوحوش.',
   'game.arena.tag': 'قتال',
   'game.arena.hint': 'حركة · ضربة · صمود',
 
-  'game.star.title': 'رحلة النجوم 3D',
   'game.star.sub': 'مطلق نجوم ثلاثي الأبعاد: تحرّك في ممر ضوئي وأطلق الشحنات على سفن معادية تندفع نحوك.',
   'game.star.tag': 'فضاء',
   'game.star.hint': 'حركة · إطلاق · دروع',
@@ -587,7 +581,6 @@ const ar = {
   'moto.reason.barrier': 'اصطدمت بحاجز — انحرف إلى الحارة المفتوحة.',
   'moto.reason.landing': 'هبطت مائلاً — اترك الشقلبة قبل الأرض.',
   'moto.newBest': 'رقم قياسي جديد!',
-  'game.moto-daily.title': 'سباق الدراجات — مسار اليوم',
   'moto.menu.tagline': 'انطلق، اقفز، اشقلب — واملك المسار.',
   'moto.menu.play': 'العب',
   'moto.menu.playSub': 'مسار لا نهائي — أعلى نتيجة تتصدّر',
@@ -1026,36 +1019,30 @@ const de = {
   'status.maintenance': 'Wartung',
   'status.soon': 'Beta-Version',
 
-  'game.moto.title': 'Bike Racing 3D',
   'game.moto.sub':
     'Ein Rennen in drei Dimensionen: Gas, Bremse und Lenkung auf einer königlichen Nachtstrecke, mit Lücken, Kickern und vollen Flips in der Luft.',
   'game.moto.tag': 'Tempo',
   'game.moto.hint': 'Gas · Sprung · Flip',
 
-  'game.minecraft.title': 'Mini Minecraft 3D',
   'game.minecraft.sub':
     'Eine echte 3D-Welt: frei bewegen, Blöcke abbauen und bauen, was du willst.',
   'game.minecraft.tag': 'Bauen',
   'game.minecraft.hint': 'Bewegen · Abbauen · Bauen',
 
-  'game.kingcraft.title': 'King Craft',
   'game.kingcraft.sub':
     'Eine komplette Blockwelt: Überleben oder Kreativ, vier Schwierigkeiten, grenzenloses Bauen.',
   'game.kingcraft.tag': 'Bauen',
   'game.kingcraft.hint': 'Überleben · Kreativ · Bauen',
 
-  'game.farm.title': '3D Farming Simulator',
   'game.farm.sub': 'Ein Feld in 3D: über die Beete laufen, säen, gießen und ernten.',
   'game.farm.tag': 'Farm',
   'game.farm.hint': 'Bewegen · Säen · Ernten',
 
-  'game.arena.title': 'Königliche Arena 3D',
   'game.arena.sub':
     'Eine königliche Arena in 3D: frei bewegen, mit dem Schwert zuschlagen und Wellen von Monstern überstehen.',
   'game.arena.tag': 'Kampf',
   'game.arena.hint': 'Bewegen · Hieb · Überleben',
 
-  'game.star.title': 'Sternenreise 3D',
   'game.star.sub': 'Ein Weltraum-Shooter in 3D: fliege durch einen Lichttunnel und schieße feindliche Schiffe ab, die auf dich zustürmen.',
   'game.star.tag': 'Weltraum',
   'game.star.hint': 'Fliegen · Feuern · Schilde',
@@ -1570,7 +1557,6 @@ const de = {
   'moto.reason.barrier': 'Gegen eine Barriere — weiche auf die freie Spur aus.',
   'moto.reason.landing': 'Schief gelandet — lass den Flip vor dem Boden los.',
   'moto.newBest': 'Neuer Rekord!',
-  'game.moto-daily.title': 'Motorradrennen — Tagesstrecke',
   'moto.menu.tagline': 'Gas geben, springen, flippen — und die Strecke beherrschen.',
   'moto.menu.play': 'Spielen',
   'moto.menu.playSub': 'Endlose Strecke — der Höchste führt',
@@ -2003,33 +1989,27 @@ const en = {
   'status.maintenance': 'Under maintenance',
   'status.soon': 'Beta version',
 
-  'game.moto.title': 'Bike Racing 3D',
   'game.moto.sub':
     'A three-dimensional race: gas, brake and steering on a royal night track, with gaps, kickers and full flips in the air.',
   'game.moto.tag': 'Speed',
   'game.moto.hint': 'Gas · Jump · Flip',
 
-  'game.minecraft.title': 'Mini Minecraft 3D',
   'game.minecraft.sub': 'A real 3D world: roam freely, break blocks and build anything you like.',
   'game.minecraft.tag': 'Building',
   'game.minecraft.hint': 'Roam · Break · Build',
 
-  'game.kingcraft.title': 'King Craft',
   'game.kingcraft.sub': 'A full block world: survival or creative, four difficulties, build without limits.',
   'game.kingcraft.tag': 'Building',
   'game.kingcraft.hint': 'Survive · Create · Build',
 
-  'game.farm.title': '3D Farming Simulator',
   'game.farm.sub': 'A field in 3D: walk the plots, plant, water and harvest.',
   'game.farm.tag': 'Farming',
   'game.farm.hint': 'Walk · Plant · Harvest',
 
-  'game.arena.title': 'Royal Arena 3D',
   'game.arena.sub': 'A 3D royal arena: move freely, swing your sword and survive waves of monsters.',
   'game.arena.tag': 'Combat',
   'game.arena.hint': 'Move · Strike · Survive',
 
-  'game.star.title': 'Star Voyage 3D',
   'game.star.sub': 'A 3D space shooter: fly through a light tunnel and blast enemy ships rushing at you.',
   'game.star.tag': 'Space',
   'game.star.hint': 'Fly · Fire · Shields',
@@ -2543,7 +2523,6 @@ const en = {
   'moto.reason.barrier': 'You hit a barrier — swerve to the open lane.',
   'moto.reason.landing': 'You landed tilted — release the flip before the ground.',
   'moto.newBest': 'New best!',
-  'game.moto-daily.title': 'Bike Racing — daily track',
   'moto.menu.tagline': 'Throttle, jump, flip — own the track.',
   'moto.menu.play': 'Play',
   'moto.menu.playSub': 'Endless track — the highest score leads',

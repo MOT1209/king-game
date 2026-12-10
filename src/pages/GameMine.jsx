@@ -3,15 +3,18 @@ import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, Loader2, Maximize2, ExternalLink, RotateCcw } from 'lucide-react'
 import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { gameTitleIn } from '../site'
 
 const MODES = ['survival', 'creative']
 const DIFFICULTIES = ['peaceful', 'easy', 'normal', 'hard']
 
 export default function GameMine() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { pathname } = useLocation()
   // نفس المحرك يخدم بطاقتين في المكتبة: المنجم وKing Craft
   const gkey = pathname.startsWith('/play/kingcraft') ? 'kingcraft' : 'minecraft'
+  // اسم اللعبة من كتالوج الخادم (بثلاث لغات)
+  const title = gameTitleIn(gkey, lang) || gkey
   const wrapRef = useRef(null)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -20,7 +23,7 @@ export default function GameMine() {
   const [nonce, setNonce] = useState(0)
 
   usePageMeta({
-    title: `${t(`game.${gkey}.title`)} | King Game`,
+    title: `${title} | King Game`,
     description: t(`game.${gkey}.sub`),
     full: true,
   })
@@ -73,7 +76,7 @@ export default function GameMine() {
     <div ref={wrapRef} className="fixed inset-0 overflow-hidden bg-[#0b0f14]">
       <iframe
         key={src}
-        title={t(`game.${gkey}.title`)}
+        title={title}
         src={src}
         onLoad={() => {
           setReady(true)

@@ -18,7 +18,7 @@ import { db } from '../lib/db'
 import { sound, music } from '../lib/sound'
 import { bumpPlayCount } from '../lib/backend'
 import { useI18n } from '../i18n'
-import { gameCover } from '../site'
+import { gameCover, gameTitleIn } from '../site'
 import { submitScore, ensurePlayerName, getPlayerName } from '../hooks/useLeaderboard'
 import { usePageMeta } from '../hooks/usePageMeta'
 import useBadgeClearance from '../hooks/useBadgeClearance'
@@ -99,6 +99,7 @@ const EMPTY_HUD = {
 
 export default function GameMoto() {
   const { t, lang } = useI18n()
+  const motoTitle = gameTitleIn('moto', lang)
   const touch = useGameTouch()
   const rtl = lang === 'ar'
   const gameRef = useRef(null)
@@ -131,7 +132,7 @@ export default function GameMoto() {
   const padLift = useBadgeClearance(72)
 
   usePageMeta({
-    title: `${t('game.moto.title')} | King Game`,
+    title: `${motoTitle} | King Game`,
     description: t('game.moto.sub'),
     full: true,
   })

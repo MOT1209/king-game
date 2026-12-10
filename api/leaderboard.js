@@ -14,18 +14,36 @@ export default async function handler(req, res) {
 
   const { url, headers } = serviceHeaders()
   if (!url || !headers.apikey) return res.status(200).json({ rows: [] })
+  const base = url.replace(/\/$/, '')
 
   const q = new URLSearchParams({ select: 'id,game_id,score,player_name,user_id,created_at', order: 'score.desc', limit: String(limit) })
   if (game) q.set('game_id', `eq.${game}`)
   // since=YYYY-MM-DD: only results from that UTC day on (daily boards)
   const since = String(req.query?.since || '')
   if (/^\d{4}-\d{2}-\d{2}$/.test(since)) q.set('created_at', `gte.${since}T00:00:00Z`)
-  const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/game_results?${q.toString()}`, { headers })
+
+  const [r, statuses] = await Promise.all([
+    fetch(`${base}/rest/v1/game_results?${q.toString()}`, { headers }),
+    fetch(`${base}/rest/v1/games?select=id,status`, { headers }).catch(() => null),
+  ])
   if (!r.ok) return res.status(500).json({ error: 'DB read failed' })
   const data = await r.json()
-  const list = Array.isArray(data) ? data : []
+  let list = Array.isArray(data) ? data : []
+
+  // A game the owner hid or archived keeps its old scores in the database but
+  // is off the public board.
+  try {
+    const games = statuses?.ok ? await statuses.json() : null
+    if (Array.isArray(games)) {
+      const hidden = new Set(games.filter((g) => g && g.status && g.status !== 'published').map((g) => g.id))
+      if (hidden.size) list = list.filter((x) => !hidden.has(x.game_id))
+    }
+  } catch {
+    // A failed status read must not empty the board: keep the rows.
+  }
+
   // Signed-in players are shown with their account name and photo
-  const people = await profilesFor(url.replace(/\/$/, ''), headers, list)
+  const people = await profilesFor(base, headers, list)
   res.setHeader('Cache-Control', 'no-store')
   res.status(200).json({
     rows: list.map((x) => ({

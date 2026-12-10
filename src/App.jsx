@@ -1,5 +1,5 @@
 import { useEffect, useRef, lazy, Suspense } from 'react'
-import { HashRouter, Routes, Route, NavLink, useLocation, Link, Navigate } from 'react-router-dom'
+import { HashRouter, Routes, Route, NavLink, useLocation, useNavigate, Link, Navigate } from 'react-router-dom'
 import { Home as HomeIcon, SlidersHorizontal, Crown, Rocket, UserRound, ShieldCheck } from 'lucide-react'
 import HomePage from './pages/Home'
 import Settings from './pages/Settings'
@@ -28,8 +28,9 @@ import Logo from './components/Logo'
 import { LanguageProvider, useI18n, siteText } from './i18n'
 import { useLiveShared } from './lib/useLive'
 import { useAccount } from './hooks/useAccount'
-import { GAMES, SITE_ID, mergeSite } from './site'
+import { SITE_ID, mergeSite, isSiteGame } from './site'
 import { bumpPlay } from './hooks/useGamePlays'
+import { useHiddenGames } from './hooks/useGameStatus'
 
 function Brand() {
   const { t, lang } = useI18n()
@@ -57,6 +58,14 @@ function Shell() {
   const bare = pathname.startsWith('/play') || pathname.startsWith('/g/')
   const acct = useAccount()
   const isOwner = acct.isOwner
+  const navigate = useNavigate()
+  const hidden = useHiddenGames()
+
+  // لعبة أخفاها المالك لا تُفتح حتى برابطها المباشر: لا صفحة اللعب ولا مشغّل /g
+  useEffect(() => {
+    const m = /^\/(?:play|g)\/([a-z0-9-]+)$/.exec(pathname)
+    if (m && hidden.has(m[1])) navigate('/', { replace: true })
+  }, [pathname, hidden, navigate])
 
   // عدّاد مرات اللعب للألعاب المدمجة — مرة واحدة لكل فتح لصفحة لعبة
   const counted = useRef('')
@@ -69,7 +78,7 @@ function Shell() {
       return
     }
     const key = m[1]
-    if (!GAMES.some((g) => g.key === key)) return
+    if (!isSiteGame(key)) return
     if (counted.current === pathname) return
     counted.current = pathname
     bumpPlay(key)

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Code2, Gamepad2, Layers, Rocket, Sparkles, Trophy } from 'lucide-react'
 import { useI18n, siteText } from '../i18n'
-import { SITE_DEFAULTS } from '../site'
+import { SITE_DEFAULTS, gameTitleIn } from '../site'
 import LangSwitch from '../components/LangSwitch'
 import Logo from '../components/Logo'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -16,13 +16,14 @@ export default function About() {
     text: t('about.roadmap.' + n + '.d'),
   }))
 
+  // الأسماء من كتالوج الخادم، والوصف من قاموس اللغات
   const games = [
-    { key: 'moto', label: t('game.moto.title'), desc: t('about.games.moto') },
-    { key: 'minecraft', label: t('game.minecraft.title'), desc: t('about.games.minecraft') },
-    { key: 'kingcraft', label: t('game.kingcraft.title'), desc: t('about.games.kingcraft') },
-    { key: 'farm', label: t('game.farm.title'), desc: t('about.games.farm') },
-    { key: 'arena', label: t('game.arena.title'), desc: t('about.games.arena') },
-    { key: 'star', label: t('game.star.title'), desc: t('about.games.star') },
+    { key: 'moto', label: gameTitleIn('moto', lang), desc: t('about.games.moto') },
+    { key: 'minecraft', label: gameTitleIn('minecraft', lang), desc: t('about.games.minecraft') },
+    { key: 'kingcraft', label: gameTitleIn('kingcraft', lang), desc: t('about.games.kingcraft') },
+    { key: 'farm', label: gameTitleIn('farm', lang), desc: t('about.games.farm') },
+    { key: 'arena', label: gameTitleIn('arena', lang), desc: t('about.games.arena') },
+    { key: 'star', label: gameTitleIn('star', lang), desc: t('about.games.star') },
   ]
 
   return (

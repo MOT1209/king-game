@@ -18,7 +18,8 @@ import {
   Languages,
   Loader2,
 } from 'lucide-react'
-import { GAMES, gameCover } from '../site'
+import { gameCover, gameText } from '../site'
+import { useGameLibrary } from '../hooks/useGameStatus'
 import { useI18n, LANG_LABEL } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
@@ -98,7 +99,9 @@ export default function Profile() {
     return map
   }, [board, name])
 
-  const played = GAMES.filter((g) => (bests[g.key] || 0) > 0)
+  // المكتبة من الخادم: أي لعبة يضيفها المالك تظهر في ملف اللاعب بلا تعديل هنا
+  const library = useGameLibrary()
+  const played = library.filter((g) => (bests[g.key] || 0) > 0)
 
   /** ترتيبي في كل لعبة: موقع أفضل نتيجة لي بين أفضل نتيجة لكل لاعب */
   const ranks = useMemo(() => {
@@ -271,7 +274,7 @@ export default function Profile() {
           <h2 className="mb-3 font-display text-lg text-white/95">{t('account.best.title')}</h2>
           <div className="mb-3 grid grid-cols-3 gap-2">
             {[
-              { label: t('account.stats.games'), value: `${played.length}/${GAMES.length}` },
+              { label: t('account.stats.games'), value: `${played.length}/${library.length}` },
               { label: t('account.stats.total'), value: totalPoints },
               { label: t('account.stats.rank'), value: bestRank ? '#' + bestRank : '—' },
             ].map((s) => (
@@ -282,7 +285,7 @@ export default function Profile() {
             ))}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {GAMES.map((g) => {
+            {library.map((g) => {
               const sc = bests[g.key] || 0
               return (
                 <Link
@@ -292,7 +295,7 @@ export default function Profile() {
                 >
                   <img src={gameCover(g.key)} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-xl object-cover" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] text-white/90">{t(`game.${g.key}.title`)}</span>
+                    <span className="block truncate text-[13px] text-white/90">{gameText(t, g)}</span>
                     <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-white/55">
                       <Trophy className="h-3 w-3 text-amber-300/80" />
                       {sc ? (

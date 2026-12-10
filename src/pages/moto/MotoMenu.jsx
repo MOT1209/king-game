@@ -10,6 +10,8 @@ import {
 } from 'lucide-react'
 import { PAINTS, SUITS, CROWNS, UPGRADES, missionDef, todayKey } from '../../game/motoProfile'
 import { useLeaderboard, currentIdentity, getPlayerName } from '../../hooks/useLeaderboard'
+import { useI18n } from '../../i18n'
+import { gameTitleIn } from '../../site'
 
 const hex = (n) => '#' + Number(n).toString(16).padStart(6, '0')
 
@@ -341,6 +343,9 @@ function SettingsScreen({ t, settings, onChange, onBack, touch, muted, onMute })
 const TIPS = 5
 
 export default function MotoMenu({ t, profile, screen, setScreen, onPlay, onDaily, onBuy, onEquip, onUpgrade, onClaim, onSettings, touch, muted, onMute, challenge, best, coinBump }) {
+  // الاسم من كتالوج الخادم باللغة الحالية (باقي النصوص تصل كـ t من الأعلى)
+  const { lang } = useI18n()
+  const motoTitle = gameTitleIn('moto', lang)
   const [tip, setTip] = useState(0)
   useEffect(() => {
     const id = setInterval(() => setTip((x) => (x + 1) % TIPS), 5200)
@@ -377,7 +382,7 @@ export default function MotoMenu({ t, profile, screen, setScreen, onPlay, onDail
         <div className="pointer-events-auto max-h-full w-full max-w-[400px] overflow-y-auto no-scrollbar md:order-none">
           <div className="moto-rise mb-4 short:mb-2">
             <div className="text-[11px] font-bold tracking-[0.4em] text-amber-300/80">KING MOTO</div>
-            <h1 className="moto-title font-display text-[44px] leading-[1.05] md:text-[58px] short:text-[30px]">{t('game.moto.title')}</h1>
+            <h1 className="moto-title font-display text-[44px] leading-[1.05] md:text-[58px] short:text-[30px]">{motoTitle}</h1>
             <p className="mt-1 text-[13px] text-white/70 short:hidden">{t('moto.menu.tagline')}</p>
           </div>
 

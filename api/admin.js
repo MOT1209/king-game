@@ -5,6 +5,7 @@ import { getAuthUser, serviceHeaders } from './_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody } from './_lib/guard.js'
 import { profilesFor } from './_lib/players.js'
 import { roleCan, cleanPermissions, DEFAULT_ADMIN_PERMISSIONS, PERMISSIONS } from '../shared/permissions.js'
+import { BUILTIN_TITLES, SITE_GAMES } from './_lib/games.js'
 
 const GAME_STATUSES = ['published', 'draft', 'archived']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -214,7 +215,21 @@ const actions = {
       d.req('/rest/v1/game_plays?select=game_id,plays'),
     ])
     const byId = Object.fromEntries((plays || []).map((p) => [p.game_id, Number(p.plays || 0)]))
-    return { games: (games || []).map((g) => ({ ...g, plays: byId[g.id] || 0 })) }
+    const known = new Map((games || []).map((g) => [g.id, g]))
+    // A built-in game with no row yet (never played) is still listed: otherwise the
+    // owner cannot hide a game that nobody has opened.
+    const list = SITE_GAMES.map((id) => known.get(id) || {
+      id,
+      title: BUILTIN_TITLES[id] || id,
+      slug: id,
+      category: 'arcade',
+      status: 'published',
+      created_at: null,
+      updated_at: null,
+      missing: true,
+    })
+    for (const g of games || []) if (!SITE_GAMES.includes(g.id)) list.push(g)
+    return { games: list.map((g) => ({ ...g, plays: byId[g.id] || 0 })) }
   },
 
   async setGameStatus(d, me, q, body) {
@@ -224,7 +239,16 @@ const actions = {
     if (!/^[a-z0-9_-]{1,40}$/i.test(id)) throw new HttpError(400, 'Invalid game id')
     if (!GAME_STATUSES.includes(status)) throw new HttpError(400, 'Invalid status')
     const { rows } = await d.req(`/rest/v1/games?id=eq.${id}`, { method: 'PATCH', body: { status, updated_at: new Date().toISOString() }, prefer: 'return=representation' })
-    if (!rows?.[0]) throw new HttpError(404, 'Game not found')
+    if (!rows?.[0]) {
+      // Never played means no row yet: create it so the game can be hidden.
+      const title = BUILTIN_TITLES[id]
+      if (!title) throw new HttpError(404, 'Game not found')
+      await d.req('/rest/v1/games', {
+        method: 'POST',
+        prefer: 'resolution=ignore-duplicates,return=minimal',
+        body: { id, title, slug: id, category: 'arcade', status },
+      })
+    }
     await audit(d, me, 'game.status', id, { status })
     return { ok: true }
   },

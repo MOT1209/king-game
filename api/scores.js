@@ -9,6 +9,7 @@ import { accountName } from './_lib/players.js'
 const LIMITS = {
   moto: { perSec: 1500, max: 1000000 },
   minecraft: { perSec: 1500, max: 1000000 },
+  kingcraft: { perSec: 1500, max: 1000000 },
   farm: { perSec: 1500, max: 1000000 },
   arena: { perSec: 1500, max: 1000000 },
   star: { perSec: 1500, max: 1000000 },

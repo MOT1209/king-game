@@ -6,13 +6,15 @@ import GameTouchPad from '../components/GameTouchPad'
 import { createStar3D } from '../game/star3d'
 import { db } from '../lib/db'
 import { useI18n } from '../i18n'
+import { gameTitleIn } from '../site'
 import { ensurePlayerName, submitScore } from '../hooks/useLeaderboard'
 import { usePageMeta } from '../hooks/usePageMeta'
 
 const GAME_ID = 'star'
 
 export default function GameStar() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const starTitle = gameTitleIn('star', lang)
   const navigate = useNavigate()
   const gameRef = useRef(null)
   const phaseRef = useRef('menu')
@@ -21,7 +23,7 @@ export default function GameStar() {
   const [padInput, setPadInput] = useState(null)
 
   usePageMeta({
-    title: `${t('game.star.title')} | King Game`,
+    title: `${starTitle} | King Game`,
     description: t('game.star.sub'),
     full: true,
   })
@@ -147,7 +149,7 @@ export default function GameStar() {
               <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-2xl border border-cyan-300/30 bg-cyan-400/10 text-3xl">
                 🚀
               </div>
-              <h1 className="font-display text-2xl gold-leaf">{t('game.star.title')}</h1>
+              <h1 className="font-display text-2xl gold-leaf">{starTitle}</h1>
               <p className="mt-2 text-[13px] leading-relaxed text-white/60">{t('star.menu.desc')}</p>
               <div className="mt-4 grid grid-cols-3 gap-2 text-[11px] text-white/55">
                 <div className="rounded-xl border border-white/10 bg-black/30 p-2">

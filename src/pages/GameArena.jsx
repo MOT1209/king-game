@@ -9,13 +9,15 @@ import { loadArenaSettings, saveArenaSettings, vibrate } from '../game/arenaSett
 import { sound } from '../lib/sound'
 import { db } from '../lib/db'
 import { useI18n } from '../i18n'
+import { gameTitleIn } from '../site'
 import { submitScore, ensurePlayerName } from '../hooks/useLeaderboard'
 import { usePageMeta } from '../hooks/usePageMeta'
 
 const GAME_ID = 'arena'
 
 export default function GameArena() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const arenaTitle = gameTitleIn('arena', lang)
   const navigate = useNavigate()
   const gameRef = useRef(null)
   const phaseRef = useRef('menu')
@@ -30,7 +32,7 @@ export default function GameArena() {
   const [savedName, setSavedName] = useState('')
 
   usePageMeta({
-    title: `${t('game.arena.title')} | King Game`,
+    title: `${arenaTitle} | King Game`,
     description: t('game.arena.sub'),
     full: true,
   })
@@ -260,7 +262,7 @@ export default function GameArena() {
               <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-2xl border border-amber-300/30 bg-amber-400/10 text-3xl">
                 ⚔️
               </div>
-              <h1 className="font-display text-2xl gold-leaf">{t('game.arena.title')}</h1>
+              <h1 className="font-display text-2xl gold-leaf">{arenaTitle}</h1>
               <p className="mt-2 text-[13px] leading-relaxed text-white/60">{t('arena.menu.desc')}</p>
               <div className="mt-4 grid grid-cols-3 gap-2 text-[11px] text-white/55">
                 <div className="rounded-xl border border-white/10 bg-black/30 p-2">

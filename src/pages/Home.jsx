@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Gamepad2, Search, X, UserRound, LogIn } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'
 import { db } from '../lib/db'
-import { HERO_IMG, GAMES, STATUS_META, SITE_ID, mergeSite, gameCover } from '../site'
+import { HERO_IMG, STATUS_META, SITE_ID, mergeSite, gameCover, gameText } from '../site'
 import { engineLabel } from '../kingSdk'
 import { useI18n, siteText } from '../i18n'
 import { usePlays } from '../hooks/useGamePlays'
@@ -15,6 +15,7 @@ import Logo from '../components/Logo'
 import Avatar from '../components/Avatar'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
+import { useHiddenGames, useGameLibrary } from '../hooks/useGameStatus'
 
 const CATS = ['all', '3d', 'race', 'build', 'farm', 'fight', 'space']
 
@@ -144,18 +145,25 @@ export default function HomePage() {
   }, [board])
 
   const query = q.trim().toLowerCase()
+  // الألعاب التي أخفاها المالك من لوحة الإدارة — لا تظهر في المكتبة
+  const hidden = useHiddenGames()
+  // المكتبة من الخادم (ترتيب + حالة)، والزخرفة من site.js
+  const library = useGameLibrary()
+  // نص اللعبة من القاموس، وإلا عنوانها من الخادم: لعبة جديدة بلا ترجمة تُقرأ باسمها
+  const gtext = useCallback((g, part) => gameText(t, g, part), [t])
 
   const builtins = useMemo(() => {
-    const list = GAMES.filter((g) => {
+    const list = library.filter((g) => {
+      if (hidden.has(g.key)) return false
       if (cat !== 'all' && !(g.tags || []).includes(cat)) return false
       if (!query) return true
-      const hay = `${t(`game.${g.key}.title`)} ${t(`game.${g.key}.sub`)} ${t(`game.${g.key}.tag`)} ${t(`game.${g.key}.hint`)}`.toLowerCase()
+      const hay = `${gtext(g, 'title')} ${gtext(g, 'sub')} ${gtext(g, 'tag')} ${gtext(g, 'hint')}`.toLowerCase()
       return hay.includes(query)
     })
     if (sort === 'plays') return [...list].sort((a, b) => (playsMap[b.key] || 0) - (playsMap[a.key] || 0))
     if (sort === 'best') return [...list].sort((a, b) => (globalBest[b.key] || 0) - (globalBest[a.key] || 0))
     return list
-  }, [cat, query, sort, playsMap, globalBest, t])
+  }, [library, cat, query, sort, playsMap, globalBest, gtext, hidden])
 
   const communityList = useMemo(() => {
     const list = community.filter((g) => {
@@ -285,7 +293,7 @@ export default function HomePage() {
             </div>
             <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-white/55 sm:flex">
               <Layers className="h-3.5 w-3.5" />
-              {t('home.gamesCount', { n: GAMES.length + community.length })}
+              {t('home.gamesCount', { n: library.filter((g) => !hidden.has(g.key)).length + community.length })}
             </span>
           </div>
 
@@ -379,7 +387,7 @@ export default function HomePage() {
                     <div className="relative aspect-[16/9] overflow-hidden bg-[#05161d]">
                       <img
                         src={gameCover(g.key)}
-                        alt={t(`game.${g.key}.title`)}
+                        alt={gtext(g, 'title')}
                         loading="lazy"
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                       />
@@ -393,8 +401,8 @@ export default function HomePage() {
                     </div>
                     <div className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${g.accent} opacity-40`} />
                     <div className="relative flex flex-1 flex-col p-5 pt-3">
-                      <h3 className="font-display text-xl text-white/95">{t(`game.${g.key}.title`)}</h3>
-                      <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-white/65">{t(`game.${g.key}.sub`)}</p>
+                      <h3 className="font-display text-xl text-white/95">{gtext(g, 'title')}</h3>
+                      <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-white/65">{gtext(g, 'sub')}</p>
                       <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3">
                         <span className="flex items-center gap-1.5 text-[12px] text-white/60">
                           <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
@@ -402,7 +410,7 @@ export default function HomePage() {
                             ? t('home.points', { n: score })
                             : plays > 0
                               ? t('lib.plays', { n: plays })
-                              : t(`game.${g.key}.hint`)}
+                              : gtext(g, 'hint')}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
                           {t('home.play')}
