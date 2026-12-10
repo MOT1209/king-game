@@ -129,14 +129,9 @@ function Shell() {
               <NotificationsBell />
               <LangSwitch className="self-start" />
             </div>
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-[11px] leading-relaxed text-white/35">
-              <div className="text-white/55">{site.company}</div>
-              {t('sidebar.dev', { name: site.developer })}
-              <div className="mt-2 text-[10px] text-white/25">{t('sidebar.version')}</div>
-              <Link
-                to="/policies"
-                className="mt-2 inline-flex items-center gap-1 text-[10px] text-amber-300/70 hover:text-amber-200"
-              >
+            <div className="flex items-center justify-between px-1 text-[11px] text-white/45">
+              <span>{t('sidebar.version')}</span>
+              <Link to="/policies" className="text-amber-300/80 hover:text-amber-200">
                 {t('nav.policies')}
               </Link>
             </div>

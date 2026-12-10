@@ -185,7 +185,7 @@ export default function Leaderboard({ game = null, title, compact = false, focus
         </div>
       </div>
 
-      <p className="mt-2 flex items-start gap-1.5 text-[10.5px] leading-relaxed text-white/35">
+      <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-white/50">
         <UserRound className="mt-0.5 h-3 w-3 shrink-0 text-amber-300/60" />
         {signedIn ? t('lb.identity.user', { name: myName }) : t('lb.identity.guest')}
       </p>
@@ -198,11 +198,14 @@ export default function Leaderboard({ game = null, title, compact = false, focus
         </p>
       ) : (
         <>
-          <div className="mt-4 mb-1 text-[10px] tracking-widest text-white/30">{t('lb.top10')}</div>
+          {!compact && <Podium rows={top.slice(0, 3)} playerKey={playerKey} myName={myName} t={t} />}
+          <div className="mt-4 mb-1 text-[10px] tracking-widest text-white/40">{t('lb.top10')}</div>
           <ul className="divide-y divide-white/[0.06]">
-            {top.map((r, i) => (
-              <Row key={r.id} row={r} rank={i + 1} mine={isMyRow(r, playerKey, myName)} t={t} />
-            ))}
+            {top.map((r, i) =>
+              !compact && i < 3 ? null : (
+                <Row key={r.id} row={r} rank={i + 1} mine={isMyRow(r, playerKey, myName)} t={t} />
+              ),
+            )}
           </ul>
           {mine.length > 0 && !myRowShown && (
             <div className="mt-2 border-t border-dashed border-amber-400/30 pt-2">
@@ -212,10 +215,45 @@ export default function Leaderboard({ game = null, title, compact = false, focus
         </>
       )}
 
-      <p className="mt-3 flex items-center gap-1.5 text-[10px] leading-relaxed text-white/30">
+      <p className="mt-3 flex items-center gap-1.5 text-[11px] leading-relaxed text-white/45">
         <Send className="h-3 w-3 shrink-0" />
         {t('lb.note')}
       </p>
+    </div>
+  )
+}
+
+/** منصة التتويج لأول ثلاثة: الثاني يميناً والأول في الوسط والثالث يساراً */
+const PODIUM = [
+  { rank: 1, h: 'h-24', box: 'border-amber-300/60 bg-gradient-to-b from-amber-300/25 to-amber-500/5', badge: 'bg-amber-400 text-[#20160a]' },
+  { rank: 2, h: 'h-16', box: 'border-white/40 bg-gradient-to-b from-white/15 to-white/[0.02]', badge: 'bg-white/85 text-[#20160a]' },
+  { rank: 3, h: 'h-12', box: 'border-amber-700/60 bg-gradient-to-b from-amber-700/30 to-amber-900/5', badge: 'bg-amber-700 text-amber-50' },
+]
+
+function Podium({ rows, playerKey, myName, t }) {
+  if (!rows.length) return null
+  const order = [1, 0, 2] // الثاني، الأول، الثالث
+  return (
+    <div className="mt-4 grid grid-cols-3 items-end gap-2">
+      {order.map((idx) => {
+        const r = rows[idx]
+        const p = PODIUM[idx]
+        if (!r) return <div key={idx} />
+        const mine = isMyRow(r, playerKey, myName)
+        return (
+          <div key={r.id} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+            {idx === 0 && <Trophy className="h-5 w-5 text-amber-300" />}
+            <div className="w-full min-w-0 truncate text-[12.5px] text-white/85">
+              {r.name || t('lb.anonymous')}
+              {mine && <span className="ms-1 text-[10px] text-amber-200">({t('lb.you')})</span>}
+            </div>
+            <div className="font-display text-lg leading-none text-amber-200">{r.score}</div>
+            <div className={`grid w-full place-items-start justify-center rounded-t-2xl border border-b-0 pt-2 ${p.h} ${p.box}`}>
+              <span className={`grid h-7 w-7 place-items-center rounded-full text-[12px] font-bold ${p.badge}`}>{p.rank}</span>
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -244,7 +282,7 @@ function Row({ row, rank, mine, t }) {
           </span>
         )}
       </span>
-      <span className="text-[10px] text-white/30">{row.at}</span>
+      <span className="text-[11px] text-white/45">{row.at}</span>
       <span className="font-display text-base text-amber-200">{row.score}</span>
     </li>
   )
