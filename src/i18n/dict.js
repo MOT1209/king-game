@@ -46,12 +46,12 @@ const ar = {
 
   'game.minecraft.title': 'عالم المكعبات 3D',
   'game.minecraft.sub': 'عالم ثلاثي الأبعاد حقيقي: تجوّل بحرية، اكسر المكعبات، وابنِ ما تشاء.',
-  'game.minecraft.tag': 'عالم المكعبات',
+  'game.minecraft.tag': 'بناء',
   'game.minecraft.hint': 'تجوّل · اكسر · ابنِ',
 
   'game.farm.title': 'مزرعة الملك 3D',
   'game.farm.sub': 'حقل ثلاثي الأبعاد: تجوّل بين المربعات، ازرع، اسقِ، واحصد.',
-  'game.farm.tag': 'المزرعة',
+  'game.farm.tag': 'زراعة',
   'game.farm.hint': 'تجوّل · ازرع · احصد',
 
   'game.arena.title': 'ساحة الملك 3D',
@@ -177,6 +177,10 @@ const ar = {
   'account.saved': 'تم حفظ الاسم',
   'account.best.title': 'أفضل نتائجي',
   'account.best.empty': 'لم تلعب بعد — ابدأ أي لعبة وسجّل نتيجتك.',
+  'account.stats.games': 'ألعاب لعبتها',
+  'account.stats.total': 'مجموع أفضل نتائجي',
+  'account.stats.rank': 'أفضل ترتيب',
+  'account.notPlayed': 'لم تلعبها بعد — جرّبها',
   'account.admin.card': 'لوحة الإدارة',
   'account.admin.desc': 'مراجعة الألعاب والأعضاء وسجل الإجراءات.',
 
@@ -319,14 +323,11 @@ const ar = {
     'هذه المساحة لك: ارفع لعبتك مع King SDK وستظهر هنا للجميع بعد المراجعة.',
   'home.community.empty.cta': 'ابدأ الرفع',
   'home.community.tagFallback': 'لعبة',
-  'home.grow.title': 'مبنية لتكبر',
-  'home.grow.1':
-    'كل لعبة في صفحتها الخاصة، وإضافة لعبة جديدة = سطر واحد في مكتبة الألعاب.',
-  'home.grow.2':
-    'إعدادات المنصة في مكان واحد: الاسم، الوصف، وحالة المنصة تُحفظ وتُطبّق على الواجهة.',
-  'home.grow.3':
-    'أي مطور يرفع لعبته من «الإعدادات ← المطورون» مع King SDK، وتظهر في المكتبة بعد المراجعة.',
-  'home.grow.4': 'أفضل نتيجة لكل لعبة تُحفظ في حسابك وتظهر على البطاقة.',
+  'home.grow.title': 'كيف تبدأ',
+  'home.grow.1': 'اختر لعبة من المكتبة واضغط «العب» — تعمل مباشرة في المتصفح بلا تنزيل، على الهاتف والحاسب.',
+  'home.grow.2': 'سجّل الدخول بـ Google أو GitHub أو البريد لتُحفظ نتائجك باسمك وتظهر في لوحة الصدارة.',
+  'home.grow.3': 'كل جولة تنتهي بنتيجة تُرسل تلقائياً، والأعلى يتصدّر — نافس أصدقاءك على المركز الأول.',
+  'home.grow.4': 'أنت مطوّر؟ ارفع لعبتك من «المطورون» مع King SDK، وتظهر للجميع بعد المراجعة.',
   'home.rights': '© {year} جميع الحقوق محفوظة',
 
   // ── عن المنصة ───────────────────────────────────────────
@@ -813,12 +814,12 @@ const de = {
   'game.minecraft.title': 'Mini Minecraft 3D',
   'game.minecraft.sub':
     'Eine echte 3D-Welt: frei bewegen, Blöcke abbauen und bauen, was du willst.',
-  'game.minecraft.tag': 'Blockwelt',
+  'game.minecraft.tag': 'Bauen',
   'game.minecraft.hint': 'Bewegen · Abbauen · Bauen',
 
   'game.farm.title': '3D Farming Simulator',
   'game.farm.sub': 'Ein Feld in 3D: über die Beete laufen, säen, gießen und ernten.',
-  'game.farm.tag': 'Bauernhof',
+  'game.farm.tag': 'Farm',
   'game.farm.hint': 'Bewegen · Säen · Ernten',
 
   'game.arena.title': 'Königliche Arena 3D',
@@ -942,6 +943,10 @@ const de = {
   'account.saved': 'Name gespeichert',
   'account.best.title': 'Meine besten Ergebnisse',
   'account.best.empty': 'Noch nicht gespielt — starte ein Spiel und trage dein Ergebnis ein.',
+  'account.stats.games': 'Gespielte Spiele',
+  'account.stats.total': 'Summe meiner Bestwerte',
+  'account.stats.rank': 'Bester Rang',
+  'account.notPlayed': 'Noch nicht gespielt — probier es aus',
   'account.admin.card': 'Verwaltung',
   'account.admin.desc': 'Spiele prüfen, Mitglieder und Aktionsprotokoll.',
 
@@ -1082,13 +1087,11 @@ const de = {
     'Dieser Platz gehört dir: Lade dein Spiel mit dem King SDK hoch — nach der Prüfung erscheint es hier für alle.',
   'home.community.empty.cta': 'Jetzt hochladen',
   'home.community.tagFallback': 'Spiel',
-  'home.grow.title': 'Gebaut zum Wachsen',
-  'home.grow.1': 'Jedes Spiel hat seine eigene Seite — ein neues Spiel ist eine Zeile in der Bibliothek.',
-  'home.grow.2':
-    'Die Plattform-Einstellungen liegen an einem Ort: Name, Beschreibung und Status werden gespeichert und überall angewendet.',
-  'home.grow.3':
-    'Entwickler laden ihr Spiel unter „Einstellungen → Entwickler“ mit dem King SDK hoch; nach der Prüfung erscheint es in der Bibliothek.',
-  'home.grow.4': 'Das beste Ergebnis jedes Spiels wird in deinem Konto gespeichert und auf der Karte gezeigt.',
+  'home.grow.title': 'So geht’s los',
+  'home.grow.1': 'Wähle ein Spiel und tippe auf „Spielen“ — es läuft direkt im Browser, ohne Download, auf Handy und PC.',
+  'home.grow.2': 'Melde dich mit Google, GitHub oder E-Mail an, damit deine Ergebnisse unter deinem Namen in der Bestenliste stehen.',
+  'home.grow.3': 'Jede Runde endet mit einem Ergebnis, das automatisch gesendet wird — das höchste führt. Fordere deine Freunde heraus.',
+  'home.grow.4': 'Du entwickelst Spiele? Lade dein Spiel unter „Entwickler“ mit dem King SDK hoch — nach der Prüfung sehen es alle.',
   'home.rights': '© {year} Alle Rechte vorbehalten',
 
   'about.title': 'Über die Plattform',
@@ -1564,12 +1567,12 @@ const en = {
 
   'game.minecraft.title': 'Mini Minecraft 3D',
   'game.minecraft.sub': 'A real 3D world: roam freely, break blocks and build anything you like.',
-  'game.minecraft.tag': 'Blocks',
+  'game.minecraft.tag': 'Building',
   'game.minecraft.hint': 'Roam · Break · Build',
 
   'game.farm.title': '3D Farming Simulator',
   'game.farm.sub': 'A field in 3D: walk the plots, plant, water and harvest.',
-  'game.farm.tag': 'Farm',
+  'game.farm.tag': 'Farming',
   'game.farm.hint': 'Walk · Plant · Harvest',
 
   'game.arena.title': 'Royal Arena 3D',
@@ -1692,6 +1695,10 @@ const en = {
   'account.saved': 'Name saved',
   'account.best.title': 'My best scores',
   'account.best.empty': 'Not played yet — start any game and post a score.',
+  'account.stats.games': 'Games played',
+  'account.stats.total': 'Sum of my bests',
+  'account.stats.rank': 'Best rank',
+  'account.notPlayed': 'Not played yet — give it a try',
   'account.admin.card': 'Admin panel',
   'account.admin.desc': 'Review games, members and the action log.',
 
@@ -1832,13 +1839,11 @@ const en = {
     'This space is yours: upload your game with the King SDK and it appears here for everyone after review.',
   'home.community.empty.cta': 'Start uploading',
   'home.community.tagFallback': 'Game',
-  'home.grow.title': 'Built to grow',
-  'home.grow.1': 'Every game has its own page — adding one means one line in the library.',
-  'home.grow.2':
-    'Platform settings live in one place: name, description and status are saved and applied across the interface.',
-  'home.grow.3':
-    'Developers upload their game from Settings → Developers with the King SDK; it shows in the library after review.',
-  'home.grow.4': 'Each game’s best score is saved to your account and shown on its card.',
+  'home.grow.title': 'How to start',
+  'home.grow.1': 'Pick a game and tap “Play” — it runs right in the browser, no download, on phone and desktop.',
+  'home.grow.2': 'Sign in with Google, GitHub or email so your scores carry your name on the leaderboard.',
+  'home.grow.3': 'Every round ends with a score that is sent automatically, and the highest leads — challenge your friends.',
+  'home.grow.4': 'Making games? Upload yours under “Developers” with the King SDK; it goes live after review.',
   'home.rights': '© {year} All rights reserved',
 
   'about.title': 'About the platform',

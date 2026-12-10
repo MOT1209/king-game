@@ -6,9 +6,13 @@
 /** King Game brand assets — local first, no third-party host dependency. */
 export const LOGO_IMG = '/logo.svg'
 
-export const HERO_IMG = '/icon-512.png'
+/** خلفية البطاقة الرئيسية: لقطات حقيقية من الألعاب الخمس */
+export const HERO_IMG = `${import.meta.env.BASE_URL || '/'}games/hero.webp`
 
 export const MINER_IMG = '/icon-512.png'
+
+/** صور حقيقية من داخل كل لعبة (public/games) — تظهر أعلى بطاقة المكتبة */
+export const gameCover = (key) => `${import.meta.env.BASE_URL || '/'}games/${key}.webp`
 
 export const SITE_ID = 'site'
 

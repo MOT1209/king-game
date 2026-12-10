@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Gamepad2, Search, X, UserRound, LogIn } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'
 import { db } from '../lib/db'
-import { HERO_IMG, GAMES, STATUS_META, SITE_ID, mergeSite } from '../site'
+import { HERO_IMG, GAMES, STATUS_META, SITE_ID, mergeSite, gameCover } from '../site'
 import { engineLabel } from '../kingSdk'
 import { useI18n, siteText } from '../i18n'
 import { usePlays } from '../hooks/useGamePlays'
@@ -216,7 +216,7 @@ export default function HomePage() {
               src={HERO_IMG}
               alt=""
               onError={() => setImgOk(false)}
-              className="absolute inset-0 h-full w-full object-cover opacity-70"
+              className="absolute inset-0 h-full w-full object-cover opacity-45"
             />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#07222B] via-[#07222B]/80 to-[#07222B]/25" />
@@ -372,36 +372,43 @@ export default function HomePage() {
                   <Link
                     key={g.key}
                     to={g.to}
-                    className={`panel group relative flex flex-col overflow-hidden rounded-3xl p-5 transition duration-300 hover:-translate-y-1 hover:border-amber-400/40 reveal ${g.ring}`}
+                    className={`panel group relative flex flex-col overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1 hover:border-amber-400/40 reveal ${g.ring}`}
                     style={{ animationDelay: `${i * 90}ms` }}
                   >
-                    <div className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${g.accent} opacity-70`} />
-                    <div className="relative flex items-start justify-between">
-                      <span className="grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-black/40 text-3xl transition group-hover:scale-105">
+                    <div className="relative aspect-[16/9] overflow-hidden bg-[#05161d]">
+                      <img
+                        src={gameCover(g.key)}
+                        alt={t(`game.${g.key}.title`)}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#07222B] to-transparent" />
+                      <span className="absolute start-3 top-3 grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-black/55 text-xl backdrop-blur">
                         {g.emoji}
                       </span>
-                      <span className="rounded-full border border-white/[0.12] bg-black/30 px-2.5 py-1 text-[10px] text-white/60">
-                        {t(`game.${g.key}.tag`)}
+                      <span className="absolute end-3 top-3 rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] text-white/80 backdrop-blur">
+                        {t('lib.cat.' + (g.tags.find((x) => x !== '3d') || '3d'))}
                       </span>
                     </div>
-                    <h3 className="relative mt-4 font-display text-xl text-white/95">{t(`game.${g.key}.title`)}</h3>
-                    <p className="relative mt-1.5 flex-1 text-[13px] leading-relaxed text-white/55">
-                      {t(`game.${g.key}.sub`)}
-                    </p>
-                    <div className="relative mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3">
-                      <span className="flex items-center gap-1.5 text-[11px] text-white/45">
-                        <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
-                        {score > 0 ? t('home.points', { n: score }) : t('home.noScore')}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
-                        {t('home.play')}
-                        <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-                      </span>
+                    <div className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${g.accent} opacity-40`} />
+                    <div className="relative flex flex-1 flex-col p-5 pt-3">
+                      <h3 className="font-display text-xl text-white/95">{t(`game.${g.key}.title`)}</h3>
+                      <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-white/65">{t(`game.${g.key}.sub`)}</p>
+                      <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3">
+                        <span className="flex items-center gap-1.5 text-[12px] text-white/60">
+                          <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
+                          {score > 0
+                            ? t('home.points', { n: score })
+                            : plays > 0
+                              ? t('lib.plays', { n: plays })
+                              : t(`game.${g.key}.hint`)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
+                          {t('home.play')}
+                          <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                        </span>
+                      </div>
                     </div>
-                    <p className="relative mt-2 text-[10px] tracking-wide text-white/30">
-                      {t(`game.${g.key}.hint`)}
-                      {plays > 0 ? ` · ${t('lib.plays', { n: plays })}` : ''}
-                    </p>
                   </Link>
                 )
               })}
@@ -479,17 +486,20 @@ export default function HomePage() {
             <Sparkles className="h-4 w-4" />
             <h3 className="font-display text-lg text-white/95">{t('home.grow.title')}</h3>
           </div>
-          <div className="mt-3 grid gap-3 text-[13px] leading-relaxed text-white/60 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 text-[13px] leading-relaxed text-white/70 sm:grid-cols-2">
             {['1', '2', '3', '4'].map((n) => (
-              <p key={n} className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
-                {t('home.grow.' + n)}
+              <p key={n} className="flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-400/15 font-display text-sm text-amber-200">
+                  {n}
+                </span>
+                <span>{t('home.grow.' + n)}</span>
               </p>
             ))}
           </div>
         </section>
 
-        <footer className="mt-8 flex flex-col items-center gap-1 border-t border-white/[0.08] py-6 text-center text-[11px] text-white/30">
-          <div className="text-white/50">
+        <footer className="mt-8 flex flex-col items-center gap-1 border-t border-white/[0.08] py-6 text-center text-[12px] text-white/45">
+          <div className="text-white/60">
             {text.company} · {t('sidebar.dev', { name: text.developer })}
           </div>
           <div>{t('home.rights', { year: new Date().getFullYear() })}</div>

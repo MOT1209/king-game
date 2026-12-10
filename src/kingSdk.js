@@ -5,7 +5,7 @@
  * المنصة ترد بالمعلومات وتستقبل النتيجة وتخزّن الحفظ التلقائي.
  */
 
-export const SDK_VERSION = '1.0'
+export const SDK_VERSION = '1.1'
 
 export const STUDIO_GROUP = 'key:king-studio'
 
@@ -23,6 +23,8 @@ export const KING_SDK_SNIPPET = `<!-- King SDK ${SDK_VERSION} · King Game — �
   }
 
   window.addEventListener('message', function (e) {
+    // 1.1: only the platform page that embeds the game may talk to it
+    if (e.source !== window.parent) return;
     var d = e.data;
     if (!d || d.channel !== 'king') return;
     if (d.type === 'hello') {

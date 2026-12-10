@@ -19,7 +19,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'
-import { GAMES } from '../site'
+import { GAMES, gameCover } from '../site'
 import { useI18n, LANG_LABEL } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
@@ -99,6 +99,24 @@ export default function Profile() {
   }, [board, name])
 
   const played = GAMES.filter((g) => (bests[g.key] || 0) > 0)
+
+  /** ترتيبي في كل لعبة: موقع أفضل نتيجة لي بين أفضل نتيجة لكل لاعب */
+  const ranks = useMemo(() => {
+    const out = {}
+    for (const g of played) {
+      const top = {}
+      for (const r of board || []) {
+        if (!r || r.game !== g.key) continue
+        const who = r.playerKey || 'n:' + (r.name || '')
+        const sc = Number(r.score) || 0
+        if (!top[who] || sc > top[who]) top[who] = sc
+      }
+      out[g.key] = Object.values(top).filter((v) => v > bests[g.key]).length + 1
+    }
+    return out
+  }, [board, bests, played])
+  const totalPoints = played.reduce((sum, g) => sum + (bests[g.key] || 0), 0)
+  const bestRank = played.length ? Math.min(...played.map((g) => ranks[g.key] || Infinity)) : 0
 
   return (
     <div className="h-full overflow-y-auto pb-28 md:pb-10">
@@ -251,31 +269,47 @@ export default function Profile() {
 
         <section className="mt-6">
           <h2 className="mb-3 font-display text-lg text-white/95">{t('account.best.title')}</h2>
-          {played.length === 0 ? (
-            <div className="panel rounded-3xl p-5 text-[12.5px] text-white/45">{t('account.best.empty')}</div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {played.map((g) => (
+          <div className="mb-3 grid grid-cols-3 gap-2">
+            {[
+              { label: t('account.stats.games'), value: `${played.length}/${GAMES.length}` },
+              { label: t('account.stats.total'), value: totalPoints },
+              { label: t('account.stats.rank'), value: bestRank ? '#' + bestRank : '—' },
+            ].map((s) => (
+              <div key={s.label} className="panel rounded-2xl px-3 py-3 text-center">
+                <div className="font-display text-xl leading-tight text-amber-200">{s.value}</div>
+                <div className="mt-1 text-[11px] text-white/55">{s.label}</div>
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {GAMES.map((g) => {
+              const sc = bests[g.key] || 0
+              return (
                 <Link
                   key={g.key}
                   to={g.to}
-                  className="panel flex items-center gap-3 rounded-2xl p-3.5 transition hover:border-amber-400/40"
+                  className={`panel group flex items-center gap-3 overflow-hidden rounded-2xl p-2.5 transition hover:border-amber-400/40 ${sc ? '' : 'opacity-75 hover:opacity-100'}`}
                 >
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-black/30 text-xl">
-                    {g.emoji}
-                  </span>
+                  <img src={gameCover(g.key)} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-xl object-cover" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12.5px] text-white/85">{t(`game.${g.key}.title`)}</span>
-                    <span className="mt-0.5 flex items-center gap-1 text-[10.5px] text-white/40">
+                    <span className="block truncate text-[13px] text-white/90">{t(`game.${g.key}.title`)}</span>
+                    <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-white/55">
                       <Trophy className="h-3 w-3 text-amber-300/80" />
-                      {t('home.points', { n: bests[g.key] })}
+                      {sc ? (
+                        <>
+                          {t('home.points', { n: sc })}
+                          <span className="text-white/40">· #{ranks[g.key]}</span>
+                        </>
+                      ) : (
+                        t('account.notPlayed')
+                      )}
                     </span>
                   </span>
-                  <Gamepad2 className="h-4 w-4 shrink-0 text-white/25" />
+                  <Gamepad2 className="h-4 w-4 shrink-0 text-white/30 transition group-hover:text-amber-300" />
                 </Link>
-              ))}
-            </div>
-          )}
+              )
+            })}
+          </div>
         </section>
 
         <section className="panel mt-4 rounded-3xl p-4">
