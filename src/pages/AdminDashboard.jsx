@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import {
-  Activity, AlertCircle, Ban, Check, ClipboardList, Crown, Gamepad2, LayoutDashboard, Loader2,
-  RefreshCw, Search, ShieldCheck, ShieldOff, SlidersHorizontal, Trash2, Trophy, UserRound, Users, X,
+  Activity, AlertCircle, Ban, Check, ClipboardList, Crown, ExternalLink, Gamepad2, LayoutDashboard,
+  Loader2, RefreshCw, Search, ShieldCheck, ShieldOff, SlidersHorizontal, Trash2, Trophy, UserRound, Users, X,
 } from 'lucide-react'
 import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -12,10 +12,11 @@ import RequireRole from '../components/RequireRole'
 import { adminApi } from '../lib/adminApi'
 import { PERMISSIONS } from '../../shared/permissions.js'
 import { adminText } from './admin/strings'
-import { GAMES } from '../site'
+import { gameEmoji, gameTitleIn, SITE_GAME_IDS } from '../site'
+import { refreshHiddenGames } from '../hooks/useGameStatus'
 import Avatar from '../components/Avatar'
 
-const emojiOf = (id) => GAMES.find((g) => g.key === id)?.emoji || '🎮'
+const emojiOf = (id) => gameEmoji(id)
 
 const TABS = [
   { key: 'overview', perm: 'overview.view', icon: LayoutDashboard },
@@ -34,7 +35,7 @@ export default function AdminDashboard() {
 }
 
 function Dashboard() {
-  const { lang, t: tMain } = useI18n()
+  const { lang } = useI18n()
   const T = useMemo(() => adminText(lang), [lang])
   const acct = useAccount()
   const [params, setParams] = useSearchParams()
@@ -49,10 +50,9 @@ function Dashboard() {
       const row = (lib || []).find((r) => r && r.id === String(id).slice(2))
       return row?.name || id
     }
-    const k = `game.${id}.title`
-    const v = tMain(k)
-    return v === k ? id : v
-  }, [tMain, lib])
+    // الأسماء من كتالوج الخادم لا من قاموس الواجهة
+    return gameTitleIn(id, lang) || id
+  }, [lang, lib])
 
   if (!visible.length && !acct.can('studio.manage')) return <Navigate to="/" replace />
 
@@ -602,7 +602,7 @@ function ScoresTab({ T, fmt, acct, gameName }) {
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState({ msg: '', error: '' })
   const closeToast = useCallback(() => setToast({ msg: '', error: '' }), [])
-  const games = GAMES.map((g) => g.key)
+  const games = SITE_GAME_IDS
   const [q, setQ] = useState('')
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase()
@@ -666,20 +666,30 @@ function ScoresTab({ T, fmt, acct, gameName }) {
 function GamesTab({ T, fmt, gameName }) {
   const { loading, error, data, reload } = useLoad('games')
   const [saving, setSaving] = useState('')
+  const [ask, setAsk] = useState(null)
   const [toast, setToast] = useState({ msg: '', error: '' })
   const closeToast = useCallback(() => setToast({ msg: '', error: '' }), [])
 
-  async function setStatus(id, status) {
+  async function applyStatus(id, status) {
     setSaving(id)
     try {
       await adminApi('setGameStatus', { body: { id, status } })
+      // إبطال كاش الحالة (٣٠ ثانية) كي يظهر الأثر في الموقع فورًا
+      await refreshHiddenGames().catch(() => {})
       setToast({ msg: T('done'), error: '' })
       await reload()
     } catch (e) {
       setToast({ msg: '', error: e.message })
     } finally {
       setSaving('')
+      setAsk(null)
     }
+  }
+
+  // الإخفاء والأرشفة يُسأل عنهما أولًا: زر واحد لا يجب أن يُخفي لعبة بالخطأ
+  function pickStatus(id, status) {
+    if (status === 'published') return applyStatus(id, status)
+    setAsk({ id, status })
   }
 
   if (loading && !data) return <Loading T={T} />
@@ -701,12 +711,32 @@ function GamesTab({ T, fmt, gameName }) {
               <div className="text-[12px] text-white/45">{T('g.plays', { n: fmt.num(g.plays) })}</div>
             </div>
             <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot[g.status] || 'bg-white/30'}`} aria-hidden="true" />
-            <select value={g.status} disabled={saving === g.id} onChange={(e) => setStatus(g.id, e.target.value)} className={`admin-input w-auto font-bold ${tone[g.status] || ''}`} aria-label={gameName(g.id)}>
+            <select value={g.status} disabled={saving === g.id} onChange={(e) => pickStatus(g.id, e.target.value)} className={`admin-input w-auto font-bold ${tone[g.status] || ''}`} aria-label={gameName(g.id)}>
               {['published', 'draft', 'archived'].map((s) => <option key={s} value={s}>{T(`g.status.${s}`)}</option>)}
             </select>
+            <a
+              href={'#/g/' + g.id}
+              target="_blank"
+              rel="noreferrer"
+              title={T('g.preview')}
+              aria-label={T('g.preview')}
+              className="pad-btn grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/5 text-white/60 transition hover:bg-white/10 hover:text-white/85"
+            >
+              <ExternalLink className="h-4 w-4" />
+            </a>
           </li>
         ))}
       </ul>
+      {ask && (
+        <Confirm
+          T={T}
+          danger
+          busy={saving === ask.id}
+          text={T('g.confirmHide', { game: gameName(ask.id), status: T(`g.status.${ask.status}`) })}
+          onConfirm={() => applyStatus(ask.id, ask.status)}
+          onCancel={() => setAsk(null)}
+        />
+      )}
       <Toast msg={toast.msg} error={toast.error} onClose={closeToast} />
     </section>
   )

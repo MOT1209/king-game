@@ -1,0 +1,88 @@
+/**
+ * كتالوج الألعاب — مصدر واحد للأسماء والمسارات والوسوم والترتيب.
+ *
+ * يعيش في api/ ليقرأه الخادم: التحقق من معرّفات النتائج، إنشاء صفوف public.games،
+ * ولوحة الإدارة و/api/games. والواجهة تستورده كذلك لتعرف مسار اللعبة وإيموجيها،
+ * ولتبني المكتبة إن تعذّر الوصول إلى /api/games — فليست هناك نسخة ثانية تُزامَن.
+ *
+ * الأسماء هنا بثلاث لغات؛ وصف كل لعبة (sub / tag / hint) يبقى في قاموس الواجهة.
+ */
+export const GAME_CATALOG = [
+  {
+    id: 'moto',
+    to: '/play/moto',
+    tags: ['3d', 'race'],
+    emoji: '🏍️',
+    title: { ar: 'سباق الدراجات 3D', en: 'Bike Racing 3D', de: 'Bike Racing 3D' },
+  },
+  {
+    id: 'minecraft',
+    to: '/play/minecraft',
+    tags: ['3d', 'build'],
+    emoji: '⛏️',
+    title: { ar: 'عالم المكعبات 3D', en: 'Mini Minecraft 3D', de: 'Mini Minecraft 3D' },
+  },
+  {
+    id: 'kingcraft',
+    to: '/play/kingcraft',
+    tags: ['3d', 'build'],
+    emoji: '🟩',
+    // صفّها في public.games يُنشأ عند أول لعب (أُضيفت بعد بذور القاعدة)
+    ensure: true,
+    title: { ar: 'كينغ كرافت', en: 'King Craft', de: 'King Craft' },
+  },
+  {
+    id: 'farm',
+    to: '/play/farm',
+    tags: ['3d', 'farm'],
+    emoji: '🌾',
+    title: { ar: 'مزرعة الملك 3D', en: '3D Farming Simulator', de: '3D Farming Simulator' },
+  },
+  {
+    id: 'arena',
+    to: '/play/arena',
+    tags: ['3d', 'fight'],
+    emoji: '⚔️',
+    title: { ar: 'ساحة الملك 3D', en: 'Royal Arena 3D', de: 'Königliche Arena 3D' },
+  },
+  {
+    id: 'star',
+    to: '/play/star',
+    tags: ['3d', 'space'],
+    emoji: '🚀',
+    title: { ar: 'رحلة النجوم 3D', en: 'Star Voyage 3D', de: 'Sternenreise 3D' },
+  },
+]
+
+/** ألعاب قابلة للعب ليست بطاقات في المكتبة (طور داخل لعبة أخرى). */
+export const EXTRA_GAMES = [
+  {
+    id: 'moto-daily',
+    to: '/play/moto',
+    tags: ['3d', 'race'],
+    emoji: '🏍️',
+    ensure: true,
+    title: {
+      ar: 'سباق الدراجات — مسار اليوم',
+      en: 'Bike Racing — daily track',
+      de: 'Motorradrennen — Tagesstrecke',
+    },
+  },
+]
+
+export const ALL_GAMES = [...GAME_CATALOG, ...EXTRA_GAMES]
+
+/** معرّفات بطاقات المكتبة بترتيبها. */
+export const SITE_GAME_IDS = GAME_CATALOG.map((g) => g.id)
+
+export const gameById = (id) => ALL_GAMES.find((g) => g.id === id) || null
+
+/** هل هذا معرّف لعبة معروفة (مدمجة أو طور داخل لعبة)؟ */
+export const isSiteGame = (id) => Boolean(gameById(id))
+
+/** اسم اللعبة باللغة المطلوبة، مع الإنجليزية كاحتياطي. */
+export function gameTitleIn(id, lang) {
+  const g = gameById(id)
+  if (!g) return ''
+  return g.title[lang] || g.title.en || ''
+}

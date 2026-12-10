@@ -30,6 +30,7 @@ import {
 } from '../game/farmLogic'
 import { db } from '../lib/db'
 import { useI18n } from '../i18n'
+import { gameTitleIn } from '../site'
 import { submitScore, ensurePlayerName } from '../hooks/useLeaderboard'
 import { usePageMeta } from '../hooks/usePageMeta'
 
@@ -46,7 +47,8 @@ const TONE = {
 }
 
 export default function GameFarm() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const farmTitle = gameTitleIn('farm', lang)
   const [farm, setFarm] = useState(freshFarm)
   const [tool, setTool] = useState('plant')
   const [crop, setCrop] = useState('radish')
@@ -57,7 +59,7 @@ export default function GameFarm() {
   const [selected, setSelected] = useState(-1)
   const [padInput, setPadInput] = useState(null)
   usePageMeta({
-    title: `${t('game.farm.title')} | King Game`,
+    title: `${farmTitle} | King Game`,
     description: t('game.farm.sub'),
     full: true,
   })

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Trophy, Crown, UserRound, Globe2, Pencil, Check, X, Send, LogIn, Share2, TrendingUp, Gamepad2, Sigma } from 'lucide-react'
-import { GAMES } from '../site'
+import { gameText } from '../site'
+import { useHiddenGames, useGameLibrary } from '../hooks/useGameStatus'
 import { db } from '../lib/db'
 import { auth } from '../lib/auth'
 import { useI18n } from '../i18n'
@@ -22,10 +23,9 @@ import {
 } from '../hooks/useLeaderboard'
 
 const ALL = 'all'
-const GAME_KEYS = GAMES.map((g) => g.key)
 const PERIODS = ['all', 'week', 'today']
 const LIVE_MS = 20000
-const gameOf = (key) => GAMES.find((g) => g.key === key)
+const gameOf = (games, key) => (games || []).find((g) => g.key === key)
 const num = (v) => Number(v || 0).toLocaleString()
 
 /**
@@ -39,10 +39,15 @@ const num = (v) => Number(v || 0).toLocaleString()
  */
 export default function Leaderboard({ game = null, title, compact = false, focusGame = null }) {
   const { t } = useI18n()
-  const [tab, setTab] = useState(() => focusGame || (GAME_KEYS.includes(preferredBoardTab()) ? preferredBoardTab() : ALL))
+  // المكتبة من الخادم: التبويبات وبطاقات الملوك تتبع كتالوج /api/games
+  const library = useGameLibrary()
+  const [tab, setTab] = useState(() => focusGame || (library.some((g) => g.key === preferredBoardTab()) ? preferredBoardTab() : ALL))
   const [period, setPeriod] = useState('all')
   const [picked, setPicked] = useState(null)
-  const active = game || tab
+  const hidden = useHiddenGames()
+  // لعبة أخفاها المالك لا تبقى تبويبًا مفتوحًا
+  const asked = game || tab
+  const active = asked !== ALL && hidden.has(asked) ? ALL : asked
   const since = sinceFor(period)
   const tick = useLiveTick(LIVE_MS)
   const [refreshedAt, setRefreshedAt] = useState(() => Date.now())
@@ -142,10 +147,10 @@ export default function Leaderboard({ game = null, title, compact = false, focus
               <Crown className="h-3.5 w-3.5" />
               {t('lb.all')}
             </TabButton>
-            {GAMES.map((g) => (
+            {library.filter((g) => !hidden.has(g.key)).map((g) => (
               <TabButton key={g.key} active={active === g.key} onClick={() => setTab(g.key)}>
                 <span aria-hidden="true">{g.emoji}</span>
-                {shortTitle(t(`game.${g.key}.title`))}
+                {shortTitle(gameText(t, g))}
               </TabButton>
             ))}
           </div>
@@ -179,7 +184,7 @@ export default function Leaderboard({ game = null, title, compact = false, focus
       )}
 
       {active === ALL ? (
-        <AllGames me={me} t={t} onOpen={setTab} onPick={setPicked} since={since} tick={tick} />
+        <AllGames me={me} t={t} hidden={hidden} games={library} onOpen={setTab} onPick={setPicked} since={since} tick={tick} />
       ) : (
         <GameBoard game={active} me={me} t={t} compact={compact} onPick={setPicked} since={since} tick={tick} />
       )}
@@ -247,13 +252,14 @@ function TabButton({ active, onClick, children }) {
 
 /* ---------- كل الألعاب ---------- */
 
-function AllGames({ me, t, onOpen, onPick, since, tick }) {
-  const { boards, loading } = useAllBoards(GAME_KEYS, 60, since, tick)
+function AllGames({ me, t, hidden, games, onOpen, onPick, since, tick }) {
+  const keys = useMemo(() => (games || []).map((g) => g.key), [games])
+  const { boards, loading } = useAllBoards(keys, 60, since, tick)
 
   // ترتيب عام: التيجان (عدد الألعاب التي يتصدّرها) ثم نقاط المراكز الثلاثة الأولى
   const players = useMemo(() => {
     const map = new Map()
-    for (const key of GAME_KEYS) {
+    for (const key of keys) {
       const list = boards[key] || []
       list.forEach((r, i) => {
         const k = rowOwner(r)
@@ -266,7 +272,7 @@ function AllGames({ me, t, onOpen, onPick, since, tick }) {
       })
     }
     return [...map.values()].sort((a, b) => b.crowns.length - a.crowns.length || b.points - a.points || a.best.rank - b.best.rank)
-  }, [boards])
+  }, [boards, keys])
 
   if (loading && !Object.keys(boards).length) return <Skeleton />
 
@@ -277,7 +283,7 @@ function AllGames({ me, t, onOpen, onPick, since, tick }) {
         <div className="text-[10.5px] text-white/40">{t('lb.kingsHint')}</div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-        {GAMES.map((g, gi) => {
+        {(games || []).filter((g) => !hidden.has(g.key)).map((g, gi) => {
           const king = (boards[g.key] || [])[0]
           const mine = king && isMyRow(king, me.key, me.name)
           return (
@@ -290,7 +296,7 @@ function AllGames({ me, t, onOpen, onPick, since, tick }) {
             >
               <button type="button" onClick={() => onOpen(g.key)} className="flex w-full items-center justify-center gap-1 text-[10.5px] text-white/60 hover:text-white">
                 <span aria-hidden="true">{g.emoji}</span>
-                <span className="truncate">{shortTitle(t(`game.${g.key}.title`))}</span>
+                <span className="truncate">{shortTitle(gameText(t, g))}</span>
               </button>
               {king ? (
                 <button type="button" onClick={() => onPick(king)} aria-label={t('lb.view', { name: king.name })} className="flex w-full flex-col items-center gap-1.5">
@@ -323,7 +329,7 @@ function AllGames({ me, t, onOpen, onPick, since, tick }) {
         <ul className="flex flex-col gap-1.5">
           {players.slice(0, 10).map((p, i) => {
             const mine = isMyRow(p.row, me.key, me.name)
-            const best = gameOf(p.best.game)
+            const best = gameOf(games, p.best.game)
             return (
               <li key={p.key} className="lb-rise" style={{ animationDelay: `${120 + i * 40}ms` }}>
                 <button
@@ -343,12 +349,12 @@ function AllGames({ me, t, onOpen, onPick, since, tick }) {
                         p.crowns.map((k) => (
                           <span key={k} className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[10px] text-amber-100">
                             <Crown className="h-2.5 w-2.5" />
-                            {t('lb.leads')} {gameOf(k)?.emoji} {shortTitle(t(`game.${k}.title`))}
+                            {t('lb.leads')} {gameOf(games, k)?.emoji} {shortTitle(gameText(t, gameOf(games, k) || { key: k }))}
                           </span>
                         ))
                       ) : (
                         <span className="text-[10.5px] text-white/45">
-                          {t('lb.bestIn')} {best?.emoji} {shortTitle(t(`game.${p.best.game}.title`))} · {t('lb.myRank', { n: p.best.rank })}
+                          {t('lb.bestIn')} {best?.emoji} {shortTitle(gameText(t, best || { key: p.best.game }))} · {t('lb.myRank', { n: p.best.rank })}
                         </span>
                       )}
                     </div>
@@ -372,6 +378,7 @@ function AllGames({ me, t, onOpen, onPick, since, tick }) {
 /* ---------- لعبة واحدة ---------- */
 
 function GameBoard({ game, me, t, compact, onPick, since, tick }) {
+  const games = useGameLibrary()
   const { rows: raw, loading } = useLeaderboard(game, 200, since, tick)
   const rows = useMemo(() => bestPerPlayer(raw), [raw])
 
@@ -391,8 +398,8 @@ function GameBoard({ game, me, t, compact, onPick, since, tick }) {
   const myRow = myIndex >= 0 ? rows[myIndex] : null
   const bestShown = since ? (myRow ? myRow.score : 0) : Math.max(myRow ? myRow.score : 0, deviceBest)
   const top = rows.slice(0, compact ? 5 : 10)
-  const g = gameOf(game)
-  const gameTitle = shortTitle(t(`game.${game}.title`))
+  const g = gameOf(games, game)
+  const gameTitle = shortTitle(gameText(t, g || { key: game }))
 
   return (
     <>
@@ -628,7 +635,9 @@ function Row({ row, rank, mine, t, onPick, delay = 0 }) {
 /* ---------- بطاقة اللاعب ---------- */
 
 function PlayerCard({ row, me, t, onClose }) {
-  const { boards, loading } = useAllBoards(GAME_KEYS, 60)
+  const games = useGameLibrary()
+  const keys = useMemo(() => games.map((g) => g.key), [games])
+  const { boards, loading } = useAllBoards(keys, 60)
   const key = rowOwner(row)
   const mine = isMyRow(row, me.key, me.name)
 
@@ -640,12 +649,12 @@ function PlayerCard({ row, me, t, onClose }) {
 
   const stats = useMemo(
     () =>
-      GAMES.map((g) => {
+      games.map((g) => {
         const list = boards[g.key] || []
         const i = list.findIndex((r) => rowOwner(r) === key)
         return { game: g, rank: i >= 0 ? i + 1 : 0, score: i >= 0 ? list[i].score : 0, of: list.length }
       }),
-    [boards, key],
+    [boards, key, games],
   )
   const played = stats.filter((s) => s.rank > 0)
   const crowns = stats.filter((s) => s.rank === 1).length
@@ -698,7 +707,7 @@ function PlayerCard({ row, me, t, onClose }) {
                 className={`flex items-center gap-3 rounded-2xl border px-3 py-2 ${s.rank === 1 ? 'lb-throne border-amber-300/40' : 'border-white/[0.06] bg-white/[0.02]'}`}
               >
                 <span aria-hidden="true" className="text-lg">{s.game.emoji}</span>
-                <span className="min-w-0 flex-1 truncate text-[12.5px] text-white/85">{shortTitle(t(`game.${s.game.key}.title`))}</span>
+                <span className="min-w-0 flex-1 truncate text-[12.5px] text-white/85">{shortTitle(gameText(t, s.game))}</span>
                 {s.rank > 0 ? (
                   <>
                     <span className="text-[11px] text-white/50">

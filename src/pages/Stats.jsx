@@ -4,8 +4,9 @@ import { BarChart3, Gamepad2, Trophy, Loader2, Lock, LogIn } from 'lucide-react'
 import { auth } from '../lib/auth'
 import { fetchLeaderboard } from '../lib/backend'
 import { useI18n } from '../i18n'
-import { GAMES } from '../site'
+import { gameText } from '../site'
 import { usePlays } from '../hooks/useGamePlays'
+import { useGameLibrary } from '../hooks/useGameStatus'
 import { useAccount } from '../hooks/useAccount'
 import { usePageMeta } from '../hooks/usePageMeta'
 
@@ -28,6 +29,8 @@ export default function Stats() {
   const isOwner = acct.isOwner
   const me = acct.user
   const plays = usePlays()
+  // قائمة الألعاب من الخادم، لا من مصفوفة محلية
+  const library = useGameLibrary()
   const [board, setBoard] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -41,20 +44,20 @@ export default function Stats() {
   }, [])
 
   const totalPlays = useMemo(
-    () => GAMES.reduce((sum, g) => sum + (Number(plays[g.key]) || 0), 0),
-    [plays],
+    () => library.reduce((sum, g) => sum + (Number(plays[g.key]) || 0), 0),
+    [plays, library],
   )
 
   const rows = useMemo(
     () =>
-      GAMES.map((g) => ({
+      library.map((g) => ({
         id: g.key,
-        name: t(`game.${g.key}.title`),
+        name: gameText(t, g),
         plays: Number(plays[g.key]) || 0,
         emoji: g.emoji,
         to: g.to,
       })).sort((a, b) => b.plays - a.plays),
-    [plays, t],
+    [plays, t, library],
   )
 
   const players = useMemo(() => {
@@ -92,7 +95,7 @@ export default function Stats() {
         </header>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat label={t('stats.plays')} value={totalPlays} Icon={Gamepad2} />
-          <Stat label={t('stats.games')} value={GAMES.length} Icon={BarChart3} tone="text-cyan-300" />
+          <Stat label={t('stats.games')} value={library.length} Icon={BarChart3} tone="text-cyan-300" />
           <Stat label={t('stats.players')} value={players} Icon={Trophy} tone="text-emerald-300" />
           <Stat label={t('stats.reports')} value={board.length} Icon={Trophy} tone="text-rose-300" />
         </div>
