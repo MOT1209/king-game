@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight, Play, CalendarDays, Wrench, Target, Trophy, Settings2, Coins, Crown, Lock, Check,
-  Gauge, ArrowUpFromLine, Zap, Swords, Volume2, Smartphone, Hand, Sparkles, Flag, Medal,
+  Gauge, ArrowUpFromLine, Zap, Swords, Volume2, Music, Smartphone, Hand, Sparkles, Flag, Medal,
 } from 'lucide-react'
 import { PAINTS, SUITS, CROWNS, UPGRADES, missionDef, todayKey } from '../../game/motoProfile'
 import { useLeaderboard, currentIdentity, getPlayerName } from '../../hooks/useLeaderboard'
@@ -308,6 +308,7 @@ function SettingsScreen({ t, settings, onChange, onBack, touch, muted, onMute })
     <Panel title={t('moto.settings.title')} onBack={onBack} t={t}>
       <div className="flex flex-col gap-2.5">
         <Toggle icon={Volume2} label={t('moto.settings.sound')} on={!muted} onChange={(v) => onMute(!v)} />
+        <Toggle icon={Music} label={t('moto.settings.music')} on={settings.music !== false} onChange={set('music')} />
         <Toggle icon={Gauge} label={t('moto.settings.engine')} on={settings.engine} onChange={set('engine')} />
         <Toggle icon={Zap} label={t('moto.settings.autoGas')} desc={t('moto.settings.autoGasDesc')} on={settings.autoGas} onChange={set('autoGas')} />
         {touch && <Toggle icon={Smartphone} label={t('moto.settings.tilt')} desc={t('moto.settings.tiltDesc')} on={settings.tilt} onChange={set('tilt')} />}

@@ -95,7 +95,7 @@ export const DEFAULT_PROFILE = {
   owned: { paint: ['royal'], suit: ['teal'], crown: ['gold', 'none'] },
   equipped: { paint: 'royal', suit: 'teal', crown: 'gold' },
   upgrades: { engine: 0, suspension: 0, nitro: 0 },
-  settings: { sound: true, engine: true, tilt: false, leftHand: false, autoGas: false, quality: 'high', padSize: 'md' },
+  settings: { sound: true, music: true, engine: true, tilt: false, leftHand: false, autoGas: false, quality: 'high', padSize: 'md' },
   missions: { day: '', list: [] },
   stats: { runs: 0, bestDistance: 0, totalCoins: 0, totalFlips: 0 },
   daily: { day: '', best: 0, runs: 0 },

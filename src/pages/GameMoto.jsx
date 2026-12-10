@@ -15,7 +15,7 @@ import {
 } from '../game/motoProfile'
 import MotoMenu from './moto/MotoMenu'
 import { db } from '../lib/db'
-import { sound } from '../lib/sound'
+import { sound, music } from '../lib/sound'
 import { bumpPlayCount } from '../lib/backend'
 import { useI18n } from '../i18n'
 import { gameCover } from '../site'
@@ -24,6 +24,9 @@ import { usePageMeta } from '../hooks/usePageMeta'
 import useBadgeClearance from '../hooks/useBadgeClearance'
 
 const GAME_ID = 'moto'
+const WORLD_ORDER = ['night', 'desert', 'neon', 'ice', 'space']
+const musicUrl = (biome) => `${import.meta.env.BASE_URL || '/'}audio/moto/${biome}.mp3`
+const MUSIC_VOL = { menu: 0.22, playing: 0.3, paused: 0.09, over: 0.16 }
 const DAILY_ID = 'moto-daily'
 
 function vibrate(pattern) {
@@ -91,7 +94,7 @@ function Key({ children }) {
 
 const EMPTY_HUD = {
   score: 0, speed: 0, coins: 0, trick: 0, trickKind: '', boost: 0, tilt: 0, air: false, hint: '', distance: 0,
-  combo: 1, comboT: 0, near: 0, power: '', shield: false, magnet: 0, slow: 0, biome: 'night', biomeFlash: 0, wheelie: false,
+  combo: 1, comboT: 0, near: 0, power: '', shield: false, magnet: 0, slow: 0, biome: 'night', biomeFlash: 0, wheelie: false, wind: 0, ghostGap: null,
 }
 
 export default function GameMoto() {
@@ -104,6 +107,8 @@ export default function GameMoto() {
   const lastTrick = useRef(0)
   const lastBoost = useRef(0)
   const lastNear = useRef(0)
+  const lastAir = useRef(false)
+  const prefetched = useRef('')
   const engineRef = useRef(null)
   const modeRef = useRef('endless')
   const profileRef = useRef(null)
@@ -169,6 +174,18 @@ export default function GameMoto() {
     engineRef.current?.setEnabled(profile.settings.engine)
   }, [profile.settings.engine])
 
+  // الموسيقى: مقطع لكل عالم، وصوت أخفض في الإيقاف المؤقت ونهاية الجولة
+  const musicOn = profile.settings.music !== false
+  const musicWorld = phase === 'menu' ? 'night' : hud.biome || 'night'
+  useEffect(() => {
+    if (!musicOn) {
+      music.stop()
+      return
+    }
+    music.play(musicUrl(musicWorld), { volume: MUSIC_VOL[phase] ?? 0.25, loop: true })
+  }, [musicOn, musicWorld, phase])
+  useEffect(() => () => music.stop(), [])
+
   // المظهر الحالي يظهر على الدراجة فوراً (معاينة الكراج حيّة)
   useEffect(() => {
     if (ready) gameRef.current?.setLook(lookOf(profile))
@@ -228,9 +245,18 @@ export default function GameMoto() {
       score: s.score || 0, speed: s.speed || 0, coins: s.coins || 0, trick: s.trick || 0, trickKind: s.trickKind || '', boost: s.boost || 0,
       tilt: s.tilt || 0, air: !!s.airborne, hint: s.hint || '', distance: s.distance || 0, combo: s.combo || 1, comboT: s.comboT || 0,
       near: s.near || 0, power: s.power || '', shield: !!s.shield, magnet: s.magnet || 0, slow: s.slow || 0, biome: s.biome || 'night',
-      biomeFlash: s.biomeFlash || 0, wheelie: !!s.wheelie,
+      biomeFlash: s.biomeFlash || 0, wheelie: !!s.wheelie, wind: s.wind || 0, ghostGap: s.ghostGap ?? null,
     })
-    engineRef.current?.update(s.speed || 0, !!s.throttle, s.running && !s.paused)
+    engineRef.current?.update(s.speed || 0, !!s.throttle, s.running && !s.paused, !!s.airborne)
+    // تحميل موسيقى العالم التالي قبل الوصول إليه بقليل
+    const nextWorld = WORLD_ORDER[(WORLD_ORDER.indexOf(s.biome || 'night') + 1) % WORLD_ORDER.length]
+    if ((s.distance || 0) % 1000 > 700 && prefetched.current !== nextWorld) {
+      prefetched.current = nextWorld
+      music.prepare(musicUrl(nextWorld))
+    }
+    // هبوط قوي = نبضة اهتزاز
+    if (lastAir.current && !s.airborne && s.landing > 0.5) vibrate(Math.round(10 + s.landing * 14))
+    lastAir.current = !!s.airborne
     if (s.trick > 0 && lastTrick.current <= 0) vibrate(18)
     if (s.boost > 0 && lastBoost.current <= 0) vibrate(10)
     if (s.near > 0 && lastNear.current <= 0) vibrate(8)
@@ -543,8 +569,16 @@ export default function GameMoto() {
         {playing && (
           <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top,0px)+4.6rem)] z-20 flex flex-col items-center gap-1.5">
             {hud.biomeFlash > 0 && (
-              <span className="moto-pop rounded-2xl border border-white/25 bg-black/50 px-5 py-2 font-display text-2xl text-white backdrop-blur">
-                {t('moto.biome.' + hud.biome)}
+              <span className="moto-pop flex flex-col items-center rounded-2xl border border-white/25 bg-black/50 px-5 py-2 text-white backdrop-blur">
+                <span className="font-display text-2xl">{t('moto.biome.' + hud.biome)}</span>
+                {['desert', 'ice', 'space'].includes(hud.biome) && (
+                  <span className="mt-0.5 text-[12px] text-white/80">{t('moto.biomeTip.' + hud.biome)}</span>
+                )}
+              </span>
+            )}
+            {hud.wind !== 0 && hud.biomeFlash <= 0 && (
+              <span className="rounded-full border border-amber-200/40 bg-amber-900/30 px-3 py-1 text-[12px] text-amber-100">
+                {t('moto.hud.wind')} {hud.wind > 0 ? '→' : '←'}
               </span>
             )}
             {hud.trick > 0 && (
@@ -586,6 +620,11 @@ export default function GameMoto() {
         {playing && mode === 'daily' && hasGhost && (
           <div className="pointer-events-none absolute end-3 top-[calc(env(safe-area-inset-top,0px)+4.2rem)] z-20 flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[11px] text-cyan-100/90 backdrop-blur">
             <Ghost className="h-3.5 w-3.5" /> {t('moto.hud.ghost')}
+            {hud.ghostGap !== null && hud.ghostGap !== undefined && (
+              <span className={`ms-1 font-semibold tabular-nums ${hud.ghostGap > 0 ? 'text-rose-200' : 'text-emerald-200'}`}>
+                {hud.ghostGap > 0 ? t('moto.hud.ghostAhead', { n: hud.ghostGap }) : t('moto.hud.ghostBehind', { n: -hud.ghostGap })}
+              </span>
+            )}
           </div>
         )}
 
