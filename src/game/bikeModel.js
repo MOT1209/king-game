@@ -237,13 +237,13 @@ export function createBikeModel(THREE) {
   function makeGhost(color = 0x7fe7ff) {
     for (const m of [paint, paintDark, gold, chrome, dark, tireMat, glass, suit, suitDark, helmetMat, visor]) {
       m.transparent = true
-      m.opacity = 0.28
+      m.opacity = 0.42
       m.depthWrite = false
       if (m.color) m.color.setHex(color)
-      if (m.emissive) m.emissive.setHex(0x000000)
+      if (m.emissive) m.emissive.setHex(0x0b4a5a)
     }
     headGlow.transparent = tailGlow.transparent = exhaustGlow.transparent = true
-    headGlow.opacity = tailGlow.opacity = exhaustGlow.opacity = 0.3
+    headGlow.opacity = tailGlow.opacity = exhaustGlow.opacity = 0.55
   }
 
   pose({}, 1)

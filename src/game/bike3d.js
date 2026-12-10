@@ -43,17 +43,30 @@ const HINT_UNTIL = 900
 const COMBO_TIME = 5 // ثوانٍ لإبقاء السلسلة حيّة بين حركة وأخرى
 const BIOME_LEN = 1000
 const GHOST_HZ = 10
+const GROUND_Y = Y_MIN - THICK - 7 // أرض العالم تحت أخفض نقطة في المسار
+const SUPPORT_EVERY = 22
+const LAMP_EVERY = 32
 
 /** العوالم: تتبدل كل BIOME_LEN متر وتتداخل ألوانها تدريجياً */
 export const BIOMES = [
-  { key: 'night', bg: 0x05161d, deck: 0x123845, edge: 0x37e6ff, sky: 0x9fe8ff, ground: 0x0a2530, prop: 0xffc95a, star: 0xbfefff },
-  { key: 'desert', bg: 0x2a1408, deck: 0x6b4423, edge: 0xffb347, sky: 0xffd9a0, ground: 0x3a1d0a, prop: 0xe8b04a, star: 0xffe2b0 },
-  { key: 'neon', bg: 0x0d0420, deck: 0x1e1240, edge: 0xff3cf2, sky: 0xc4a3ff, ground: 0x12062b, prop: 0x3cf2ff, star: 0xff9cf7 },
-  { key: 'ice', bg: 0x0a1f33, deck: 0x2f5f80, edge: 0xbdf3ff, sky: 0xe6fbff, ground: 0x123a55, prop: 0xdff8ff, star: 0xffffff },
-  { key: 'space', bg: 0x02030a, deck: 0x1a1d33, edge: 0xffd34d, sky: 0x8fa0ff, ground: 0x05060f, prop: 0x9b7bff, star: 0xffffff },
+  { key: 'night', bg: 0x05161d, deck: 0x123845, edge: 0x37e6ff, sky: 0x9fe8ff, ground: 0x08202a, prop: 0x1f5c55, accent: 0xffc95a, star: 0xbfefff,
+    top: 0x010a10, glow: 0x0e3442, cel: 0xe8f4ff, celSize: 26, celDir: [320, 110, -140] },
+  { key: 'desert', bg: 0x2a1408, deck: 0x6b4423, edge: 0xffb347, sky: 0xffd9a0, ground: 0x4a2711, prop: 0xa8683a, accent: 0xffe08a, star: 0xffe2b0,
+    top: 0x160a1c, glow: 0x9a4212, cel: 0xffb54a, celSize: 46, celDir: [330, 28, 70] },
+  { key: 'neon', bg: 0x0d0420, deck: 0x1e1240, edge: 0xff3cf2, sky: 0xc4a3ff, ground: 0x10052a, prop: 0x1d1548, accent: 0x3cf2ff, star: 0xff9cf7,
+    top: 0x04010d, glow: 0x6a0f5e, cel: 0xff4fb0, celSize: 60, celDir: [340, 30, 0] },
+  { key: 'ice', bg: 0x0a1f33, deck: 0x2f5f80, edge: 0xbdf3ff, sky: 0xe6fbff, ground: 0x2a5878, prop: 0xcdeeff, accent: 0x9fe8ff, star: 0xffffff,
+    top: 0x0b2540, glow: 0x3d7aa6, cel: 0xf2fbff, celSize: 30, celDir: [320, 80, 110] },
+  { key: 'space', bg: 0x02030a, deck: 0x1a1d33, edge: 0xffd34d, sky: 0x8fa0ff, ground: 0x070818, prop: 0x5d4fa8, accent: 0xffd34d, star: 0xffffff,
+    top: 0x000004, glow: 0x14123c, cel: 0x8a7bff, celSize: 70, celDir: [320, 90, -160] },
 ]
 
 const POWERS = ['shield', 'magnet', 'slow']
+const COMBO_NOTES = [523, 587, 659, 784, 880, 1047, 1175]
+// ما يميّز كل عالم في اللعب، لا في الشكل فقط
+const ICE_GRIP = 2.2 // الجليد: التوجيه يتأخر وينزلق
+const WIND_MAX = 2.6 // الصحراء: رياح جانبية بهبّات (م/ث)
+const SPACE_GRAVITY = 0.72 // الفضاء: جاذبية أخف = قفزات أطول
 
 function normAng(a) {
   return Math.atan2(Math.sin(a), Math.cos(a))
@@ -107,10 +120,205 @@ export function createBike3D({ THREE, input, size }) {
   const stars = new THREE.Points(starGeo, starMat)
   scene.add(stars)
 
+  // ── السماء: قبة بتدرج (الأفق ← وهج ← أعلى السماء) تتبع الكاميرا ──
+  const skyUni = {
+    top: { value: new THREE.Color(BIOMES[0].top) },
+    glow: { value: new THREE.Color(BIOMES[0].glow) },
+    horizon: { value: new THREE.Color(BIOMES[0].bg) },
+  }
+  const skyMat = new THREE.ShaderMaterial({
+    uniforms: skyUni,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    vertexShader: `varying vec3 vDir;
+      void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 top; uniform vec3 glow; uniform vec3 horizon; varying vec3 vDir;
+      void main() {
+        float h = vDir.y;
+        vec3 c = mix(glow, top, smoothstep(0.02, 0.55, h));
+        c = mix(horizon, c, smoothstep(-0.04, 0.06, h));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  })
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(460, 32, 16), skyMat)
+  sky.renderOrder = -10
+  sky.frustumCulled = false
+  scene.add(sky)
+
+  // نسيج توهّج ناعم مشترك: هالات المصابيح والشمس/القمر
+  const haloTex = (() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const g = c.getContext('2d')
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+    grd.addColorStop(0, 'rgba(255,255,255,1)')
+    grd.addColorStop(0.25, 'rgba(255,255,255,0.55)')
+    grd.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grd
+    g.fillRect(0, 0, 64, 64)
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  })()
+  const discTex = (() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 128
+    const g = c.getContext('2d')
+    const grd = g.createRadialGradient(54, 52, 4, 64, 64, 62)
+    grd.addColorStop(0, 'rgba(255,255,255,1)')
+    grd.addColorStop(0.9, 'rgba(225,225,235,1)')
+    grd.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grd
+    g.beginPath()
+    g.arc(64, 64, 62, 0, Math.PI * 2)
+    g.fill()
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  })()
+  // الجرم السماوي لكل عالم: قمر، شمس غاربة، شمس نيون، شمس شاحبة، كوكب
+  const celMat = new THREE.SpriteMaterial({ map: discTex, color: BIOMES[0].cel, fog: false, depthWrite: false })
+  const celHaloMat = new THREE.SpriteMaterial({
+    map: haloTex, color: BIOMES[0].cel, fog: false, depthWrite: false, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending,
+  })
+  const cel = new THREE.Sprite(celMat)
+  const celHalo = new THREE.Sprite(celHaloMat)
+  cel.renderOrder = -9
+  celHalo.renderOrder = -8
+  scene.add(cel, celHalo)
+  const celDir = new THREE.Vector3().fromArray(BIOMES[0].celDir)
+  let celSize = BIOMES[0].celSize
+
+  // ── الأرض والأفق: المسار جسر فوق عالم، لا شريط معلّق في فراغ ──
+  const groundMat = new THREE.MeshLambertMaterial({ color: BIOMES[0].ground })
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), groundMat)
+  ground.rotation.x = -Math.PI / 2
+  ground.position.y = GROUND_Y
+  scene.add(ground)
+  const grid = new THREE.GridHelper(600, 60, 0xffffff, 0xffffff)
+  grid.material.color.setHex(BIOMES[0].edge)
+  grid.material.transparent = true
+  grid.material.opacity = 0.1
+  grid.material.depthWrite = false
+  grid.position.y = GROUND_Y + 0.03
+  scene.add(grid)
+  // سلاسل جبال بعيدة (لا يغطيها الضباب) تعطي أفقاً وعمقاً
+  const mountainMat = new THREE.MeshBasicMaterial({ color: BIOMES[0].bg, fog: false })
+  const mountains = new THREE.Group()
+  {
+    let seed = 7
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 16; i++) {
+        const h = 30 + r() * 60
+        const rad = 28 + r() * 40
+        const m = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 5), mountainMat)
+        m.position.set(-380 + i * 52 + r() * 30, GROUND_Y + h / 2 - 2, side * (190 + r() * 60))
+        m.rotation.y = r() * 3
+        mountains.add(m)
+      }
+    }
+  }
+  scene.add(mountains)
+  function followWorld() {
+    ground.position.x = st.x
+    grid.position.x = Math.round(st.x / 10) * 10
+    mountains.position.x = st.x
+    sky.position.copy(camera.position)
+    cel.position.copy(camera.position).add(celDir)
+    celHalo.position.copy(cel.position)
+    cel.scale.setScalar(celSize)
+    celHalo.scale.setScalar(celSize * 3.2)
+  }
+
   // ── مواد مشتركة ──────────────────────────────────────────
   const deckMat = new THREE.MeshLambertMaterial({ color: BIOMES[0].deck, side: THREE.DoubleSide })
   const edgeMat = new THREE.MeshBasicMaterial({ color: BIOMES[0].edge })
   const propMat = new THREE.MeshLambertMaterial({ color: BIOMES[0].prop, emissive: 0x000000 })
+  const accentMat = new THREE.MeshBasicMaterial({ color: BIOMES[0].accent })
+  const pillarMat = new THREE.MeshLambertMaterial({ color: BIOMES[0].deck })
+  const lampPostMat = new THREE.MeshLambertMaterial({ color: 0x2a3340 })
+  const edgeGlowMat = new THREE.MeshBasicMaterial({
+    color: BIOMES[0].edge, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending,
+  })
+
+  // ── مخازن مُكرَّرة (InstancedMesh): كل نوع قطعة يُرسم دفعة واحدة ──
+  // تُملأ بالترتيب على المسار وتدور كحلقة: أقدم قطعة (خلف الكاميرا) تُستبدل أولاً،
+  // فلا إنشاء ولا حذف لشبكات أثناء اللعب.
+  const dummy = new THREE.Object3D()
+  const pools = []
+  function makePool(geo, mat, cap) {
+    const mesh = new THREE.InstancedMesh(geo, mat, cap)
+    mesh.frustumCulled = false
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0)
+    for (let i = 0; i < cap; i++) mesh.setMatrixAt(i, zero)
+    scene.add(mesh)
+    const pool = {
+      mesh,
+      i: 0,
+      put(x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
+        dummy.position.set(x, y, z)
+        dummy.rotation.set(rx, ry, rz)
+        dummy.scale.set(sx, sy, sz)
+        dummy.updateMatrix()
+        mesh.setMatrixAt(pool.i, dummy.matrix)
+        mesh.instanceMatrix.needsUpdate = true
+        pool.i = (pool.i + 1) % cap
+      },
+      clear() {
+        for (let i = 0; i < cap; i++) mesh.setMatrixAt(i, zero)
+        mesh.instanceMatrix.needsUpdate = true
+        pool.i = 0
+      },
+    }
+    pools.push(pool)
+    return pool
+  }
+  const G = {
+    box: new THREE.BoxGeometry(1, 1, 1),
+    cyl: new THREE.CylinderGeometry(0.75, 1, 1, 7),
+    cone7: new THREE.ConeGeometry(1, 1, 7),
+    cone6: new THREE.ConeGeometry(1, 1, 6),
+    ico: new THREE.IcosahedronGeometry(1, 0),
+  }
+  const P = {
+    pillar: makePool(G.box, pillarMat, 160),
+    lamp: makePool(G.box, lampPostMat, 160),
+    accent: makePool(G.box, accentMat, 600),
+    block: makePool(G.box, propMat, 256),
+    mesa: makePool(G.cyl, propMat, 256),
+    trunk: makePool(G.cyl, lampPostMat, 192),
+    pine: makePool(G.cone7, propMat, 420),
+    peak: makePool(G.cone6, propMat, 420),
+    rock: makePool(G.ico, propMat, 160),
+  }
+  // هالات المصابيح: نقاط بنسيج متوهّج (توهّج رخيص بدل معالجة لاحقة ثقيلة)
+  const HALO_CAP = 160
+  const haloPos = new Float32Array(HALO_CAP * 3).fill(-9999)
+  const haloGeo = new THREE.BufferGeometry()
+  haloGeo.setAttribute('position', new THREE.BufferAttribute(haloPos, 3))
+  const haloMat = new THREE.PointsMaterial({
+    map: haloTex, color: BIOMES[0].accent, size: 2.4, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending,
+  })
+  const halos = new THREE.Points(haloGeo, haloMat)
+  halos.frustumCulled = false
+  scene.add(halos)
+  let haloI = 0
+  function putHalo(x, y, z) {
+    haloPos[haloI * 3] = x
+    haloPos[haloI * 3 + 1] = y
+    haloPos[haloI * 3 + 2] = z
+    haloGeo.attributes.position.needsUpdate = true
+    haloI = (haloI + 1) % HALO_CAP
+  }
+  function clearPools() {
+    for (const p of pools) p.clear()
+    haloPos.fill(-9999)
+    haloGeo.attributes.position.needsUpdate = true
+    haloI = 0
+  }
   const lipMat = new THREE.MeshBasicMaterial({ color: 0xffb02e })
   const goldMat = new THREE.MeshBasicMaterial({ color: 0xffc95a })
   const coinMat = new THREE.MeshLambertMaterial({ color: 0xffc32f, emissive: 0x6b4a00 })
@@ -162,6 +370,8 @@ export function createBike3D({ THREE, input, size }) {
   let cursorY = 0
   let archAt = START_X + 45
   let decoAt = START_X + 20
+  let supportAt = START_X + 8
+  let lampAt = START_X + 14
   let lastFlat = true
   let lastWall = false
 
@@ -179,6 +389,39 @@ export function createBike3D({ THREE, input, size }) {
       strip.position.set(mx, my + 0.09, zEdge)
       strip.rotation.z = ang
       g.add(strip)
+      if (cfg.quality !== 'low') {
+        // هالة الحافة: شريط أعرض شفاف يضيء حول الخط
+        const halo = new THREE.Mesh(new THREE.BoxGeometry(len, 0.42, 1.1), edgeGlowMat)
+        halo.position.set(mx, my + 0.12, zEdge)
+        halo.rotation.z = ang
+        g.add(halo)
+      }
+    }
+    const yAt = (x) => y0 + (dy / Math.max(0.001, dx)) * (x - x0)
+    const rich = cfg.quality !== 'low'
+    // أعمدة تحمل المسار حتى الأرض
+    while (supportAt < x1) {
+      if (supportAt >= x0 && rich) {
+        const h = yAt(supportAt) - THICK - GROUND_Y
+        if (h > 0.5) {
+          P.pillar.put(supportAt, GROUND_Y + h / 2, 0, 1.2, h, 1.8)
+          P.pillar.put(supportAt, yAt(supportAt) - THICK - 0.2, 0, 2, 0.5, HALF_W * 1.6)
+        }
+      }
+      supportAt += SUPPORT_EVERY
+    }
+    // أعمدة إنارة على الحافتين
+    while (lampAt < x1) {
+      if (lampAt >= x0 && rich) {
+        const ly = yAt(lampAt)
+        for (const side of [-1, 1]) {
+          P.lamp.put(lampAt, ly + 1.3, side * (HALF_W - 0.02), 0.14, 2.6, 0.14)
+          P.lamp.put(lampAt, ly + 2.6, side * (HALF_W - 0.35), 0.12, 0.12, 0.7)
+          P.accent.put(lampAt, ly + 2.52, side * (HALF_W - 0.65), 0.34, 0.12, 0.4)
+          putHalo(lampAt, ly + 2.4, side * (HALF_W - 0.65))
+        }
+      }
+      lampAt += LAMP_EVERY
     }
     scene.add(g)
     const seg = { x0, x1, y0, y1, group: g }
@@ -207,25 +450,55 @@ export function createBike3D({ THREE, input, size }) {
     props.push({ x0: x, x1: x, group: g })
   }
 
-  /** زخارف جانبية بعيدة عن المسار — شكلها يتبع العالم الحالي */
-  function addDeco(x, y) {
-    const biome = BIOMES[Math.floor(Math.max(0, x - RIDE_START) / BIOME_LEN) % BIOMES.length].key
-    const g = new THREE.Group()
-    for (const side of [-1, 1]) {
-      const z = side * (HALF_W + 6 + R() * 10)
-      const h = 3 + R() * 9
-      let m
-      if (biome === 'desert') m = new THREE.Mesh(new THREE.ConeGeometry(1.8 + R(), h, 4), propMat)
-      else if (biome === 'neon') m = new THREE.Mesh(new THREE.BoxGeometry(1.4, h * 1.6, 1.4), propMat)
-      else if (biome === 'ice') m = new THREE.Mesh(new THREE.ConeGeometry(0.9, h, 6), propMat)
-      else if (biome === 'space') m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8 + R() * 1.6, 0), propMat)
-      else m = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, h, 6), propMat)
-      m.position.set(x + R() * 6, y - THICK - 2 + (biome === 'space' ? h : h / 2), z)
-      if (biome === 'space') m.rotation.set(R() * 3, R() * 3, 0)
-      g.add(m)
+  /** معالم العالم على الأرض بجانبي المسار — شكلها يتبع العالم الحالي (من المخازن المُكرَّرة) */
+  function decoPiece(biome, x, z) {
+    if (biome === 'desert') {
+      // هضاب صخرية مسطحة القمة
+      const r = 3 + R() * 6
+      const h = 5 + R() * 12
+      P.mesa.put(x, GROUND_Y + h / 2, z, r, h, r)
+      if (R() < 0.5) {
+        const h2 = h * (0.4 + R() * 0.3)
+        P.mesa.put(x + r * 0.9, GROUND_Y + h2 / 2, z + r * 0.4, r * 0.55, h2, r * 0.55)
+      }
+    } else if (biome === 'neon') {
+      // أبراج مدينة بخطوط مضيئة
+      const w = 4 + R() * 5
+      const d = 4 + R() * 5
+      const h = 16 + R() * 30
+      P.block.put(x, GROUND_Y + h / 2, z, w, h, d)
+      const n = 2 + Math.floor(R() * 4)
+      for (let i = 1; i <= n; i++) P.accent.put(x, GROUND_Y + (h * i) / (n + 1), z, w + 0.08, 0.28, d + 0.08)
+    } else if (biome === 'ice') {
+      // قمم جليدية متجمعة
+      const n = 2 + Math.floor(R() * 2)
+      for (let i = 0; i < n; i++) {
+        const rad = 1.6 + R() * 2.6
+        const h = 8 + R() * 16
+        P.peak.put(x + (R() - 0.5) * 6, GROUND_Y + h / 2, z + (R() - 0.5) * 6, rad, h, rad)
+      }
+    } else if (biome === 'space') {
+      // صخور تسبح حول المسار
+      const r = 1 + R() * 2.4
+      P.rock.put(x, GROUND_Y + 8 + R() * 22, z, r, r, r, R() * 3, R() * 3, 0)
+    } else {
+      // الليل الملكي: غابة صنوبر تحت الجسر
+      const s = 1.3 + R() * 1.4
+      P.trunk.put(x, GROUND_Y + 1.2 * s, z, 0.4 * s, 2.4 * s, 0.4 * s)
+      for (let i = 0; i < 3; i++) {
+        const rad = (2.2 - i * 0.55) * s
+        const h = 3.2 * s
+        P.pine.put(x, GROUND_Y + (2.4 + i * 1.9) * s + h / 2, z, rad, h, rad)
+      }
     }
-    scene.add(g)
-    props.push({ x0: x, x1: x + 6, group: g })
+  }
+
+  function addDeco(x) {
+    const biome = BIOMES[Math.floor(Math.max(0, x - RIDE_START) / BIOME_LEN) % BIOMES.length].key
+    for (const side of [-1, 1]) {
+      const n = 1 + Math.floor(R() * 2)
+      for (let i = 0; i < n; i++) decoPiece(biome, x + R() * 10, side * (HALF_W + 8 + R() * 36))
+    }
   }
 
   function addCoin(x, y, z) {
@@ -398,7 +671,7 @@ export function createBike3D({ THREE, input, size }) {
         archAt = cursorX + 95
       }
       while (decoAt < cursorX) {
-        if (cfg.quality !== 'low') addDeco(decoAt, cursorY)
+        if (cfg.quality !== 'low') addDeco(decoAt)
         decoAt += 14 + R() * 10
       }
     }
@@ -451,11 +724,20 @@ export function createBike3D({ THREE, input, size }) {
   bikeGroup.add(shieldBubble)
 
   let ghost = null
+  let ghostGap = null
+  let ghostMark = null
   function ensureGhost() {
     if (ghost) return ghost
     ghost = createBikeModel(THREE)
     ghost.makeGhost()
     ghost.group.visible = false
+    // منارة فوق الشبح تُرى من بعيد
+    ghostMark = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: haloTex, color: 0x7fe7ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending,
+    }))
+    ghostMark.scale.setScalar(1.6)
+    ghostMark.position.set(0, 2.9, 0)
+    ghost.group.add(ghostMark)
     scene.add(ghost.group)
     return ghost
   }
@@ -578,6 +860,10 @@ export function createBike3D({ THREE, input, size }) {
   let boostFlash = 0
   let lastSlope = 0
   let lastGroundY = 0
+  let landImpact = 0
+  let steerV = 0
+  let windZ = 0
+  let windDust = 0
   let shake = 0
   let hint = ''
   let danger = ''
@@ -603,6 +889,7 @@ export function createBike3D({ THREE, input, size }) {
   const stats = { flips: 0, frontFlips: 0, nearMiss: 0, powerups: 0, boosts: 0, brakeUsed: false }
   const crashVel = { x: 0, y: 0, spin: 0 }
   const tmpColor = new THREE.Color()
+  const tmpVec = new THREE.Vector3()
 
   function liveScore() {
     return Math.max(0, Math.floor((st.x - RIDE_START) / 10)) + Math.round(bonus)
@@ -612,8 +899,11 @@ export function createBike3D({ THREE, input, size }) {
   function award(points, grow = true) {
     bonus += points * combo
     if (grow) {
+      const before = combo
       combo = Math.min(8, combo + 1)
       maxCombo = Math.max(maxCombo, combo)
+      // نغمة تصاعدية مع كل درجة كومبو (سلّم خماسي)
+      if (combo > before) beep({ freq: COMBO_NOTES[combo - 2] || 1320, dur: 0.12, type: 'sine', gain: 0.035, slide: 60 })
     }
     comboT = COMBO_TIME
   }
@@ -625,6 +915,11 @@ export function createBike3D({ THREE, input, size }) {
     }
     for (const c of coins) { scene.remove(c.mesh); disposeMeshes(c.mesh) }
     coins.length = 0
+    clearPools()
+  }
+
+  function biomeAt(x) {
+    return BIOMES[Math.floor(Math.max(0, x - RIDE_START) / BIOME_LEN) % BIOMES.length].key
   }
 
   function applyBiome(dt) {
@@ -644,6 +939,25 @@ export function createBike3D({ THREE, input, size }) {
     hemi.color.lerp(tmpColor.setHex(a.sky), k)
     hemi.groundColor.lerp(tmpColor.setHex(a.ground), k)
     starMat.color.lerp(tmpColor.setHex(a.star), k)
+    groundMat.color.lerp(tmpColor.setHex(a.ground), k)
+    accentMat.color.lerp(tmpColor.setHex(a.accent), k)
+    grid.material.color.lerp(tmpColor.setHex(a.edge), k)
+    edgeGlowMat.color.copy(edgeMat.color)
+    haloMat.color.copy(accentMat.color)
+    skyUni.top.value.lerp(tmpColor.setHex(a.top), k)
+    skyUni.glow.value.lerp(tmpColor.setHex(a.glow), k)
+    skyUni.horizon.value.copy(bgColor)
+    celMat.color.lerp(tmpColor.setHex(a.cel), k)
+    celHaloMat.color.copy(celMat.color)
+    celDir.lerp(tmpVec.fromArray(a.celDir), k)
+    celSize += (a.celSize - celSize) * k
+    syncDerived(a)
+  }
+
+  /** ألوان مشتقة: الأعمدة أغمق من سطح المسار، والجبال ظلال أفتح قليلاً من لون السماء */
+  function syncDerived(a) {
+    pillarMat.color.copy(deckMat.color).multiplyScalar(0.6)
+    mountainMat.color.copy(bgColor).lerp(tmpColor.setHex(a.sky), 0.045)
   }
 
   function reset() {
@@ -653,6 +967,8 @@ export function createBike3D({ THREE, input, size }) {
     cursorY = 0
     archAt = START_X + 45
     decoAt = START_X + 20
+    supportAt = START_X + 8
+    lampAt = START_X + 14
     lastFlat = true
     lastWall = false
     addSegment(START_X, START_X + 30, 0, 0)
@@ -671,6 +987,10 @@ export function createBike3D({ THREE, input, size }) {
     boostFlash = 0
     lastSlope = 0
     lastGroundY = 0
+    landImpact = 0
+    steerV = 0
+    windZ = 0
+    windDust = 0
     crashing = 0
     crashReason = ''
     hint = ''
@@ -702,11 +1022,25 @@ export function createBike3D({ THREE, input, size }) {
     hemi.color.setHex(BIOMES[0].sky)
     hemi.groundColor.setHex(BIOMES[0].ground)
     starMat.color.setHex(BIOMES[0].star)
+    groundMat.color.setHex(BIOMES[0].ground)
+    accentMat.color.setHex(BIOMES[0].accent)
+    grid.material.color.setHex(BIOMES[0].edge)
+    edgeGlowMat.color.setHex(BIOMES[0].edge)
+    haloMat.color.setHex(BIOMES[0].accent)
+    skyUni.top.value.setHex(BIOMES[0].top)
+    skyUni.glow.value.setHex(BIOMES[0].glow)
+    skyUni.horizon.value.setHex(BIOMES[0].bg)
+    celMat.color.setHex(BIOMES[0].cel)
+    celHaloMat.color.setHex(BIOMES[0].cel)
+    celDir.fromArray(BIOMES[0].celDir)
+    celSize = BIOMES[0].celSize
+    syncDerived(BIOMES[0])
     scene.fog.color.copy(bgColor)
     bikeGroup.rotation.set(0, 0, 0)
     bikeGroup.position.set(st.x, 0, 0)
     shieldBubble.visible = false
     if (ghost) ghost.group.visible = false
+    ghostGap = null
   }
 
   function crash(reason) {
@@ -733,8 +1067,8 @@ export function createBike3D({ THREE, input, size }) {
     crashVel.spin = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 3)
     shake = 0.6
     emit(44, st.x + 0.6, st.y + 0.8, st.z, SPARK, 9, 6, 0.9)
-    noise({ dur: 0.45, gain: 0.16 })
-    beep({ freq: 140, dur: 0.3, type: 'sawtooth', gain: 0.05, slide: -80 })
+    noise({ dur: 0.4, gain: 0.1 })
+    beep({ freq: 120, dur: 0.35, type: 'triangle', gain: 0.06, slide: -60 })
   }
 
   function land(sy, slope = 0) {
@@ -759,11 +1093,12 @@ export function createBike3D({ THREE, input, size }) {
       trickKind = front > 0 ? (back > 0 ? 'mix' : 'front') : 'back'
       beep({ freq: 720 + (back + front - 1) * 20, dur: 0.16, type: 'triangle', gain: 0.06, slide: 320 })
       emit(18, st.x, sy + 0.3, st.z, GOLD, 6, 4, 0.7)
-    } else if (Math.abs(norm) < 0.22) {
-      beep({ freq: 210, dur: 0.08, type: 'sine', gain: 0.04 })
-    } else {
-      beep({ freq: 150, dur: 0.1, type: 'sine', gain: 0.05 })
     }
+    // ضربة الهبوط: أثقل وأعمق كلما كان السقوط أعلى، وأنعم في الهبوط النظيف
+    const clean = Math.abs(norm) < 0.22
+    beep({ freq: 105 - impact * 25, dur: 0.1 + impact * 0.08, type: 'sine', gain: 0.03 + impact * 0.035, slide: -30 })
+    noise({ dur: 0.05 + impact * 0.07, gain: (clean ? 0.015 : 0.03) + impact * 0.035 })
+    landImpact = impact
     emit(Math.round(8 + impact * 10), st.x - 0.5, sy + 0.1, st.z, DUST, 5, 2.2, 0.55)
     bike.bump(impact)
     shake = Math.max(shake, 0.12 * impact)
@@ -833,6 +1168,7 @@ export function createBike3D({ THREE, input, size }) {
   }
 
   function updateCamera(dt, t) {
+    followWorld()
     // الهاتف عمودياً: الكاميرا خلف الدراجة أكثر من جانبها حتى تبقى في وسط الشاشة
     const portrait = aspect < 0.85
     const speedPull = clamp((st.vx - 20) / 25, 0, 1)
@@ -882,12 +1218,14 @@ export function createBike3D({ THREE, input, size }) {
     const i = Math.floor(f)
     if (i >= frames.length - 1) {
       g.group.visible = false
+      ghostGap = null
       return
     }
     const a = frames[i]
     const b = frames[i + 1]
     const k = f - i
     g.group.visible = true
+    ghostGap = a[0] + (b[0] - a[0]) * k - st.x
     g.group.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + 0.02, a[2] + (b[2] - a[2]) * k)
     g.group.rotation.z = a[3] + normAng(b[3] - a[3]) * k
     g.roll(20, 1 / 60)
@@ -943,6 +1281,7 @@ export function createBike3D({ THREE, input, size }) {
       shadow.position.set(st.x, st.y + 0.03, st.z)
       headLight.position.set(st.x + 2.2, st.y + 1.4, st.z)
       stars.rotation.y = t * 0.01
+      followWorld()
       return
     }
 
@@ -966,7 +1305,24 @@ export function createBike3D({ THREE, input, size }) {
 
     const prevX = st.x
     st.x += st.vx * dt
-    st.z = clamp(st.z + steer * 8.5 * dt, -RIDE_W, RIDE_W)
+    const world = biomeAt(st.x)
+    // الجليد: انزلاق جانبي؛ غيره: توجيه فوري
+    if (world === 'ice') steerV += (steer * 8.5 - steerV) * Math.min(1, dt * ICE_GRIP)
+    else steerV = steer * 8.5
+    // الصحراء: هبّات رياح جانبية بينها فترات هدوء
+    const windTarget = world === 'desert' ? WIND_MAX * Math.sin(runTime * 0.5) * Math.max(0, Math.sin(runTime * 0.23 + 0.7)) : 0
+    windZ += (windTarget - windZ) * Math.min(1, dt * 1.5)
+    const nz = st.z + (steerV + windZ) * dt
+    st.z = clamp(nz, -RIDE_W, RIDE_W)
+    if (st.z !== nz) steerV = 0
+    if (Math.abs(windZ) > 0.9 && cfg.quality !== 'low') {
+      windDust += dt
+      if (windDust > 0.08) {
+        windDust = 0
+        emit(2, st.x + 4 + Math.random() * 8, st.y + 0.4 + Math.random() * 1.2, -Math.sign(windZ) * HALF_W * 1.5, DUST, 1, 0.5, 0.9)
+        for (let i = 1; i <= 2; i++) parts[(pNext - i + PCOUNT) % PCOUNT].vz = windZ * 4
+      }
+    }
 
     const seg = surfaceAt(st.x)
     const slope = seg ? (seg.y1 - seg.y0) / Math.max(0.001, seg.x1 - seg.x0) : 0
@@ -1010,7 +1366,7 @@ export function createBike3D({ THREE, input, size }) {
         beep({ freq: 420, dur: 0.1, type: 'triangle', gain: 0.05, slide: 220 })
       }
 
-      st.vy -= GRAVITY * dt
+      st.vy -= GRAVITY * (biomeAt(st.x) === 'space' ? SPACE_GRAVITY : 1) * dt
       st.y += st.vy * dt
 
       // شقلبة خلفية بزر الشقلبة، وأمامية بالفرامل في الهواء
@@ -1067,7 +1423,7 @@ export function createBike3D({ THREE, input, size }) {
           stats.nearMiss += 1
           nearFlash = 1.1
           award(15)
-          beep({ freq: 980, dur: 0.08, type: 'square', gain: 0.04, slide: 400 })
+          beep({ freq: 760, dur: 0.12, type: 'sine', gain: 0.045, slide: 380 })
         }
       }
     }
@@ -1081,7 +1437,7 @@ export function createBike3D({ THREE, input, size }) {
         stats.boosts += 1
         st.vx = Math.min(56, st.vx + 8)
         award(10)
-        beep({ freq: 520, dur: 0.22, type: 'sawtooth', gain: 0.04, slide: 600 })
+        beep({ freq: 330, dur: 0.3, type: 'triangle', gain: 0.05, slide: 440 })
         emit(16, st.x, st.y + 0.3, st.z, GOLD, 4, 2.5, 0.5)
       }
     }
@@ -1130,7 +1486,7 @@ export function createBike3D({ THREE, input, size }) {
         coinsGot += 1
         bonus += 5 * combo
         emit(5, c.x, c.y, c.z, GOLD, 3, 2, 0.35)
-        beep({ freq: 880, dur: 0.07, type: 'square', gain: 0.05, slide: 240 })
+        beep({ freq: 1320 + Math.min(6, combo) * 40, dur: 0.09, type: 'sine', gain: 0.035, slide: 120 })
       }
       c.mesh.rotation.z += dt * 3.4
     }
@@ -1198,6 +1554,10 @@ export function createBike3D({ THREE, input, size }) {
         headLight.visible = next.quality !== 'low'
         scene.fog.far = next.quality === 'low' ? 120 : 170
         stars.visible = next.quality !== 'low'
+        grid.visible = next.quality !== 'low'
+        mountains.visible = next.quality !== 'low'
+        halos.visible = next.quality !== 'low'
+        celHalo.visible = next.quality !== 'low'
       }
     },
     setLook(look) {
@@ -1261,6 +1621,9 @@ export function createBike3D({ THREE, input, size }) {
         biome: BIOMES[biomeIdx].key,
         biomeFlash: Math.max(0, biomeFlash),
         airborne: !st.grounded,
+        landing: landImpact,
+        wind: Math.abs(windZ) > 0.9 ? Math.sign(windZ) : 0,
+        ghostGap: ghostGap === null ? null : Math.round(ghostGap),
         tilt: normAng(st.pitch),
         hint,
         danger,
@@ -1270,8 +1633,18 @@ export function createBike3D({ THREE, input, size }) {
     },
     dispose() {
       if (pMat.map) pMat.map.dispose()
-      for (const m of [deckMat, edgeMat, propMat, lipMat, goldMat, coinMat, barrierA, barrierB, moverMat, wallMat, wallGlow, boostMat, shieldMat, pMat, lMat, starMat, ...Object.values(powerMats), ...bike.materials]) m.dispose()
+      disposeMeshes(ground)
+      disposeMeshes(grid)
+      disposeMeshes(mountains)
+      disposeMeshes(sky)
+      for (const g of Object.values(G)) g.dispose()
+      for (const p of pools) p.mesh.dispose()
+      haloGeo.dispose()
+      haloTex.dispose()
+      discTex.dispose()
+      for (const m of [skyMat, celMat, celHaloMat, haloMat, edgeGlowMat, groundMat, grid.material, mountainMat, accentMat, pillarMat, lampPostMat, deckMat, edgeMat, propMat, lipMat, goldMat, coinMat, barrierA, barrierB, moverMat, wallMat, wallGlow, boostMat, shieldMat, pMat, lMat, starMat, ...Object.values(powerMats), ...bike.materials]) m.dispose()
       if (ghost) for (const m of ghost.materials) m.dispose()
+      if (ghostMark) ghostMark.material.dispose()
     },
   }
 }
