@@ -1,6 +1,7 @@
 import { getAuthUser, serviceHeaders } from './_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody, verifyPlayToken, canSign } from './_lib/guard.js'
 import { resolveGame, ensureGameRow } from './_lib/games.js'
+import { accountName } from './_lib/players.js'
 
 // Upper bound of plausible points per second of play, and an absolute cap, per game.
 // Generous on purpose: this stops absurd forged scores, not a determined cheater
@@ -54,11 +55,15 @@ export default async function handler(req, res) {
   if (used > MAX_SUBMITS_PER_TOKEN) return res.status(429).json({ error: 'Too many scores for this session' })
 
   const user = await getAuthUser(req)
+  let name = playerName
   if (user) {
     // A suspended account keeps playing but its scores are not recorded.
+    // A signed-in player's score is saved under the account name, not a typed one.
     try {
-      const p = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${user.id}&select=suspended`, { headers })
-      if (p.ok && (await p.json())?.[0]?.suspended) return res.status(403).json({ error: 'This account is suspended' })
+      const p = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${user.id}&select=suspended,display_name,username`, { headers })
+      const prof = p.ok ? (await p.json())?.[0] : null
+      if (prof?.suspended) return res.status(403).json({ error: 'This account is suspended' })
+      name = accountName(prof) || String(user.email || '').split('@')[0].slice(0, 18) || playerName
     } catch {}
   }
   const info = await resolveGame(game)
@@ -71,7 +76,7 @@ export default async function handler(req, res) {
   if (['pit', 'wall', 'barrier', 'landing'].includes(m.reason)) metadata.reason = m.reason
   if (Number.isFinite(Number(m.distance))) metadata.distance = Math.max(0, Math.min(1e6, Math.round(Number(m.distance))))
   if (['endless', 'daily'].includes(m.mode)) metadata.mode = m.mode
-  const row = { game_id: game, score, player_name: playerName, user_id: user?.id || null, duration_seconds: duration, metadata }
+  const row = { game_id: game, score, player_name: name, user_id: user?.id || null, duration_seconds: duration, metadata }
   const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/game_results`, {
     method: 'POST',
     headers: { ...headers, Prefer: 'return=representation' },
@@ -83,5 +88,5 @@ export default async function handler(req, res) {
   }
   const rows = await r.json()
   const saved = Array.isArray(rows) ? rows[0] : rows
-  res.status(200).json({ id: saved.id, game, name: playerName, score, at: (saved.created_at || '').slice(0, 10) })
+  res.status(200).json({ id: saved.id, game, name, score, at: (saved.created_at || '').slice(0, 10) })
 }

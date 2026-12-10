@@ -3,6 +3,7 @@
 // Every change is written to public.admin_audit.
 import { getAuthUser, serviceHeaders } from './_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody } from './_lib/guard.js'
+import { profilesFor } from './_lib/players.js'
 import { roleCan, cleanPermissions, DEFAULT_ADMIN_PERMISSIONS, PERMISSIONS } from '../shared/permissions.js'
 
 const GAME_STATUSES = ['published', 'draft', 'archived']
@@ -32,7 +33,13 @@ function db() {
     const m = /\/(\d+)$/.exec(r.headers.get('content-range') || '')
     return m ? Number(m[1]) : 0
   }
-  return { req, count }
+  return { req, count, base, headers }
+}
+
+/** Score rows + the account name/photo of signed-in players. */
+async function withPlayers(d, rows) {
+  const people = await profilesFor(d.base, d.headers, rows)
+  return (rows || []).map((r) => ({ ...r, account_name: people[r.user_id]?.name || '', avatar_url: people[r.user_id]?.avatar || '' }))
 }
 
 /** The caller's role and permissions, read from the database (never from the request). */
@@ -90,7 +97,7 @@ const actions = {
   async overview(d, me) {
     need(me, 'overview.view')
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString()
-    const [users, admins, suspended, newUsers, results, resultsWeek, plays, recentUsers, recentScores, motoRows] = await Promise.all([
+    const [users, admins, suspended, newUsers, results, resultsWeek, playRows, recentUsers, recentScores, motoRows, gameRows, topRows] = await Promise.all([
       d.count('profiles'),
       d.count('profiles', '&role=in.(admin,owner)'),
       d.count('profiles', '&suspended=is.true'),
@@ -99,10 +106,26 @@ const actions = {
       d.count('game_results', `&created_at=gte.${weekAgo}`),
       d.req('/rest/v1/game_plays?select=game_id,plays&order=plays.desc').then((x) => x.rows || []),
       d.req('/rest/v1/profiles?select=id,display_name,avatar_url,role,created_at&order=created_at.desc&limit=6').then((x) => x.rows || []),
-      d.req('/rest/v1/game_results?select=id,game_id,score,player_name,created_at&order=created_at.desc&limit=6').then((x) => x.rows || []),
+      d.req('/rest/v1/game_results?select=id,game_id,score,player_name,user_id,duration_seconds,created_at&order=created_at.desc&limit=8').then((x) => withPlayers(d, x.rows)),
       d.req('/rest/v1/game_results?select=metadata&game_id=in.(moto,moto-daily)&order=created_at.desc&limit=500').then((x) => x.rows || []).catch(() => []),
+      d.req('/rest/v1/games?select=id,status&order=created_at.asc').then((x) => x.rows || []).catch(() => []),
+      d.req('/rest/v1/game_results?select=id,game_id,score,player_name,user_id,created_at&order=score.desc&limit=500').then((x) => x.rows || []).catch(() => []),
     ])
-    const totalPlays = plays.reduce((s, p) => s + Number(p.plays || 0), 0)
+    // Every game appears in "plays by game", also the ones nobody has played yet
+    const byGame = Object.fromEntries(playRows.map((p) => [p.game_id, Number(p.plays || 0)]))
+    const plays = [...new Set([...gameRows.map((g) => g.id), ...playRows.map((p) => p.game_id)])]
+      .map((id) => ({ game_id: id, plays: byGame[id] || 0 }))
+      .sort((a, b) => b.plays - a.plays)
+    const totalPlays = plays.reduce((s, p) => s + p.plays, 0)
+    // The leader of each game (highest score) with the account photo
+    const leaders = []
+    const seen = new Set()
+    for (const r of topRows) {
+      if (seen.has(r.game_id)) continue
+      seen.add(r.game_id)
+      leaders.push(r)
+    }
+    const champions = await withPlayers(d, leaders)
     // Bike game: where runs end (latest 500 runs that reported a reason)
     const moto = { runs: 0, pit: 0, wall: 0, barrier: 0, landing: 0, avgDistance: 0 }
     let distSum = 0
@@ -114,7 +137,7 @@ const actions = {
       distSum += Number(m.distance) || 0
     }
     moto.avgDistance = moto.runs ? Math.round(distSum / moto.runs) : 0
-    return { users, admins, suspended, newUsers, results, resultsWeek, totalPlays, plays, recentUsers, recentScores, moto }
+    return { users, admins, suspended, newUsers, results, resultsWeek, totalPlays, plays, recentUsers, recentScores, moto, champions }
   },
 
   async users(d, me, q) {
@@ -170,8 +193,8 @@ const actions = {
     const game = String(q.game || '')
     const filter = /^(g:)?[a-z0-9_-]{1,64}$/i.test(game) ? `&game_id=eq.${game}` : ''
     const order = q.sort === 'top' ? 'score.desc' : 'created_at.desc'
-    const { rows } = await d.req(`/rest/v1/game_results?select=id,game_id,score,duration_seconds,player_name,user_id,created_at${filter}&order=${order}&limit=100`)
-    return { scores: rows || [] }
+    const { rows } = await d.req(`/rest/v1/game_results?select=id,game_id,score,duration_seconds,player_name,user_id,created_at${filter}&order=${order}&limit=200`)
+    return { scores: await withPlayers(d, rows) }
   },
 
   async deleteScore(d, me, q, body) {

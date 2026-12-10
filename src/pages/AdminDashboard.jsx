@@ -12,6 +12,10 @@ import RequireRole from '../components/RequireRole'
 import { adminApi } from '../lib/adminApi'
 import { PERMISSIONS } from '../../shared/permissions.js'
 import { adminText } from './admin/strings'
+import { GAMES } from '../site'
+import Avatar from '../components/Avatar'
+
+const emojiOf = (id) => GAMES.find((g) => g.key === id)?.emoji || '🎮'
 
 const TABS = [
   { key: 'overview', perm: 'overview.view', icon: LayoutDashboard },
@@ -67,9 +71,12 @@ function Dashboard() {
               </div>
               <p className="mt-1 text-[13.5px] text-white/60">{acct.isOwner ? T('subOwner') : T('subAdmin')}</p>
             </div>
-            <div className="hidden text-end text-[12.5px] text-white/50 md:block">
-              <div className="font-bold text-white/80">{acct.user?.displayName}</div>
-              <div dir="ltr">{acct.user?.email}</div>
+            <div className="hidden items-center gap-3 rounded-2xl border border-white/10 bg-black/20 py-2 pe-2 ps-4 md:flex">
+              <div className="text-end text-[12.5px] text-white/50">
+                <div className="font-bold text-white/85">{acct.user?.displayName}</div>
+                <div dir="ltr" className="text-[11.5px]">{acct.user?.email}</div>
+              </div>
+              <Avatar user={acct.user} role={acct.role} size="md" />
             </div>
           </div>
         </header>
@@ -179,10 +186,13 @@ function RoleBadge({ role, T }) {
   )
 }
 
-function Initials({ name, url }) {
-  const letters = String(name || '?').trim().slice(0, 2).toUpperCase()
-  if (url) return <img src={url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/15" />
-  return <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-[12px] font-bold text-white/70 ring-1 ring-white/15">{letters}</span>
+function Initials({ name, url, role = 'user' }) {
+  return <Avatar user={{ displayName: name, avatarUrl: url }} role={url || name ? role : 'guest'} size="md" />
+}
+
+/** The name a score is shown under: the account's, else the name a guest typed. */
+function scoreName(s) {
+  return s.account_name || s.player_name || '—'
 }
 
 function SectionTitle({ children, action }) {
@@ -262,7 +272,7 @@ function Overview({ T, fmt, gameName }) {
               {data.plays.map((p) => (
                 <li key={p.game_id}>
                   <div className="mb-1 flex justify-between text-[13px]">
-                    <span className="text-white/85">{gameName(p.game_id)}</span>
+                    <span className="text-white/85"><span aria-hidden="true" className="me-1.5">{emojiOf(p.game_id)}</span>{gameName(p.game_id)}</span>
                     <span className="tabular-nums text-white/55">{fmt.num(p.plays)}</span>
                   </div>
                   <div className="h-2.5 overflow-hidden rounded-full bg-white/5">
@@ -280,7 +290,7 @@ function Overview({ T, fmt, gameName }) {
             <ul className="flex flex-col divide-y divide-white/5">
               {data.recentUsers.map((u) => (
                 <li key={u.id} className="flex items-center gap-3 py-2.5">
-                  <Initials name={u.display_name} url={u.avatar_url} />
+                  <Initials name={u.display_name} url={u.avatar_url} role={u.role} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[13.5px] text-white/90">{u.display_name || '—'}</div>
                     <div className="text-[11.5px] text-white/45">{fmt.date(u.created_at)}</div>
@@ -292,6 +302,26 @@ function Overview({ T, fmt, gameName }) {
           )}
         </section>
       </div>
+
+      {data.champions?.length > 0 && (
+        <section className="admin-card rounded-3xl p-5">
+          <SectionTitle>{T('ov.champions')}</SectionTitle>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {data.champions.map((c) => (
+              <li key={c.game_id} className="flex flex-col items-center gap-1.5 rounded-2xl border border-amber-300/20 bg-amber-300/[0.05] px-3 py-3 text-center">
+                <span className="truncate text-[11.5px] text-white/55">{emojiOf(c.game_id)} {gameName(c.game_id)}</span>
+                <span className="relative mt-1">
+                  <Crown className="absolute -top-3.5 left-1/2 h-4 w-4 -translate-x-1/2 text-amber-300" />
+                  <Avatar user={{ displayName: scoreName(c), avatarUrl: c.avatar_url }} role={c.user_id ? 'owner' : 'guest'} size="lg" />
+                </span>
+                <span className="w-full truncate text-[13px] font-bold text-white/90">{scoreName(c)}</span>
+                <span className="font-display text-[17px] tabular-nums text-amber-200">{fmt.num(c.score)}</span>
+                {!c.user_id && <span className="text-[10.5px] text-white/40">{T('s.guest')}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {data.moto && data.moto.runs > 0 && (
         <section className="admin-card rounded-3xl p-5">
@@ -338,19 +368,36 @@ function Stat({ icon: Icon, label, value, note }) {
 function ScoreList({ rows, T, fmt, gameName, onDelete }) {
   return (
     <ul className="flex flex-col divide-y divide-white/5">
-      {rows.map((s) => (
-        <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
-          <span className="min-w-0 flex-1 truncate text-[13.5px] text-white/90">{s.player_name}</span>
-          <span className="w-28 truncate text-[12.5px] text-white/55">{gameName(s.game_id)}</span>
-          <span className="w-20 text-end font-bold tabular-nums text-amber-200">{fmt.num(s.score)}</span>
-          <span className="w-32 text-end text-[11.5px] text-white/40">{fmt.dateTime(s.created_at)}</span>
-          {onDelete && (
-            <button type="button" onClick={() => onDelete(s)} aria-label={T('s.delete')} title={T('s.delete')} className="admin-focus grid h-8 w-8 place-items-center rounded-lg text-white/40 hover:bg-rose-500/15 hover:text-rose-300">
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-        </li>
-      ))}
+      {rows.map((s) => {
+        const name = scoreName(s)
+        return (
+          <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <Avatar user={{ displayName: name, avatarUrl: s.avatar_url }} role={s.user_id ? 'user' : 'guest'} size="sm" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-[13.5px] font-bold text-white/90">{name}</span>
+                  {!s.user_id && <span className="shrink-0 rounded-full border border-white/10 px-1.5 py-0.5 text-[10px] text-white/40">{T('s.guest')}</span>}
+                </div>
+                {s.account_name && s.player_name && s.player_name !== s.account_name && (
+                  <div className="truncate text-[11px] text-white/35">{T('s.typed', { name: s.player_name })}</div>
+                )}
+              </div>
+            </div>
+            <span className="inline-flex w-36 items-center gap-1.5 truncate text-[12.5px] text-white/60">
+              <span aria-hidden="true">{emojiOf(s.game_id)}</span>{gameName(s.game_id)}
+            </span>
+            <span className="w-20 text-end font-bold tabular-nums text-amber-200">{fmt.num(s.score)}</span>
+            <span className="hidden w-14 text-end text-[11.5px] tabular-nums text-white/40 sm:inline">{s.duration_seconds ? T('s.seconds', { n: fmt.num(s.duration_seconds) }) : ''}</span>
+            <span className="w-32 text-end text-[11.5px] text-white/40">{fmt.dateTime(s.created_at)}</span>
+            {onDelete && (
+              <button type="button" onClick={() => onDelete(s)} aria-label={T('s.delete')} title={T('s.delete')} className="admin-focus grid h-8 w-8 place-items-center rounded-lg text-white/40 hover:bg-rose-500/15 hover:text-rose-300">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -425,7 +472,7 @@ function UsersTab({ T, fmt, acct }) {
             const name = u.display_name || u.email || '—'
             return (
               <li key={u.id} className="flex flex-wrap items-center gap-3 py-3">
-                <Initials name={name} url={u.avatar_url} />
+                <Initials name={name} url={u.avatar_url} role={u.role} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-[14px] font-bold text-white/90">{name}</span>
@@ -555,7 +602,14 @@ function ScoresTab({ T, fmt, acct, gameName }) {
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState({ msg: '', error: '' })
   const closeToast = useCallback(() => setToast({ msg: '', error: '' }), [])
-  const games = ['moto', 'minecraft', 'farm', 'arena', 'star']
+  const games = GAMES.map((g) => g.key)
+  const [q, setQ] = useState('')
+  const shown = useMemo(() => {
+    const term = q.trim().toLowerCase()
+    const list = data?.scores || []
+    if (!term) return list
+    return list.filter((s) => [s.account_name, s.player_name].some((v) => String(v || '').toLowerCase().includes(term)))
+  }, [data, q])
 
   async function remove(s) {
     setBusy(true)
@@ -576,19 +630,24 @@ function ScoresTab({ T, fmt, acct, gameName }) {
       <div className="flex flex-wrap items-center gap-2">
         <select value={game} onChange={(e) => setGame(e.target.value)} className="admin-input w-auto" aria-label={T('s.game')}>
           <option value="">{T('s.allGames')}</option>
-          {games.map((g) => <option key={g} value={g}>{gameName(g)}</option>)}
+          {games.map((g) => <option key={g} value={g}>{emojiOf(g)} {gameName(g)}</option>)}
         </select>
         <div className="flex rounded-xl border border-white/10 p-0.5">
           {['latest', 'top'].map((k) => (
             <button key={k} type="button" onClick={() => setSort(k)} aria-pressed={sort === k} className={`admin-focus rounded-lg px-3 py-1.5 text-[12.5px] font-bold ${sort === k ? 'bg-white/10 text-white' : 'text-white/50'}`}>{T(`s.${k}`)}</button>
           ))}
         </div>
-        <div className="ms-auto"><RefreshButton T={T} onClick={reload} busy={loading} /></div>
+        <label className="relative min-w-[12rem] flex-1">
+          <span className="sr-only">{T('s.search')}</span>
+          <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={T('s.search')} className="admin-input admin-input-icon w-full" />
+        </label>
+        <RefreshButton T={T} onClick={reload} busy={loading} />
       </div>
       <div className="mt-3">
-        {loading && !data ? <Loading T={T} /> : error ? <Failed T={T} error={error} onRetry={reload} /> : data.scores.length === 0 ? <Empty T={T} /> : (
+        {loading && !data ? <Loading T={T} /> : error ? <Failed T={T} error={error} onRetry={reload} /> : shown.length === 0 ? <Empty T={T} /> : (
           <ScoreList
-            rows={data.scores}
+            rows={shown}
             T={T}
             fmt={fmt}
             gameName={gameName}
@@ -596,7 +655,7 @@ function ScoresTab({ T, fmt, acct, gameName }) {
           />
         )}
       </div>
-      {ask && <Confirm T={T} danger busy={busy} text={T('s.confirmDelete', { score: fmt.num(ask.score), name: ask.player_name })} onConfirm={() => remove(ask)} onCancel={() => setAsk(null)} />}
+      {ask && <Confirm T={T} danger busy={busy} text={T('s.confirmDelete', { score: fmt.num(ask.score), name: scoreName(ask) })} onConfirm={() => remove(ask)} onCancel={() => setAsk(null)} />}
       <Toast msg={toast.msg} error={toast.error} onClose={closeToast} />
     </section>
   )
@@ -626,6 +685,7 @@ function GamesTab({ T, fmt, gameName }) {
   if (loading && !data) return <Loading T={T} />
   if (error) return <Failed T={T} error={error} onRetry={reload} />
   const tone = { published: 'text-emerald-300', draft: 'text-amber-200', archived: 'text-white/45' }
+  const dot = { published: 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]', draft: 'bg-amber-300', archived: 'bg-white/30' }
   return (
     <section className="admin-card rounded-3xl p-4 md:p-5">
       <div className="mb-2 flex items-center justify-between gap-3">
@@ -635,13 +695,13 @@ function GamesTab({ T, fmt, gameName }) {
       <ul className="flex flex-col divide-y divide-white/5">
         {data.games.map((g) => (
           <li key={g.id} className="flex flex-wrap items-center gap-3 py-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/5"><Gamepad2 className="h-5 w-5 text-amber-300/80" /></span>
+            <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/5 text-[22px]">{emojiOf(g.id)}</span>
             <div className="min-w-0 flex-1">
               <div className="text-[14px] font-bold text-white/90">{gameName(g.id)}</div>
               <div className="text-[12px] text-white/45">{T('g.plays', { n: fmt.num(g.plays) })}</div>
             </div>
-            <span className={`text-[12.5px] font-bold ${tone[g.status] || ''}`}>{T(`g.status.${g.status}`)}</span>
-            <select value={g.status} disabled={saving === g.id} onChange={(e) => setStatus(g.id, e.target.value)} className="admin-input w-auto" aria-label={gameName(g.id)}>
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot[g.status] || 'bg-white/30'}`} aria-hidden="true" />
+            <select value={g.status} disabled={saving === g.id} onChange={(e) => setStatus(g.id, e.target.value)} className={`admin-input w-auto font-bold ${tone[g.status] || ''}`} aria-label={gameName(g.id)}>
               {['published', 'draft', 'archived'].map((s) => <option key={s} value={s}>{T(`g.status.${s}`)}</option>)}
             </select>
           </li>
