@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { auth } from '../lib/auth'
 import { fetchLeaderboard, recordScore } from '../lib/backend'
 
@@ -86,18 +86,53 @@ export function isMyRow(row, playerKey, playerName) {
   return !!playerName && row.name === playerName
 }
 
-export function useLeaderboard(game = null, limit = 200, since = '') {
+/** A counter that ticks every `ms` while the page is visible (live boards). */
+export function useLiveTick(ms = 20000) {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    if (!ms) return undefined
+    const bump = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') setTick((n) => n + 1)
+    }
+    const id = setInterval(bump, ms)
+    const onVis = () => document.visibilityState === 'visible' && bump()
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [ms])
+  return tick
+}
+
+/** since=YYYY-MM-DD for a period: 'today', 'week', or '' (all time). UTC, like the server. */
+export function sinceFor(period) {
+  if (period === 'today') return new Date().toISOString().slice(0, 10)
+  if (period === 'week') return new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10)
+  return ''
+}
+
+export function useLeaderboard(game = null, limit = 200, since = '', tick = 0) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [updatedAt, setUpdatedAt] = useState(0)
+  const lastKey = useRef('')
   useEffect(() => {
     let alive = true
-    setLoading(true)
+    const key = `${game}|${limit}|${since}`
+    // a live refresh keeps the list on screen; a new game or period shows loading
+    if (lastKey.current !== key) {
+      lastKey.current = key
+      setRows([])
+      setLoading(true)
+    }
     fetchLeaderboard(game, limit, since)
       .then((list) => {
         if (!alive) return
         setRows(Array.isArray(list) ? list : [])
         setError(null)
+        setUpdatedAt(Date.now())
       })
       .catch((e) => {
         if (alive) setError(e)
@@ -108,7 +143,7 @@ export function useLeaderboard(game = null, limit = 200, since = '') {
     return () => {
       alive = false
     }
-  }, [game, limit, since])
+  }, [game, limit, since, tick])
   const sorted = useMemo(
     () =>
       rows
@@ -119,7 +154,7 @@ export function useLeaderboard(game = null, limit = 200, since = '') {
         .sort((a, b) => b.score - a.score),
     [rows, game],
   )
-  return { rows: sorted, loading, error }
+  return { rows: sorted, loading, error, updatedAt }
 }
 
 /** Who a row belongs to: the account if there is one, else the typed name. */
@@ -144,16 +179,22 @@ export function bestPerPlayer(rows) {
  * All games at once: one fetch per game, so a game with small numbers
  * (farm) is not pushed out by a game with big ones (bike racing).
  */
-export function useAllBoards(gameKeys, perGame = 60) {
+export function useAllBoards(gameKeys, perGame = 60, since = '', tick = 0) {
   const [boards, setBoards] = useState({})
   const [loading, setLoading] = useState(true)
   const keyList = gameKeys.join(',')
+  const lastKey = useRef('')
   useEffect(() => {
     let alive = true
-    setLoading(true)
+    const key = `${keyList}|${perGame}|${since}`
+    if (lastKey.current !== key) {
+      lastKey.current = key
+      setBoards({})
+      setLoading(true)
+    }
     Promise.all(
       keyList.split(',').filter(Boolean).map((g) =>
-        fetchLeaderboard(g, perGame)
+        fetchLeaderboard(g, perGame, since)
           .then((list) => [g, Array.isArray(list) ? list : []])
           .catch(() => [g, []]),
       ),
@@ -176,6 +217,6 @@ export function useAllBoards(gameKeys, perGame = 60) {
     return () => {
       alive = false
     }
-  }, [keyList, perGame])
+  }, [keyList, perGame, since, tick])
   return { boards, loading }
 }
