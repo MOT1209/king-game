@@ -411,6 +411,10 @@ export function createFarm3D({ THREE, input, size }) {
   let onSelect = null
   let walkPhase = 0
   let clock = 0
+  // إعدادات اللاعب: حساسية الكاميرا، الصوت، وإيقاف مؤقت من القائمة
+  let look = 1
+  let soundOn = true
+  let paused = false
 
   const envColor = new THREE.Color()
   const nightColor = new THREE.Color(NIGHT_SKY)
@@ -466,10 +470,10 @@ export function createFarm3D({ THREE, input, size }) {
   }
 
   function update(dt, t) {
-    if (!farm) return
+    if (!farm || paused) return
     if (input.pointer.down) {
-      yaw -= input.pointer.dx * 4.2
-      pitch = clamp(pitch - input.pointer.dy * 2.2, 0.12, 1.1)
+      yaw -= input.pointer.dx * 4.2 * look
+      pitch = clamp(pitch - input.pointer.dy * 2.2 * look, 0.12, 1.1)
     }
 
     const forwardX = -Math.sin(yaw)
@@ -582,6 +586,16 @@ export function createFarm3D({ THREE, input, size }) {
     resize,
     input,
     setFarm,
+    /** حساسية الكاميرا (0.5–2) وصوت الأفعال */
+    setOptions(opts) {
+      if (!opts) return
+      if (Number.isFinite(Number(opts.look))) look = clamp(Number(opts.look), 0.4, 2.2)
+      if (typeof opts.sound === 'boolean') soundOn = opts.sound
+    },
+    /** القائمة الرئيسية توقف الحركة والكاميرا ولا توقف الرسم */
+    setPaused(value) {
+      paused = !!value
+    },
     start() {},
     onSelect(fn) {
       onSelect = fn
@@ -601,6 +615,7 @@ export function createFarm3D({ THREE, input, size }) {
       player.x = clamp(p.x, -fieldHalf, fieldHalf)
       player.z = clamp(p.z, -fieldHalf, fieldHalf)
       if (onSelect) onSelect(idx)
+      if (!soundOn) return
       try {
         sfx.beep({ freq: 420, dur: 0.05, gain: 0.04 })
       } catch {
