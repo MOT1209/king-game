@@ -10,6 +10,7 @@ import { usePlays } from '../hooks/useGamePlays'
 import LangSwitch from '../components/LangSwitch'
 import NotificationsBell from '../components/NotificationsBell'
 import Leaderboard from '../components/Leaderboard'
+import { useLeaderboard } from '../hooks/useLeaderboard'
 import Logo from '../components/Logo'
 import Avatar from '../components/Avatar'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -79,7 +80,7 @@ export default function HomePage() {
   const { t, lang } = useI18n()
   const { data } = useLiveShared('site')
   const { data: lib, loading: libLoading } = useLiveShared('library', { order: '-publishedAt' })
-  const { data: board } = useLiveShared('leaderboard', { order: '-score', limit: 200 })
+  const { rows: board } = useLeaderboard(null, 200)
   const playsMap = usePlays()
   const community = (lib || []).filter((g) => g && g.id)
   const row = data ? data.find((r) => r.id === SITE_ID) : null

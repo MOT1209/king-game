@@ -7,6 +7,7 @@ import { auth } from '../lib/auth'
 import { engineLabel, withSandboxShims } from '../kingSdk'
 import { useI18n } from '../i18n'
 import { submitScore, ensurePlayerName } from '../hooks/useLeaderboard'
+import { bumpPlayCount } from '../lib/backend'
 
 // سقف النتيجة: يمنع لعبة مرسلة من كتابة رقم فلكي في لوحة الصدارة.
 const MAX_SCORE = 1000000
@@ -67,6 +68,8 @@ export default function Play() {
         gameRef.current = g
 
         db.incrementShared('library', id, 'plays').catch(() => {})
+        // رمز جلسة لعب من الخادم: بدونه تُرفض نتيجة اللعبة في لوحة الصدارة العامة
+        bumpPlayCount('g:' + id).catch(() => {})
         db.get('scores', 'g:' + id)
           .then((row) => {
             if (alive) setBest(Number(row && row.best) || 0)

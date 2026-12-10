@@ -18,13 +18,13 @@ import {
   Languages,
   Loader2,
 } from 'lucide-react'
-import { useLiveShared } from '../lib/useLive'
 import { GAMES, gameCover } from '../site'
 import { useI18n, LANG_LABEL } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
 import Avatar from '../components/Avatar'
 import {
+  useLeaderboard,
   currentIdentity,
   ensurePlayerName,
   getPlayerName,
@@ -36,7 +36,7 @@ export default function Profile() {
   usePageMeta({ title: t('account.title'), description: t('account.sub') })
 
   const acct = useAccount()
-  const { data: board } = useLiveShared('leaderboard', { order: '-score', limit: 500 })
+  const { rows: board } = useLeaderboard(null, 200)
 
   const [name, setName] = useState(() => getPlayerName())
   const [draft, setDraft] = useState('')

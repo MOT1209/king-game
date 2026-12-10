@@ -156,7 +156,7 @@ const actions = {
   async scores(d, me, q) {
     need(me, 'scores.view')
     const game = String(q.game || '')
-    const filter = /^[a-z0-9_-]{1,40}$/i.test(game) ? `&game_id=eq.${game}` : ''
+    const filter = /^(g:)?[a-z0-9_-]{1,64}$/i.test(game) ? `&game_id=eq.${game}` : ''
     const order = q.sort === 'top' ? 'score.desc' : 'created_at.desc'
     const { rows } = await d.req(`/rest/v1/game_results?select=id,game_id,score,duration_seconds,player_name,user_id,created_at${filter}&order=${order}&limit=100`)
     return { scores: rows || [] }

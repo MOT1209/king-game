@@ -7,6 +7,7 @@ import {
 import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
+import { useLiveShared } from '../lib/useLive'
 import RequireRole from '../components/RequireRole'
 import { adminApi } from '../lib/adminApi'
 import { PERMISSIONS } from '../../shared/permissions.js'
@@ -38,11 +39,16 @@ function Dashboard() {
   const visible = TABS.filter((tab) => acct.can(tab.perm))
   const current = visible.find((tab) => tab.key === params.get('tab')) || visible[0]
   const fmt = useFormatters(lang)
+  const { data: lib } = useLiveShared('library')
   const gameName = useCallback((id) => {
+    if (String(id).startsWith('g:')) {
+      const row = (lib || []).find((r) => r && r.id === String(id).slice(2))
+      return row?.name || id
+    }
     const k = `game.${id}.title`
     const v = tMain(k)
     return v === k ? id : v
-  }, [tMain])
+  }, [tMain, lib])
 
   if (!visible.length && !acct.can('studio.manage')) return <Navigate to="/" replace />
 

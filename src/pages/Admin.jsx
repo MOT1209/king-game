@@ -31,6 +31,7 @@ import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount, recordAudit } from '../hooks/useAccount'
 import RequireRole from '../components/RequireRole'
 import { team } from '../lib/team'
+import { useLeaderboard } from '../hooks/useLeaderboard'
 
 function Card({ label, value, Icon, tone = 'text-amber-300' }) {
   return (
@@ -70,7 +71,7 @@ function Panel() {
 
   const { data: subs } = useLiveShared('community', { order: '-submittedAt' })
   const { data: lib } = useLiveShared('library', { order: '-publishedAt' })
-  const { data: board } = useLiveShared('leaderboard', { order: '-score', limit: 300 })
+  const { rows: board } = useLeaderboard(null, 200)
 
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState('')

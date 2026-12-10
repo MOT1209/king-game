@@ -114,7 +114,7 @@ export function useLeaderboard(game = null, limit = 200) {
       rows
         .filter((r) => r && typeof r === 'object')
         .filter((r) => (game ? r.game === game : true))
-        .map((r) => ({ id: r.id, game: r.game, name: r.name || '', score: Number(r.score) || 0, at: r.at || '' }))
+        .map((r) => ({ id: r.id, game: r.game, name: r.name || '', playerKey: r.playerKey || null, score: Number(r.score) || 0, at: r.at || '' }))
         .filter((r) => r.score > 0)
         .sort((a, b) => b.score - a.score),
     [rows, game],
