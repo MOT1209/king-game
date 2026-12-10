@@ -62,7 +62,12 @@ function Shell() {
   const counted = useRef('')
   useEffect(() => {
     const m = /^\/play\/([a-z0-9-]+)$/.exec(pathname)
-    if (!m) return
+    // خارج صفحة اللعبة: العودة إليها لاحقاً تعدّ لعبة جديدة وتجلب رمز جلسة جديداً،
+    // فلا تُرفض النتيجة لأن رمز الزيارة الأولى انتهت صلاحيته.
+    if (!m) {
+      counted.current = ''
+      return
+    }
     const key = m[1]
     if (!GAMES.some((g) => g.key === key)) return
     if (counted.current === pathname) return

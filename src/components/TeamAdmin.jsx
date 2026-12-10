@@ -406,7 +406,7 @@ function defaultLabels(lang) {
         name: 'الاسم',
         namePlaceholder: 'مثال: سارة علي',
         usernameLatinOnly: 'حروف إنجليزية وأرقام و _ فقط',
-        usernameTooShort: '٣ أحرف على الأقل',
+        usernameTooShort: '3 أحرف على الأقل',
         usernameTaken: 'اسم المستخدم هذا مستخدم.',
         tempPin: 'الرقم السري المؤقت:',
         tempPassword: 'كلمة المرور المؤقتة:',

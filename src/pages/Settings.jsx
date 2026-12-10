@@ -21,6 +21,7 @@ import { useLiveShared } from '../lib/useLive'
 import { SITE_DEFAULTS, SITE_ID, STATUS_META, mergeSite } from '../site'
 import { useI18n, LANG_LABEL, siteText } from '../i18n'
 import { useAccount } from '../hooks/useAccount'
+import { usePageMeta } from '../hooks/usePageMeta'
 import CrownMark from '../components/CrownMark'
 import Avatar from '../components/Avatar'
 
@@ -28,6 +29,7 @@ const TABS = [{ id: 'site', labelKey: 'settings.tab.site', icon: SlidersHorizont
 
 export default function Settings() {
   const { t, lang, langs, setLang, applyDeviceLang, auto } = useI18n()
+  usePageMeta({ title: t('settings.title') })
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'dev' ? 'dev' : 'site'
   const { data } = useLiveShared('site')
