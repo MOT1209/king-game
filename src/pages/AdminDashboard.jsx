@@ -106,7 +106,7 @@ function Dashboard() {
 
 function useFormatters(lang) {
   return useMemo(() => {
-    const locale = lang === 'ar' ? 'ar-EG' : lang === 'de' ? 'de-DE' : 'en-GB'
+    const locale = lang === 'ar' ? 'ar-EG-u-nu-latn' : lang === 'de' ? 'de-DE' : 'en-GB'
     const n = new Intl.NumberFormat(locale)
     const d = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' })
     const dt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })

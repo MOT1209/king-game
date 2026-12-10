@@ -240,13 +240,25 @@ export default function HomePage() {
                 <Play className="h-4 w-4" fill="currentColor" />
                 {t('home.start')}
               </button>
-              <Link
-                to="/settings"
-                className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/80 transition hover:bg-white/10"
-              >
-                {t('home.platformSettings')}
-                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-              </Link>
+              {acct.isStaff ? (
+                <Link
+                  to="/settings"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/80 transition hover:bg-white/10"
+                >
+                  {t('home.platformSettings')}
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+                </Link>
+              ) : (
+                <button
+                  onClick={() =>
+                    document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/80 transition hover:bg-white/10"
+                >
+                  <Trophy className="h-4 w-4 text-amber-300" />
+                  {t('lb.title')}
+                </button>
+              )}
               <Link
                 to="/dev"
                 className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400 hover:text-[#20160a]"
@@ -402,7 +414,7 @@ export default function HomePage() {
           <div className="mb-4">
             <h2 className="font-display text-2xl text-white/95 md:text-3xl">{t('lb.leaderboard')}</h2>
           </div>
-          <Leaderboard focusGame={focusTab} />
+          <Leaderboard focusGame={focusTab} title={t('lb.byGame')} />
         </section>
 
         {/* ألعاب المطورين */}

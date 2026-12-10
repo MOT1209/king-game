@@ -4,9 +4,11 @@ import { useI18n, siteText } from '../i18n'
 import { SITE_DEFAULTS } from '../site'
 import LangSwitch from '../components/LangSwitch'
 import Logo from '../components/Logo'
+import { usePageMeta } from '../hooks/usePageMeta'
 
 export default function About() {
   const { t, lang } = useI18n()
+  usePageMeta({ title: t('about.title') })
   const text = siteText(t, SITE_DEFAULTS, lang)
 
   const roadmap = ['1', '2', '3'].map((n) => ({
