@@ -293,6 +293,30 @@ function Overview({ T, fmt, gameName }) {
         </section>
       </div>
 
+      {data.moto && data.moto.runs > 0 && (
+        <section className="admin-card rounded-3xl p-5">
+          <SectionTitle>{T('ov.moto.title')}</SectionTitle>
+          <p className="-mt-1 mb-3 text-[12px] text-white/50">{T('ov.moto.sub', { n: fmt.num(data.moto.runs), d: fmt.num(data.moto.avgDistance) })}</p>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {['pit', 'barrier', 'wall', 'landing'].map((k) => {
+              const n = Number(data.moto[k] || 0)
+              const pct = Math.round((n / data.moto.runs) * 100)
+              return (
+                <li key={k}>
+                  <div className="mb-1 flex justify-between text-[13px]">
+                    <span className="text-white/85">{T('ov.moto.' + k)}</span>
+                    <span className="tabular-nums text-white/55">{pct}% · {fmt.num(n)}</span>
+                  </div>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-white/5">
+                    <div className="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-300 rtl:bg-gradient-to-l" style={{ width: `${pct}%` }} />
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
       <section className="admin-card rounded-3xl p-5">
         <SectionTitle>{T('ov.recentScores')}</SectionTitle>
         {data.recentScores.length === 0 ? <Empty T={T} /> : <ScoreList rows={data.recentScores} T={T} fmt={fmt} gameName={gameName} />}

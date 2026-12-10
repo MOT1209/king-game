@@ -219,8 +219,37 @@ export function createBikeModel(THREE) {
     exhaustGlow.color.setRGB(0.37 + level * 0.6, 0.94, 1)
   }
 
+  /** ألوان الكراج: طلاء الدراجة، بدلة الراكب، ولون التاج */
+  function setLook(look = {}) {
+    if (look.paint != null) {
+      paint.color.setHex(look.paint)
+      paintDark.color.setHex(look.paint).multiplyScalar(0.55)
+    }
+    if (look.suit != null) {
+      suit.color.setHex(look.suit)
+      suitDark.color.setHex(look.suit).multiplyScalar(0.5)
+    }
+    if (look.crown != null) gold.color.setHex(look.crown)
+    crown.visible = look.crownOn !== false
+  }
+
+  /** نسخة شبحية شفافة (سباق أفضل جولة) */
+  function makeGhost(color = 0x7fe7ff) {
+    for (const m of [paint, paintDark, gold, chrome, dark, tireMat, glass, suit, suitDark, helmetMat, visor]) {
+      m.transparent = true
+      m.opacity = 0.28
+      m.depthWrite = false
+      if (m.color) m.color.setHex(color)
+      if (m.emissive) m.emissive.setHex(0x000000)
+    }
+    headGlow.transparent = tailGlow.transparent = exhaustGlow.transparent = true
+    headGlow.opacity = tailGlow.opacity = exhaustGlow.opacity = 0.3
+  }
+
   pose({}, 1)
   return {
+    setLook,
+    makeGhost,
     group,
     rider,
     pose,

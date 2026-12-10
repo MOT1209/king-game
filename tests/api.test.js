@@ -203,3 +203,34 @@ test('community games: published ones get play sessions and scores, others are r
     delete process.env.SUPABASE_SERVICE_ROLE_KEY
   }
 })
+
+test('daily bike track: own game id with its games row, run metadata whitelisted', async () => {
+  process.env.SUPABASE_URL = 'http://db.test'
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'k'
+  const realFetch = globalThis.fetch
+  const realNow = Date.now
+  const sent = []
+  globalThis.fetch = async (u, opts = {}) => {
+    const url = String(u)
+    sent.push({ url, method: opts.method || 'GET', body: opts.body })
+    if (url.includes('/rest/v1/games')) return { ok: true, text: async () => '', json: async () => null }
+    if (url.includes('increment_play')) return { ok: true, json: async () => 1 }
+    if (url.includes('game_results')) return { ok: true, json: async () => [{ id: '5', created_at: '2026-12-10' }] }
+    return { ok: false, text: async () => '', json: async () => ({}) }
+  }
+  try {
+    const p = await call(play, { body: { game: 'moto-daily' } })
+    assert.equal(p.code, 200)
+    assert.ok(sent.some((s) => s.method === 'POST' && s.url.includes('/rest/v1/games')), 'moto-daily row ensured')
+    Date.now = () => realNow() + 60_000
+    const r = await call(scores, { body: { game: 'moto-daily', score: 900, token: p.out.token, meta: { reason: 'pit', distance: 812.4, mode: 'daily', evil: 'x' } } })
+    assert.equal(r.code, 200)
+    const insert = sent.find((s) => s.method === 'POST' && s.url.endsWith('/rest/v1/game_results'))
+    assert.deepEqual(JSON.parse(insert.body).metadata, { reason: 'pit', distance: 812, mode: 'daily' })
+  } finally {
+    globalThis.fetch = realFetch
+    Date.now = realNow
+    delete process.env.SUPABASE_URL
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY
+  }
+})

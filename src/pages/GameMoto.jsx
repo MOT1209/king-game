@@ -1,19 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
-  ArrowRight, RotateCcw, Trophy, Gauge, ChevronsUp, Play, Zap, Sparkles, ListOrdered,
-  ChevronLeft, ChevronRight, Pause, Hand, Flag,
+  ArrowRight, RotateCcw, Trophy, Gauge, ChevronsUp, Play, Zap, Sparkles, Home,
+  ChevronLeft, ChevronRight, Pause, Hand, Flag, Share2, Coins, Shield, Magnet, Hourglass, Target, Swords, Ghost,
 } from 'lucide-react'
 import GameCanvas3D from '../components/GameCanvas3D'
 import { useGameTouch } from '../components/GameTouchPad'
 import { createBike3D } from '../game/bike3d'
+import { createEngineSound } from '../game/motoAudio'
+import { challengeUrl, readChallenge, scoreCard, shareResult } from '../game/motoShare'
+import {
+  loadLocal, loadProfile, saveProfile, lookOf, buyItem, equipItem, buyUpgrade, finishRun, claimMission,
+  dailySeed, todayKey, loadGhost, saveGhost, missionDef,
+} from '../game/motoProfile'
+import MotoMenu from './moto/MotoMenu'
 import { db } from '../lib/db'
+import { sound } from '../lib/sound'
+import { bumpPlayCount } from '../lib/backend'
 import { useI18n } from '../i18n'
+import { gameCover } from '../site'
 import { submitScore, ensurePlayerName, getPlayerName } from '../hooks/useLeaderboard'
 import { usePageMeta } from '../hooks/usePageMeta'
 import useBadgeClearance from '../hooks/useBadgeClearance'
 
 const GAME_ID = 'moto'
+const DAILY_ID = 'moto-daily'
 
 function vibrate(pattern) {
   try {
@@ -23,9 +34,15 @@ function vibrate(pattern) {
   }
 }
 
+const PAD_DIM = {
+  sm: { sm: 'h-[46px] w-[46px]', md: 'h-[56px] w-[56px]', lg: 'h-[72px] w-[72px]' },
+  md: { sm: 'h-[52px] w-[52px]', md: 'h-[64px] w-[64px]', lg: 'h-[84px] w-[84px]' },
+  lg: { sm: 'h-[60px] w-[60px]', md: 'h-[76px] w-[76px]', lg: 'h-[96px] w-[96px]' },
+}
+
 /** زر لمس يلتقط مؤشره الخاص — يعمل مع زر آخر في الوقت نفسه (لمس متعدد) */
-function Pad({ label, icon: Icon, size = 'md', onDown, onUp, tone = 'gold', caption }) {
-  const dim = size === 'lg' ? 'h-[84px] w-[84px]' : size === 'sm' ? 'h-[52px] w-[52px]' : 'h-[64px] w-[64px]'
+function Pad({ label, icon: Icon, size = 'md', scale = 'md', onDown, onUp, tone = 'gold', caption }) {
+  const dim = PAD_DIM[scale][size]
   const skin =
     tone === 'cyan'
       ? 'border-cyan-300/45 bg-[#062e38]/85 text-cyan-100'
@@ -57,9 +74,9 @@ function Pad({ label, icon: Icon, size = 'md', onDown, onUp, tone = 'gold', capt
         onLostPointerCapture={release}
         onContextMenu={(e) => e.preventDefault()}
       >
-        <Icon className={size === 'lg' ? 'h-10 w-10' : size === 'sm' ? 'h-5 w-5' : 'h-7 w-7'} strokeWidth={2.3} />
+        <Icon className={size === 'lg' ? 'h-9 w-9' : size === 'sm' ? 'h-5 w-5' : 'h-7 w-7'} strokeWidth={2.3} />
       </button>
-      {caption && <span className="pointer-events-none text-[10px] font-bold text-white/70 drop-shadow">{caption}</span>}
+      {caption && <span className="pointer-events-none text-[10px] font-bold text-white/75 drop-shadow">{caption}</span>}
     </div>
   )
 }
@@ -72,25 +89,40 @@ function Key({ children }) {
   )
 }
 
+const EMPTY_HUD = {
+  score: 0, speed: 0, coins: 0, trick: 0, trickKind: '', boost: 0, tilt: 0, air: false, hint: '', distance: 0,
+  combo: 1, comboT: 0, near: 0, power: '', shield: false, magnet: 0, slow: 0, biome: 'night', biomeFlash: 0, wheelie: false,
+}
+
 export default function GameMoto() {
-  const { t } = useI18n()
-  const navigate = useNavigate()
+  const { t, lang } = useI18n()
   const touch = useGameTouch()
+  const rtl = lang === 'ar'
   const gameRef = useRef(null)
   const phaseRef = useRef('menu')
   const bestRef = useRef(0)
   const lastTrick = useRef(0)
   const lastBoost = useRef(0)
+  const lastNear = useRef(0)
+  const engineRef = useRef(null)
+  const modeRef = useRef('endless')
+  const profileRef = useRef(null)
 
   const [phase, setPhase] = useState('menu') // menu | playing | paused | over
+  const [screen, setScreen] = useState('home')
   const [ready, setReady] = useState(false)
   const [waited, setWaited] = useState(false)
   const [best, setBest] = useState(0)
-  const [result, setResult] = useState({ score: 0, distance: 0, coins: 0, flips: 0, reason: '' })
-  const [newBest, setNewBest] = useState(false)
-  const [savedName, setSavedName] = useState('')
-  const [hud, setHud] = useState({ score: 0, speed: 0, coins: 0, trick: 0, boost: 0, tilt: 0, air: false, hint: '', distance: 0 })
+  const [profile, setProfileState] = useState(() => loadLocal())
+  const [mode, setMode] = useState('endless')
+  const [hasGhost, setHasGhost] = useState(false)
+  const [result, setResult] = useState(null)
+  const [hud, setHud] = useState(EMPTY_HUD)
   const [legend, setLegend] = useState(true)
+  const [muted, setMuted] = useState(() => sound.muted)
+  const [coinBump, setCoinBump] = useState(false)
+  const [shareState, setShareState] = useState('')
+  const [challenge] = useState(() => readChallenge())
   const padLift = useBadgeClearance(72)
 
   usePageMeta({
@@ -99,12 +131,24 @@ export default function GameMoto() {
     full: true,
   })
 
-  const goPhase = (p) => {
-    phaseRef.current = p
-    setPhase(p)
-  }
+  const setProfile = useCallback((p) => {
+    if (!p) return
+    profileRef.current = p
+    setProfileState(p)
+    saveProfile(p)
+  }, [])
 
   useEffect(() => {
+    profileRef.current = profile
+  }, [profile])
+
+  useEffect(() => {
+    let alive = true
+    loadProfile().then((p) => {
+      if (!alive) return
+      profileRef.current = p
+      setProfileState(p)
+    })
     db.get('scores', GAME_ID)
       .then((row) => {
         const b = row ? Number(row.best) || 0 : 0
@@ -112,47 +156,115 @@ export default function GameMoto() {
         setBest(b)
       })
       .catch(() => {})
+    const offMute = sound.onMute((m) => setMuted(m))
+    engineRef.current = createEngineSound()
+    return () => {
+      alive = false
+      offMute()
+      engineRef.current?.dispose()
+    }
   }, [])
 
-  // لا تبقَ شاشة التحضير أبدية إن تعذّر تشغيل الرسوم ثلاثية الأبعاد
+  useEffect(() => {
+    engineRef.current?.setEnabled(profile.settings.engine)
+  }, [profile.settings.engine])
+
+  // المظهر الحالي يظهر على الدراجة فوراً (معاينة الكراج حيّة)
+  useEffect(() => {
+    if (ready) gameRef.current?.setLook(lookOf(profile))
+  }, [ready, profile])
+
+  // إزاحة الدراجة في القائمة لتظهر بجانب الأزرار على الشاشات العريضة
+  useEffect(() => {
+    if (!ready) return
+    const wide = typeof window !== 'undefined' && window.innerWidth >= 768
+    const shift = phase !== 'menu' ? 0 : wide ? (rtl ? 0.85 : -0.85) : 0
+    gameRef.current?.setMenuShift(shift)
+  }, [ready, phase, screen, rtl])
+
   useEffect(() => {
     const id = window.setTimeout(() => setWaited(true), 9000)
     return () => window.clearTimeout(id)
   }, [])
 
+  const goPhase = (p) => {
+    phaseRef.current = p
+    setPhase(p)
+  }
+
+  const endRun = (s) => {
+    const sc = Number(s.score) || 0
+    const runMode = modeRef.current
+    const run = {
+      mode: runMode, score: sc, distance: s.distance || 0, coins: s.coins || 0, flips: s.flips || 0, frontFlips: s.frontFlips || 0,
+      nearMiss: s.nearMiss || 0, maxCombo: s.maxCombo || 1, wheelieTime: s.wheelieTime || 0, powerups: s.powerups || 0, brakeUsed: !!s.brakeUsed,
+    }
+    const prevDaily = (profileRef.current || loadLocal()).daily.best
+    const { profile: next, earned, completed } = finishRun(profileRef.current || loadLocal(), run)
+    setProfile(next)
+    let isBest = false
+    if (runMode === 'endless' && sc > bestRef.current) {
+      isBest = true
+      bestRef.current = sc
+      setBest(sc)
+      db.upsert('scores', { best: sc, game: GAME_ID }, GAME_ID).catch(() => {})
+    }
+    let ghostSaved = false
+    if (runMode === 'daily') {
+      isBest = sc > prevDaily
+      ghostSaved = saveGhost(sc, gameRef.current?.recording() || [])
+    }
+    const name = ensurePlayerName() || getPlayerName()
+    submitScore(runMode === 'daily' ? DAILY_ID : GAME_ID, sc, name, { reason: s.reason, distance: s.distance, mode: runMode })
+    setResult({ ...run, reason: s.reason || '', earned, completed, isBest, ghostSaved, name })
+    setShareState('')
+    goPhase('over')
+    vibrate([40, 30, 70])
+  }
+
   const onFrame = (s) => {
     if (!s) return
     setHud({
-      score: s.score || 0, speed: s.speed || 0, coins: s.coins || 0, trick: s.trick || 0, boost: s.boost || 0,
-      tilt: s.tilt || 0, air: !!s.airborne, hint: s.hint || '', distance: s.distance || 0,
+      score: s.score || 0, speed: s.speed || 0, coins: s.coins || 0, trick: s.trick || 0, trickKind: s.trickKind || '', boost: s.boost || 0,
+      tilt: s.tilt || 0, air: !!s.airborne, hint: s.hint || '', distance: s.distance || 0, combo: s.combo || 1, comboT: s.comboT || 0,
+      near: s.near || 0, power: s.power || '', shield: !!s.shield, magnet: s.magnet || 0, slow: s.slow || 0, biome: s.biome || 'night',
+      biomeFlash: s.biomeFlash || 0, wheelie: !!s.wheelie,
     })
+    engineRef.current?.update(s.speed || 0, !!s.throttle, s.running && !s.paused)
     if (s.trick > 0 && lastTrick.current <= 0) vibrate(18)
     if (s.boost > 0 && lastBoost.current <= 0) vibrate(10)
+    if (s.near > 0 && lastNear.current <= 0) vibrate(8)
     lastTrick.current = s.trick
     lastBoost.current = s.boost
-    if (s.gameOver && (phaseRef.current === 'playing' || phaseRef.current === 'paused')) {
-      const sc = Number(s.score) || 0
-      setResult({ score: sc, distance: s.distance || 0, coins: s.coins || 0, flips: s.flips || 0, reason: s.reason || '' })
-      goPhase('over')
-      vibrate([40, 30, 70])
-      const isBest = sc > bestRef.current
-      setNewBest(isBest)
-      if (isBest) {
-        bestRef.current = sc
-        setBest(sc)
-        db.upsert('scores', { best: sc, game: GAME_ID }, GAME_ID).catch(() => {})
-      }
-      // الاسم نفسه الظاهر في اللوحة يُرسل مع النتيجة — لا صفوف بلا اسم
-      setSavedName(ensurePlayerName() || getPlayerName())
-      submitScore(GAME_ID, sc)
-    }
+    lastNear.current = s.near
+    if (s.gameOver && (phaseRef.current === 'playing' || phaseRef.current === 'paused')) endRun(s)
   }
 
-  const start = useCallback(() => {
-    setHud({ score: 0, speed: 0, coins: 0, trick: 0, boost: 0, tilt: 0, air: false, hint: '', distance: 0 })
+  const startRun = useCallback((runMode) => {
+    const g = gameRef.current
+    if (!g) return
+    const p = profileRef.current || loadLocal()
+    const day = todayKey()
+    modeRef.current = runMode
+    setMode(runMode)
+    const ghost = runMode === 'daily' ? loadGhost(day) : null
+    setHasGhost(!!ghost)
+    g.configure({
+      mode: runMode,
+      seed: runMode === 'daily' ? dailySeed(day) : (Math.random() * 2 ** 31) >>> 0,
+      upgrades: p.upgrades,
+      look: lookOf(p),
+      ghost: ghost ? ghost.frames : null,
+      quality: p.settings.quality,
+      autoGas: p.settings.autoGas,
+    })
+    // رمز جلسة لعب منفصل لمسار اليوم (لوحته مستقلة)
+    if (runMode === 'daily') bumpPlayCount(DAILY_ID).catch(() => {})
+    setHud(EMPTY_HUD)
     setLegend(true)
+    setResult(null)
     goPhase('playing')
-    if (gameRef.current) gameRef.current.start()
+    g.start()
   }, [])
 
   const setPaused = useCallback((v) => {
@@ -161,13 +273,21 @@ export default function GameMoto() {
     if (v && phaseRef.current === 'playing') {
       g.setPaused(true)
       goPhase('paused')
+      engineRef.current?.stop()
     } else if (!v && phaseRef.current === 'paused') {
       g.setPaused(false)
       goPhase('playing')
     }
   }, [])
 
-  // مفاتيح الكمبيوتر خارج اللعب: Enter/Space يبدأ، R يعيد، P/Esc إيقاف مؤقت
+  const toMenu = useCallback(() => {
+    gameRef.current?.setPaused(false)
+    engineRef.current?.stop()
+    setScreen('home')
+    goPhase('menu')
+  }, [])
+
+  // مفاتيح الكمبيوتر خارج اللعب
   useEffect(() => {
     const onKey = (e) => {
       const el = e.target
@@ -177,27 +297,29 @@ export default function GameMoto() {
       if ((e.code === 'KeyP' || e.code === 'Escape') && (p === 'playing' || p === 'paused')) {
         e.preventDefault()
         setPaused(p === 'playing')
-      } else if ((e.code === 'Enter' || e.code === 'Space') && (p === 'menu' || p === 'over')) {
+      } else if (e.code === 'Escape' && p === 'menu' && screen !== 'home') {
+        setScreen('home')
+      } else if ((e.code === 'Enter' || e.code === 'Space') && p === 'menu' && screen === 'home') {
         e.preventDefault()
-        start()
-      } else if (e.code === 'KeyR' && (p === 'over' || p === 'paused')) {
+        startRun('endless')
+      } else if ((e.code === 'KeyR' || e.code === 'Enter') && (p === 'over' || p === 'paused')) {
         e.preventDefault()
         if (p === 'paused') gameRef.current?.setPaused(false)
-        start()
+        startRun(modeRef.current)
+      } else if (e.code === 'KeyM' && p === 'over') {
+        toMenu()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [ready, start, setPaused])
+  }, [ready, screen, startRun, setPaused, toMenu])
 
-  // إخفاء دليل المفاتيح بعد ثوانٍ من بدء الجولة
   useEffect(() => {
     if (phase !== 'playing' || !legend) return
     const id = window.setTimeout(() => setLegend(false), 7000)
     return () => window.clearTimeout(id)
   }, [phase, legend])
 
-  // إيقاف مؤقت تلقائي عند مغادرة التبويب
   useEffect(() => {
     const onVis = () => {
       if (document.hidden) setPaused(true)
@@ -206,11 +328,99 @@ export default function GameMoto() {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [setPaused])
 
+  // التوجيه بإمالة الهاتف
+  useEffect(() => {
+    if (phase !== 'playing' || !profile.settings.tilt || !touch) return
+    const onTilt = (e) => {
+      const angle = window.screen?.orientation?.angle ?? window.orientation ?? 0
+      let v = 0
+      if (angle === 90) v = e.beta
+      else if (angle === -90 || angle === 270) v = -e.beta
+      else v = e.gamma
+      const x = Math.max(-1, Math.min(1, (Number(v) || 0) / 22))
+      gameRef.current?.setTiltAxis(Math.abs(x) < 0.08 ? 0 : x)
+    }
+    window.addEventListener('deviceorientation', onTilt)
+    return () => {
+      window.removeEventListener('deviceorientation', onTilt)
+      gameRef.current?.setTiltAxis(0)
+    }
+  }, [phase, profile.settings.tilt, touch])
+
+  const changeSettings = async (next) => {
+    // iOS يطلب إذناً صريحاً لحساس الإمالة
+    if (next.tilt && !profile.settings.tilt && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try {
+        const r = await DeviceOrientationEvent.requestPermission()
+        if (r !== 'granted') next = { ...next, tilt: false }
+      } catch {
+        next = { ...next, tilt: false }
+      }
+    }
+    setProfile({ ...profileRef.current, settings: next })
+  }
+
+  const bumpCoins = () => {
+    setCoinBump(true)
+    setTimeout(() => setCoinBump(false), 260)
+  }
+
+  const share = async () => {
+    if (!result) return
+    setShareState('busy')
+    const day = todayKey()
+    const url = challengeUrl({ name: result.name, score: result.score, mode: result.mode, day })
+    let blob = null
+    try {
+      blob = await scoreCard({
+        score: result.score, distance: result.distance, coins: result.coins, flips: result.flips + result.frontFlips,
+        maxCombo: result.maxCombo, name: result.name, rtl,
+        shot: gameCover('moto'),
+        labels: {
+          title: result.mode === 'daily' ? t('moto.share.titleDaily') : t('moto.share.title'),
+          score: t('moto.over.score'), distance: t('moto.stat.distance'), coins: t('moto.stat.coins'), flips: t('moto.stat.flips'),
+          combo: t('moto.stat.combo'), cta: t('moto.share.cta'),
+        },
+      })
+    } catch {
+      blob = null
+    }
+    const r = await shareResult({ blob, url, text: t('moto.share.text', { score: result.score }) })
+    setShareState(r)
+  }
+
   const hold = (action, down) => gameRef.current?.setInput(action, down)
   const playing = ready && phase === 'playing'
+  const s = profile.settings
+  const padScale = s.padSize || 'md'
 
   const hintText =
     hud.hint === 'jump' ? t('moto.hint.jump') : hud.hint === 'steerLeft' ? t('moto.hint.left') : hud.hint === 'steerRight' ? t('moto.hint.right') : ''
+
+  const steerPads = (
+    <div className="flex flex-col items-start gap-2">
+      <Pad label={t('moto.control.brake')} caption={t('moto.control.brakeFront')} icon={Hand} size="sm" scale={padScale} tone="red" onDown={() => hold('down', true)} onUp={() => hold('down', false)} />
+      {!s.tilt && (
+        <div className="flex items-end gap-2">
+          <Pad label={t('moto.control.left')} icon={ChevronLeft} scale={padScale} tone="white" onDown={() => hold('left', true)} onUp={() => hold('left', false)} />
+          <Pad label={t('moto.control.right')} icon={ChevronRight} scale={padScale} tone="white" onDown={() => hold('right', true)} onUp={() => hold('right', false)} />
+        </div>
+      )}
+    </div>
+  )
+  const actionPads = (
+    <div className="flex items-end gap-2">
+      <div className="flex flex-col items-center gap-2">
+        <Pad label={t('moto.control.flip')} caption={t('moto.control.flipWheelie')} icon={RotateCcw} size="sm" scale={padScale} tone="cyan" onDown={() => hold('dash', true)} onUp={() => hold('dash', false)} />
+        <Pad label={t('moto.control.jump')} caption={t('moto.control.jump')} icon={ChevronsUp} scale={padScale} tone="cyan" onDown={() => hold('jump', true)} onUp={() => hold('jump', false)} />
+      </div>
+      {!s.autoGas && (
+        <Pad label={t('moto.control.gas')} caption={t('moto.control.gas')} icon={Zap} size="lg" scale={padScale} onDown={() => hold('up', true)} onUp={() => hold('up', false)} />
+      )}
+    </div>
+  )
+
+  const beatChallenge = challenge && result && result.score > challenge.score
 
   return (
     <div className="fixed inset-0 bg-[#05161d]">
@@ -222,9 +432,8 @@ export default function GameMoto() {
         }}
         onFrame={onFrame}
       >
-        {/* شاشة التحضير */}
         {!ready && !waited && (
-          <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-[#05161d]">
+          <div className="pointer-events-auto absolute inset-0 z-40 grid place-items-center bg-[#05161d]">
             <div className="flex flex-col items-center gap-3">
               <div className="h-9 w-9 animate-spin rounded-full border-2 border-cyan-300/25 border-t-amber-300" />
               <div className="font-display text-lg text-amber-200">{t('moto.loading.title')}</div>
@@ -233,21 +442,65 @@ export default function GameMoto() {
           </div>
         )}
 
+        {/* القائمة الرئيسية وشاشاتها */}
+        {ready && phase === 'menu' && (
+          <MotoMenu
+            t={t}
+            profile={profile}
+            screen={screen}
+            setScreen={setScreen}
+            best={best}
+            touch={touch}
+            muted={muted}
+            onMute={(m) => sound.setMuted(m)}
+            challenge={challenge}
+            coinBump={coinBump}
+            onPlay={() => startRun('endless')}
+            onDaily={() => startRun('daily')}
+            onBuy={(kind, item) => {
+              const next = buyItem(profileRef.current, kind, item)
+              if (next) {
+                setProfile(next)
+                bumpCoins()
+                vibrate(12)
+              } else {
+                vibrate([20, 40, 20])
+              }
+            }}
+            onEquip={(kind, id) => setProfile(equipItem(profileRef.current, kind, id))}
+            onUpgrade={(id) => {
+              const next = buyUpgrade(profileRef.current, id)
+              if (next) {
+                setProfile(next)
+                bumpCoins()
+              }
+            }}
+            onClaim={(id) => {
+              setProfile(claimMission(profileRef.current, id))
+              bumpCoins()
+              vibrate(20)
+            }}
+            onSettings={changeSettings}
+          />
+        )}
+
         {/* شريط المعلومات */}
         {ready && (phase === 'playing' || phase === 'paused') && (
           <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 pt-[calc(env(safe-area-inset-top,0px)+0.6rem)]">
             <div className="flex items-center gap-2">
-              <Link
-                to="/"
-                className="pointer-events-auto grid h-11 w-11 place-items-center rounded-xl border border-white/15 bg-black/50 text-white/80 backdrop-blur"
-                aria-label={t('moto.back')}
-              >
-                <ArrowRight className="h-4 w-4 ltr:rotate-180" />
-              </Link>
               <div className="rounded-xl border border-amber-300/30 bg-black/55 px-3 py-1.5 text-center backdrop-blur">
                 <div className="text-[9px] tracking-widest text-amber-300/70">{t('moto.score')}</div>
                 <div className="font-display text-xl leading-none text-amber-100 tabular-nums">{hud.score}</div>
               </div>
+              {hud.combo > 1 && (
+                <div key={hud.combo} className="moto-pop relative rounded-xl border border-fuchsia-300/50 bg-fuchsia-500/20 px-2.5 py-1.5 text-center backdrop-blur">
+                  <div className="text-[9px] tracking-widest text-fuchsia-200/80">{t('moto.hud.combo')}</div>
+                  <div className="font-display text-xl leading-none text-white" dir="ltr">×{hud.combo}</div>
+                  <div className="absolute inset-x-1 bottom-0.5 h-0.5 overflow-hidden rounded-full bg-white/15">
+                    <div className="h-full bg-fuchsia-300" style={{ width: `${Math.min(100, (hud.comboT / 5) * 100)}%` }} />
+                  </div>
+                </div>
+              )}
               <div className="hidden rounded-xl border border-cyan-300/25 bg-black/50 px-2.5 py-1.5 text-[11px] text-cyan-100/90 backdrop-blur sm:block">
                 <div className="flex items-center gap-1 tabular-nums">
                   <Gauge className="h-3 w-3" /> {hud.speed}
@@ -257,12 +510,23 @@ export default function GameMoto() {
                   <Sparkles className="h-3 w-3" /> {hud.coins}
                 </div>
               </div>
+              <div className="flex gap-1">
+                {hud.shield && <span className="grid h-9 w-9 place-items-center rounded-xl border border-cyan-300/50 bg-cyan-400/20 text-cyan-100"><Shield className="h-4 w-4" /></span>}
+                {hud.magnet > 0 && <span className="grid h-9 w-9 place-items-center rounded-xl border border-pink-300/50 bg-pink-400/20 text-pink-100"><Magnet className="h-4 w-4" /></span>}
+                {hud.slow > 0 && <span className="grid h-9 w-9 place-items-center rounded-xl border border-white/40 bg-white/15 text-white"><Hourglass className="h-4 w-4" /></span>}
+              </div>
             </div>
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-black/50 px-2.5 py-2 text-[12px] text-white/75 backdrop-blur tabular-nums">
-                <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
-                {best}
-              </div>
+              {mode === 'daily' ? (
+                <span className="rounded-xl border border-cyan-300/40 bg-cyan-500/15 px-2.5 py-2 text-[11.5px] font-bold text-cyan-100 backdrop-blur">
+                  {t('moto.hud.daily')}
+                </span>
+              ) : (
+                <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-black/50 px-2.5 py-2 text-[12px] text-white/75 backdrop-blur tabular-nums">
+                  <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
+                  {best}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setPaused(phase === 'playing')}
@@ -275,12 +539,30 @@ export default function GameMoto() {
           </header>
         )}
 
-        {/* تنبيهات وسط أعلى الشاشة: شقلبة، تعزيز، ميلان خطر، تلميح */}
+        {/* التنبيهات */}
         {playing && (
-          <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top,0px)+4.4rem)] z-20 flex flex-col items-center gap-1.5">
+          <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top,0px)+4.6rem)] z-20 flex flex-col items-center gap-1.5">
+            {hud.biomeFlash > 0 && (
+              <span className="moto-pop rounded-2xl border border-white/25 bg-black/50 px-5 py-2 font-display text-2xl text-white backdrop-blur">
+                {t('moto.biome.' + hud.biome)}
+              </span>
+            )}
             {hud.trick > 0 && (
-              <span className="animate-pulse rounded-full border border-amber-300/50 bg-amber-400/20 px-3 py-1 font-display text-sm text-amber-100">
-                {t('moto.flipOk')}
+              <span className="moto-pop rounded-full border border-amber-300/50 bg-amber-400/20 px-3 py-1 font-display text-sm text-amber-100">
+                {t('moto.trick.' + (hud.trickKind || 'back'))}
+              </span>
+            )}
+            {hud.near > 0 && (
+              <span className="moto-pop rounded-full border border-fuchsia-300/50 bg-fuchsia-500/20 px-3 py-1 font-display text-sm text-fuchsia-50">
+                {t('moto.hud.near')}
+              </span>
+            )}
+            {hud.wheelie && (
+              <span className="rounded-full border border-amber-300/40 bg-black/45 px-3 py-1 text-[13px] font-bold text-amber-100">{t('moto.hud.wheelie')}</span>
+            )}
+            {hud.power && (
+              <span className="moto-pop rounded-full border border-cyan-300/50 bg-cyan-400/15 px-3 py-1 font-display text-sm text-cyan-50">
+                {t('moto.power.' + hud.power)}
               </span>
             )}
             {hud.boost > 0 && (
@@ -301,83 +583,35 @@ export default function GameMoto() {
           </div>
         )}
 
-        {/* دليل مفاتيح الكمبيوتر — يظهر أول الجولة ثم يختفي */}
+        {playing && mode === 'daily' && hasGhost && (
+          <div className="pointer-events-none absolute end-3 top-[calc(env(safe-area-inset-top,0px)+4.2rem)] z-20 flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[11px] text-cyan-100/90 backdrop-blur">
+            <Ghost className="h-3.5 w-3.5" /> {t('moto.hud.ghost')}
+          </div>
+        )}
+
+        {/* دليل مفاتيح الكمبيوتر */}
         {playing && !touch && legend && (
           <div className="pointer-events-none absolute inset-x-0 bottom-6 z-20 flex justify-center px-4">
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl border border-white/15 bg-black/55 px-4 py-2.5 text-[12px] text-white/80 backdrop-blur" dir="ltr">
               <span className="flex items-center gap-1.5"><Key>↑</Key><Key>W</Key> {t('moto.control.gas')}</span>
-              <span className="flex items-center gap-1.5"><Key>↓</Key><Key>S</Key> {t('moto.control.brake')}</span>
+              <span className="flex items-center gap-1.5"><Key>↓</Key><Key>S</Key> {t('moto.control.brakeFront')}</span>
               <span className="flex items-center gap-1.5"><Key>←</Key><Key>→</Key> {t('moto.control.steer')}</span>
               <span className="flex items-center gap-1.5"><Key>Space</Key> {t('moto.control.jump')}</span>
-              <span className="flex items-center gap-1.5"><Key>Shift</Key> {t('moto.control.flip')}</span>
+              <span className="flex items-center gap-1.5"><Key>Shift</Key> {t('moto.control.flipWheelie')}</span>
               <span className="flex items-center gap-1.5"><Key>P</Key> {t('moto.pause')}</span>
             </div>
           </div>
         )}
 
-        {/* أزرار اللمس: التوجيه والفرامل يساراً، الغاز والقفز والشقلبة يميناً */}
+        {/* أزرار اللمس */}
         {playing && touch && (
           <div
             dir="ltr"
             className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 px-3"
             style={{ paddingBottom: `calc(${padLift}px + env(safe-area-inset-bottom, 0px))` }}
           >
-            <div className="flex flex-col items-start gap-2">
-              <Pad
-                label={t('moto.control.brake')}
-                caption={t('moto.control.brake')}
-                icon={Hand}
-                size="sm"
-                tone="red"
-                onDown={() => hold('down', true)}
-                onUp={() => hold('down', false)}
-              />
-              <div className="flex items-end gap-2">
-                <Pad
-                  label={t('moto.control.left')}
-                  icon={ChevronLeft}
-                  tone="white"
-                  onDown={() => hold('left', true)}
-                  onUp={() => hold('left', false)}
-                />
-                <Pad
-                  label={t('moto.control.right')}
-                  icon={ChevronRight}
-                  tone="white"
-                  onDown={() => hold('right', true)}
-                  onUp={() => hold('right', false)}
-                />
-              </div>
-            </div>
-            <div className="flex items-end gap-2">
-              <div className="flex flex-col items-center gap-2">
-                <Pad
-                  label={t('moto.control.flip')}
-                  caption={t('moto.control.flip')}
-                  icon={RotateCcw}
-                  size="sm"
-                  tone="cyan"
-                  onDown={() => hold('dash', true)}
-                  onUp={() => hold('dash', false)}
-                />
-                <Pad
-                  label={t('moto.control.jump')}
-                  caption={t('moto.control.jump')}
-                  icon={ChevronsUp}
-                  tone="cyan"
-                  onDown={() => hold('jump', true)}
-                  onUp={() => hold('jump', false)}
-                />
-              </div>
-              <Pad
-                label={t('moto.control.gas')}
-                caption={t('moto.control.gas')}
-                icon={Zap}
-                size="lg"
-                onDown={() => hold('up', true)}
-                onUp={() => hold('up', false)}
-              />
-            </div>
+            {s.leftHand ? actionPads : steerPads}
+            {s.leftHand ? steerPads : actionPads}
           </div>
         )}
 
@@ -396,97 +630,87 @@ export default function GameMoto() {
               <button
                 onClick={() => {
                   gameRef.current?.setPaused(false)
-                  start()
+                  startRun(modeRef.current)
                 }}
                 className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 py-3 text-sm text-white/80 hover:bg-white/10"
               >
                 <RotateCcw className="h-4 w-4" />
                 {t('moto.restart')}
               </button>
-              <Link to="/" className="mt-2 block rounded-2xl border border-white/[0.12] py-3 text-sm text-white/60 hover:bg-white/5">
-                {t('moto.back')}
-              </Link>
+              <button onClick={toMenu} className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/[0.12] py-3 text-sm text-white/65 hover:bg-white/5">
+                <Home className="h-4 w-4" />
+                {t('moto.over.menu')}
+              </button>
               {!touch && <p className="mt-3 text-[11px] text-white/45">{t('moto.keys.pause')}</p>}
             </div>
           </div>
         )}
 
-        {/* شاشة البداية */}
-        {ready && phase === 'menu' && (
-          <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-gradient-to-t from-[#05161d]/90 via-[#05161d]/30 to-transparent p-6 md:items-end md:pb-10">
-            <div className="panel reveal w-full max-w-sm rounded-3xl p-6 text-center">
-              <h1 className="font-display text-2xl gold-leaf">{t('game.moto.title')}</h1>
-              <p className="mt-2 text-[13px] leading-relaxed text-white/70">{t('moto.menu.desc')}</p>
-              <div className="mt-4 grid grid-cols-3 gap-2 text-[11px] text-white/70">
-                <div className="rounded-xl border border-white/10 bg-black/30 p-2">
-                  <div className="text-base">🕳️</div>
-                  {t('moto.menu.pits')}
-                </div>
-                <div className="rounded-xl border border-white/10 bg-black/30 p-2">
-                  <div className="text-base">🚧</div>
-                  {t('moto.menu.barriers')}
-                </div>
-                <div className="rounded-xl border border-white/10 bg-black/30 p-2">
-                  <div className="text-base">⚡</div>
-                  {t('moto.menu.boost')}
-                </div>
-              </div>
-              <button
-                onClick={start}
-                className="pad-btn mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 py-3.5 text-sm font-extrabold text-[#20160a] shadow-lg shadow-amber-900/40"
-              >
-                <Play className="h-4 w-4" fill="currentColor" />
-                {t('moto.start')}
-              </button>
-              <p className="mt-3 text-[11px] leading-relaxed text-white/50">{touch ? t('moto.touchKeys') : t('moto.keys')}</p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-amber-200/60">{t('moto.scoreNote')}</p>
-            </div>
-          </div>
-        )}
-
         {/* شاشة النهاية */}
-        {ready && phase === 'over' && (
-          <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#05161d]/80 p-6 backdrop-blur-sm">
-            <div className="panel reveal w-full max-w-sm rounded-3xl p-6 text-center">
-              <div className="text-[11px] tracking-[0.3em] text-amber-300/70">GAME OVER</div>
+        {ready && phase === 'over' && result && (
+          <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#05161d]/80 p-4 backdrop-blur-sm">
+            <div className="panel moto-rise my-auto w-full max-w-sm rounded-3xl p-5 text-center">
+              <div className="text-[11px] tracking-[0.3em] text-amber-300/70">{result.mode === 'daily' ? t('moto.hud.daily') : 'GAME OVER'}</div>
               <h2 className="mt-1 font-display text-2xl text-white/95">{t('moto.over.title')}</h2>
               {result.reason && <p className="mt-1 text-[12.5px] text-rose-200/90">{t('moto.reason.' + result.reason)}</p>}
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-amber-300/25 bg-amber-400/10 p-3">
-                  <div className="text-[11px] text-amber-200/80">{t('moto.over.score')}</div>
-                  <div className="font-display text-2xl text-amber-100 tabular-nums">{result.score}</div>
-                  {newBest && <div className="mt-0.5 text-[10px] font-bold text-amber-300">{t('moto.newBest')}</div>}
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-black/30 p-3">
-                  <div className="text-[11px] text-white/55">{t('moto.over.best')}</div>
-                  <div className="font-display text-2xl text-white/85 tabular-nums">{best}</div>
-                </div>
+
+              <div className="mt-4 rounded-2xl border border-amber-300/30 bg-amber-400/10 p-3">
+                <div className="text-[11px] text-amber-200/80">{t('moto.over.score')}</div>
+                <div className="font-display text-5xl leading-tight text-amber-100 tabular-nums">{result.score}</div>
+                {result.isBest && <div className="moto-pop mt-0.5 text-[12px] font-bold text-amber-300">{t('moto.newBest')}</div>}
               </div>
-              <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] text-white/65">
-                <div className="rounded-xl bg-white/[0.04] py-1.5"><Flag className="mx-auto mb-0.5 h-3.5 w-3.5 text-cyan-300/80" />{result.distance}m</div>
-                <div className="rounded-xl bg-white/[0.04] py-1.5"><Sparkles className="mx-auto mb-0.5 h-3.5 w-3.5 text-amber-300/80" />{result.coins}</div>
-                <div className="rounded-xl bg-white/[0.04] py-1.5"><RotateCcw className="mx-auto mb-0.5 h-3.5 w-3.5 text-cyan-300/80" />{result.flips}</div>
+
+              <div className="mt-2 grid grid-cols-4 gap-1.5 text-[11px] text-white/70">
+                <div className="rounded-xl bg-white/[0.05] py-1.5"><Flag className="mx-auto mb-0.5 h-3.5 w-3.5 text-cyan-300/80" />{result.distance}m</div>
+                <div className="rounded-xl bg-white/[0.05] py-1.5"><Sparkles className="mx-auto mb-0.5 h-3.5 w-3.5 text-amber-300/80" />{result.coins}</div>
+                <div className="rounded-xl bg-white/[0.05] py-1.5"><RotateCcw className="mx-auto mb-0.5 h-3.5 w-3.5 text-cyan-300/80" />{result.flips + result.frontFlips}</div>
+                <div className="rounded-xl bg-white/[0.05] py-1.5"><span className="block font-bold text-fuchsia-200" dir="ltr">×{result.maxCombo}</span>{t('moto.stat.combo')}</div>
               </div>
-              {savedName && <p className="mt-3 text-[11px] text-white/50">{t('lb.submittedAs', { name: savedName })}</p>}
+
+              <div className="mt-2 flex items-center justify-center gap-1.5 text-[13px] font-bold text-amber-200">
+                <Coins className="h-4 w-4" /> {t('moto.over.coins', { n: result.earned })}
+              </div>
+              {result.completed.length > 0 && (
+                <div className="mt-2 rounded-xl border border-amber-300/40 bg-amber-400/10 px-3 py-2 text-[12px] text-amber-50">
+                  <Target className="me-1 inline h-4 w-4 text-amber-300" />
+                  {t('moto.over.missions', { n: result.completed.length })}
+                  <div className="mt-1 text-[11px] text-amber-100/80">{result.completed.map((id) => t('moto.mission.' + id, { goal: missionDef(id)?.goal })).join(' · ')}</div>
+                </div>
+              )}
+              {challenge && (
+                <div className={`mt-2 rounded-xl px-3 py-2 text-[12.5px] ${beatChallenge ? 'bg-emerald-500/15 text-emerald-100' : 'bg-rose-500/10 text-rose-100'}`}>
+                  <Swords className="me-1 inline h-4 w-4" />
+                  {beatChallenge ? t('moto.over.beat', { name: challenge.by || '?' }) : t('moto.over.notBeat', { name: challenge.by || '?', score: challenge.score })}
+                </div>
+              )}
+              {result.ghostSaved && <p className="mt-2 text-[11.5px] text-cyan-200/80"><Ghost className="me-1 inline h-3.5 w-3.5" />{t('moto.over.ghost')}</p>}
+              {result.name && <p className="mt-2 text-[11px] text-white/50">{t('lb.submittedAs', { name: result.name })}</p>}
+
               <button
-                onClick={start}
+                onClick={() => startRun(result.mode)}
                 className="pad-btn mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 py-3.5 text-sm font-extrabold text-[#20160a]"
               >
                 <RotateCcw className="h-4 w-4" />
                 {t('moto.retry')}
                 {!touch && <span className="ms-1 text-[11px] font-bold opacity-70">(R)</span>}
               </button>
-              <button
-                onClick={() => navigate('/', { state: { lbTab: GAME_ID } })}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400/20"
-              >
-                <ListOrdered className="h-4 w-4" />
-                {t('lb.openTab', { tab: t('game.moto.tag') })}
-              </button>
-              <Link
-                to="/"
-                className="mt-2 block rounded-2xl border border-white/[0.12] bg-white/5 py-3 text-sm text-white/70 transition hover:bg-white/10"
-              >
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button
+                  onClick={share}
+                  disabled={shareState === 'busy'}
+                  className="flex items-center justify-center gap-1.5 rounded-2xl border border-cyan-300/40 bg-cyan-400/10 py-3 text-[13px] font-bold text-cyan-100 hover:bg-cyan-400/20"
+                >
+                  <Share2 className="h-4 w-4" />
+                  {shareState === 'copied' ? t('moto.over.copied') : shareState === 'shared' ? t('moto.over.shared') : t('moto.over.share')}
+                </button>
+                <button onClick={toMenu} className="flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 py-3 text-[13px] text-white/80 hover:bg-white/10">
+                  <Home className="h-4 w-4" />
+                  {t('moto.over.menu')}
+                  {!touch && <span className="text-[10px] opacity-60">(M)</span>}
+                </button>
+              </div>
+              <Link to="/" className="mt-2 flex items-center justify-center gap-1 py-2 text-[12px] text-white/50 hover:text-white/80">
+                <ArrowRight className="h-3.5 w-3.5 ltr:rotate-180" />
                 {t('moto.back')}
               </Link>
             </div>

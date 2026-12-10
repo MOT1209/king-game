@@ -68,13 +68,13 @@ export function preferredBoardTab() {
   return read(TAB_KEY)
 }
 
-export async function submitScore(game, score, name) {
+export async function submitScore(game, score, name, meta = null) {
   const value = Math.round(Number(score) || 0)
   if (!game || !Number.isFinite(value) || value <= 0 || value > MAX_SCORE) return null
   const player = rememberPlayerName(name) || ensurePlayerName()
   openLeaderboardFor(game)
   try {
-    return await recordScore(game, value, player)
+    return await recordScore(game, value, player, meta)
   } catch {
     return null
   }
@@ -86,14 +86,14 @@ export function isMyRow(row, playerKey, playerName) {
   return !!playerName && row.name === playerName
 }
 
-export function useLeaderboard(game = null, limit = 200) {
+export function useLeaderboard(game = null, limit = 200, since = '') {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   useEffect(() => {
     let alive = true
     setLoading(true)
-    fetchLeaderboard(game, limit)
+    fetchLeaderboard(game, limit, since)
       .then((list) => {
         if (!alive) return
         setRows(Array.isArray(list) ? list : [])
@@ -108,7 +108,7 @@ export function useLeaderboard(game = null, limit = 200) {
     return () => {
       alive = false
     }
-  }, [game, limit])
+  }, [game, limit, since])
   const sorted = useMemo(
     () =>
       rows

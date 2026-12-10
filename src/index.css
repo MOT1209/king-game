@@ -218,3 +218,63 @@ html[dir='rtl'] .admin-throne {
 .admin-input option { background: #0a2c38; }
 .admin-input.admin-input-icon { padding-inline-start: 2.5rem; }
 .admin-focus:focus-visible { outline: 2px solid #f5b32b; outline-offset: 2px; }
+
+/* ── سباق الدراجات: القائمة الرئيسية ───────────────────── */
+@keyframes motoRise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.moto-rise { animation: motoRise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes motoShine {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  60%, 100% { transform: translateX(260%) skewX(-20deg); }
+}
+.moto-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: motoShine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.moto-title {
+  background: linear-gradient(100deg, #fff4c8 0%, #f5c34a 35%, #fff 50%, #f5c34a 65%, #b9831f 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 22px rgba(245, 179, 43, 0.35));
+  animation: motoTitle 6s linear infinite;
+}
+@keyframes motoTitle {
+  from { background-position: 0% 0; }
+  to { background-position: 220% 0; }
+}
+
+@keyframes motoAurora {
+  0%, 100% { opacity: 0.85; transform: scale(1) translate3d(0, 0, 0); }
+  50% { opacity: 1; transform: scale(1.08) translate3d(2%, -2%, 0); }
+}
+.moto-aurora {
+  background:
+    radial-gradient(60% 50% at 15% 85%, rgba(245, 179, 43, 0.22), transparent 70%),
+    radial-gradient(50% 45% at 85% 15%, rgba(55, 230, 255, 0.18), transparent 70%),
+    linear-gradient(to top, rgba(3, 18, 26, 0.92), rgba(3, 18, 26, 0.2) 55%, rgba(3, 18, 26, 0.55));
+  animation: motoAurora 9s ease-in-out infinite;
+}
+[dir='rtl'] .moto-aurora {
+  background:
+    radial-gradient(60% 50% at 85% 85%, rgba(245, 179, 43, 0.22), transparent 70%),
+    radial-gradient(50% 45% at 15% 15%, rgba(55, 230, 255, 0.18), transparent 70%),
+    linear-gradient(to top, rgba(3, 18, 26, 0.92), rgba(3, 18, 26, 0.2) 55%, rgba(3, 18, 26, 0.55));
+}
+
+@keyframes motoPop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.moto-pop { animation: motoPop 0.35s ease-out both; }
