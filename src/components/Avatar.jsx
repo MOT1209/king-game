@@ -54,6 +54,8 @@ export default function Avatar({ user, role = 'guest', size = 'md', className = 
           alt=""
           aria-hidden="true"
           loading="lazy"
+          referrerPolicy="no-referrer"
+          decoding="async"
           onError={() => setFailedUrl(url)}
           className="h-full w-full object-cover"
         />
