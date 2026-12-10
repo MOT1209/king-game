@@ -40,9 +40,11 @@ export default function GameArena() {
   const [waited, setWaited] = useState(false)
   const [best, setBest] = useState(0)
   const [finalScore, setFinalScore] = useState(0)
-  const HUD0 = { score: 0, health: 100, wave: 1, kills: 0, hurt: false, dashCd: 0, charge: 0, block: 1, blockBroken: false, offscreen: [] }
+  const HUD0 = { score: 0, health: 100, wave: 1, kills: 0, hurt: false, dashCd: 0, charge: 0, block: 1, blockBroken: false, offscreen: [], offer: null, combo: 0, mult: 1, coins: 0, waveId: 0, boss: null }
   const [hud, setHud] = useState(HUD0)
   const [paused, setPaused] = useState(false)
+  const [banner, setBanner] = useState(null)
+  const lastWaveId = useRef(0)
 
   const goPhase = (p) => {
     phaseRef.current = p
@@ -78,6 +80,12 @@ export default function GameArena() {
       block: s.block ?? 1,
       blockBroken: !!s.blockBroken,
       offscreen: s.offscreen || [],
+      offer: s.offer || null,
+      combo: s.combo || 0,
+      mult: s.mult || 1,
+      coins: s.coins || 0,
+      waveId: s.waveId || 0,
+      boss: s.boss ?? null,
     })
     if (s.gameOver && phaseRef.current === 'playing') {
       const sc = Number(s.score) || 0
@@ -97,6 +105,8 @@ export default function GameArena() {
     setFinalScore(0)
     setSavedName('')
     setHud(HUD0)
+    lastWaveId.current = 0
+    setBanner(null)
     setPaused(false)
     goPhase('playing')
     if (gameRef.current) gameRef.current.start()
@@ -170,6 +180,21 @@ export default function GameArena() {
     setMuted(next)
   }
   const upd = (patch) => setSettings((s) => ({ ...s, ...patch }))
+
+  useEffect(() => {
+    if (phase !== 'playing') return undefined
+    if (hud.waveId > lastWaveId.current) {
+      lastWaveId.current = hud.waveId
+      setBanner(hud.wave % 5 === 0 ? t('arena.boss') : t('arena.wave', { n: hud.wave }))
+      const id = window.setTimeout(() => setBanner(null), 1700)
+      return () => window.clearTimeout(id)
+    }
+    return undefined
+  }, [hud.waveId, hud.wave, phase, t])
+
+  const pickUp = (id) => {
+    if (gameRef.current) gameRef.current.pickUpgrade(id)
+  }
 
   const hpPct = Math.max(0, Math.min(100, hud.health))
 
@@ -335,6 +360,49 @@ export default function GameArena() {
           />
         ))}
 
+        {ready && phase === 'playing' && hud.combo >= 2 && (
+          <div className="pointer-events-none absolute start-1/2 top-[calc(env(safe-area-inset-top,0px)+4.6rem)] z-20 -translate-x-1/2 text-center">
+            <div className="font-display text-xl text-amber-200 drop-shadow">×{hud.mult.toFixed(1)}</div>
+            <div className="text-[10px] text-amber-100/70">{t('arena.combo')} {hud.combo}</div>
+          </div>
+        )}
+
+        {ready && phase === 'playing' && hud.boss !== null && (
+          <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top,0px)+8rem)] z-20 mx-auto w-48">
+            <div className="mb-0.5 text-center text-[10px] font-bold tracking-widest text-rose-300">{t('arena.boss')}</div>
+            <div className="h-2 overflow-hidden rounded-full bg-white/15">
+              <div className="h-full rounded-full bg-gradient-to-r from-rose-600 to-orange-400" style={{ width: `${Math.round(hud.boss * 100)}%` }} />
+            </div>
+          </div>
+        )}
+
+        {banner && phase === 'playing' && (
+          <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 text-center">
+            <div className="font-display text-4xl text-amber-200 drop-shadow-[0_4px_14px_rgba(0,0,0,.8)]">{banner}</div>
+          </div>
+        )}
+
+        {ready && phase === 'playing' && hud.offer && (
+          <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#04141a]/80 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md">
+              <h2 className="mb-3 text-center font-display text-2xl text-amber-100">{t('arena.up.title')}</h2>
+              <div className="grid grid-cols-3 gap-2">
+                {hud.offer.map((id) => (
+                  <button
+                    key={id}
+                    onClick={() => pickUp(id)}
+                    className="panel rounded-2xl border border-amber-300/30 p-3 text-center transition hover:border-amber-300/70 hover:bg-amber-400/10"
+                  >
+                    <div className="text-2xl">{{ dmg: '⚔️', speed: '👟', reach: '📏', lifesteal: '🩸', dashcd: '💨', heal: '❤️' }[id]}</div>
+                    <div className="mt-1 text-[13px] font-bold text-amber-100">{t(`arena.up.${id}`)}</div>
+                    <div className="mt-1 text-[10px] leading-snug text-white/55">{t(`arena.up.${id}.d`)}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {ready && phase === 'playing' && paused && !showSettings && (
           <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#04141a]/80 p-6 backdrop-blur-sm">
             <div className="panel reveal w-full max-w-xs rounded-3xl p-6 text-center">
@@ -439,7 +507,7 @@ export default function GameArena() {
       {/* تحكم اللمس: عصا عائمة + ضربة/تفادي/خاصة/درع، ترفع نفسها فوق شارة المنصة */}
       <ArenaTouchPad
         input={padInput}
-        active={phase === 'playing' && !paused && !showSettings}
+        active={phase === 'playing' && !paused && !showSettings && !hud.offer}
         settings={settings}
         status={hud}
         labels={{ attack: t('arena.attack'), dash: t('arena.dash'), special: t('arena.special'), block: t('arena.block') }}
