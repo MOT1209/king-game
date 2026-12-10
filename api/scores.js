@@ -10,7 +10,8 @@ const LIMITS = {
   moto: { perSec: 1500, max: 1000000 },
   minecraft: { perSec: 1500, max: 1000000 },
   kingcraft: { perSec: 1500, max: 1000000 },
-  farm: { perSec: 1500, max: 1000000 },
+  // المزرعة تبيع بالمعدّل البطيء للاقتصاد: النقاط تأتي من البيع لا من عدد الأيام.
+  farm: { perSec: 120, max: 300000 },
   arena: { perSec: 1500, max: 1000000 },
   star: { perSec: 1500, max: 1000000 },
   'moto-daily': { perSec: 1500, max: 1000000 },
