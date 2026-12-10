@@ -164,3 +164,42 @@ test('ES256 tokens are verified with the project public key', async () => {
     globalThis.fetch = realFetch
   }
 })
+
+test('community games: published ones get play sessions and scores, others are refused', async () => {
+  process.env.SUPABASE_URL = 'http://db.test'
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'k'
+  const realFetch = globalThis.fetch
+  const realNow = Date.now
+  const seen = []
+  globalThis.fetch = async (u, opts = {}) => {
+    const url = String(u)
+    seen.push(`${opts.method || 'GET'} ${url}`)
+    if (url.includes('/kg_store')) {
+      const body = JSON.stringify([{ value: [{ id: 'lib-abc', name: 'My Game' }] }])
+      return { ok: true, text: async () => body, json: async () => JSON.parse(body) }
+    }
+    if (url.includes('/rest/v1/games')) return { ok: true, text: async () => '', json: async () => null }
+    if (url.includes('increment_play')) return { ok: true, json: async () => 3 }
+    if (url.includes('game_results')) return { ok: true, json: async () => [{ id: '9', created_at: '2026-12-10' }] }
+    return { ok: false, text: async () => '', json: async () => ({}) }
+  }
+  try {
+    assert.equal((await call(play, { body: { game: 'g:nope' } })).code, 400) // not published
+    assert.equal((await call(play, { body: { game: 'g:../x' } })).code, 400) // bad shape
+    const p = await call(play, { body: { game: 'g:lib-abc' } })
+    assert.equal(p.code, 200)
+    assert.ok(p.out.token)
+    assert.ok(seen.some((s) => s.startsWith('POST http://db.test/rest/v1/games')), 'games row ensured')
+    Date.now = () => realNow() + 60_000
+    const ok = await call(scores, { body: { game: 'g:lib-abc', score: 4200, token: p.out.token } })
+    assert.equal(ok.code, 200)
+    assert.equal(ok.out.game, 'g:lib-abc')
+    // a token for one community game cannot post to another
+    assert.equal((await call(scores, { body: { game: 'g:lib-zzz', score: 10, token: p.out.token } })).code, 400)
+  } finally {
+    globalThis.fetch = realFetch
+    Date.now = realNow
+    delete process.env.SUPABASE_URL
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY
+  }
+})

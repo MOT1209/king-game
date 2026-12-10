@@ -46,11 +46,11 @@ export async function fetchLeaderboard(game = null, limit = 100) {
   try {
     if (supabaseConfigured()) {
       const sb = getSupabase()
-      let query = sb.from('game_results').select('id,game_id,score,player_name,created_at').order('score', { ascending: false }).limit(limit)
+      let query = sb.from('game_results').select('id,game_id,score,player_name,user_id,created_at').order('score', { ascending: false }).limit(limit)
       if (game) query = query.eq('game_id', game)
       const { data } = await query
       if (Array.isArray(data)) {
-        return data.map((r) => ({ id: r.id, game: r.game_id, name: r.player_name || '', score: Number(r.score) || 0, at: (r.created_at || '').slice(0, 10) }))
+        return data.map((r) => ({ id: r.id, game: r.game_id, name: r.player_name || '', playerKey: r.user_id ? 'u-' + r.user_id : null, score: Number(r.score) || 0, at: (r.created_at || '').slice(0, 10) }))
       }
     }
   } catch {}

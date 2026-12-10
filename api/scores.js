@@ -1,5 +1,6 @@
 import { getAuthUser, serviceHeaders } from './_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody, verifyPlayToken, canSign } from './_lib/guard.js'
+import { resolveGame, ensureGameRow } from './_lib/games.js'
 
 // Upper bound of plausible points per second of play, and an absolute cap, per game.
 // Generous on purpose: this stops absurd forged scores, not a determined cheater
@@ -11,6 +12,8 @@ const LIMITS = {
   arena: { perSec: 1500, max: 1000000 },
   star: { perSec: 1500, max: 1000000 },
 }
+// Developer games score in their own way: a looser rate, the same absolute cap.
+const COMMUNITY_LIMIT = { perSec: 5000, max: 1000000 }
 const MIN_PLAY_MS = 5_000
 const TOKEN_TTL_MS = 3 * 60 * 60 * 1000
 const MAX_SUBMITS_PER_TOKEN = 30
@@ -21,11 +24,11 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
   const body = parseBody(req)
-  const game = String(body.game || '').slice(0, 32)
+  const game = String(body.game || '').slice(0, 80)
   const score = Math.round(Number(body.score) || 0)
   // eslint-disable-next-line no-control-regex
   const playerName = String(body.playerName || 'Player').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18) || 'Player'
-  const limit = LIMITS[game]
+  const limit = LIMITS[game] || (/^g:[A-Za-z0-9_-]{1,64}$/.test(game) ? COMMUNITY_LIMIT : null)
   if (!limit) return res.status(400).json({ error: 'Invalid game id' })
   if (!Number.isFinite(score) || score <= 0 || score > limit.max) return res.status(400).json({ error: 'Invalid score' })
 
@@ -57,6 +60,9 @@ export default async function handler(req, res) {
       if (p.ok && (await p.json())?.[0]?.suspended) return res.status(403).json({ error: 'This account is suspended' })
     } catch {}
   }
+  const info = await resolveGame(game)
+  if (!info) return res.status(400).json({ error: 'Invalid game id' }) // e.g. unpublished meanwhile
+  await ensureGameRow(url.replace(/\/$/, ''), headers, info)
   const duration = Math.round(elapsed / 1000) // measured by the server, not claimed by the client
   const row = { game_id: game, score, player_name: playerName, user_id: user?.id || null, duration_seconds: duration, metadata: {} }
   const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/game_results`, {
