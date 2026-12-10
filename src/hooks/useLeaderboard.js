@@ -114,10 +114,68 @@ export function useLeaderboard(game = null, limit = 200, since = '') {
       rows
         .filter((r) => r && typeof r === 'object')
         .filter((r) => (game ? r.game === game : true))
-        .map((r) => ({ id: r.id, game: r.game, name: r.name || '', playerKey: r.playerKey || null, score: Number(r.score) || 0, at: r.at || '' }))
+        .map((r) => ({ id: r.id, game: r.game, name: r.name || '', avatar: r.avatar || '', account: !!(r.account || r.playerKey), playerKey: r.playerKey || null, score: Number(r.score) || 0, at: r.at || '' }))
         .filter((r) => r.score > 0)
         .sort((a, b) => b.score - a.score),
     [rows, game],
   )
   return { rows: sorted, loading, error }
+}
+
+/** Who a row belongs to: the account if there is one, else the typed name. */
+export function rowOwner(r) {
+  return r.playerKey || 'n:' + String(r.name || '').trim().toLowerCase()
+}
+
+/** Keep each player's best row only (rows must already be sorted high → low). */
+export function bestPerPlayer(rows) {
+  const seen = new Set()
+  const out = []
+  for (const r of rows) {
+    const k = rowOwner(r)
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(r)
+  }
+  return out
+}
+
+/**
+ * All games at once: one fetch per game, so a game with small numbers
+ * (farm) is not pushed out by a game with big ones (bike racing).
+ */
+export function useAllBoards(gameKeys, perGame = 60) {
+  const [boards, setBoards] = useState({})
+  const [loading, setLoading] = useState(true)
+  const keyList = gameKeys.join(',')
+  useEffect(() => {
+    let alive = true
+    setLoading(true)
+    Promise.all(
+      keyList.split(',').filter(Boolean).map((g) =>
+        fetchLeaderboard(g, perGame)
+          .then((list) => [g, Array.isArray(list) ? list : []])
+          .catch(() => [g, []]),
+      ),
+    )
+      .then((pairs) => {
+        if (!alive) return
+        const out = {}
+        for (const [g, list] of pairs) {
+          const rows = list
+            .filter((r) => r && r.game === g && Number(r.score) > 0)
+            .map((r) => ({ id: r.id, game: g, name: r.name || '', avatar: r.avatar || '', account: !!(r.account || r.playerKey), playerKey: r.playerKey || null, score: Number(r.score) || 0, at: r.at || '' }))
+            .sort((a, b) => b.score - a.score)
+          out[g] = bestPerPlayer(rows)
+        }
+        setBoards(out)
+      })
+      .finally(() => {
+        if (alive) setLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [keyList, perGame])
+  return { boards, loading }
 }

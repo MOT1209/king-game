@@ -82,6 +82,10 @@ const ar = {
   's.delete': 'حذف',
   's.confirmDelete': 'حذف نتيجة {score} للاعب {name} نهائيًا؟',
   's.seconds': '{n} ث',
+  's.guest': 'زائر',
+  's.typed': 'الاسم المكتوب: {name}',
+  's.search': 'ابحث باسم اللاعب',
+  'ov.champions': 'متصدّرو الألعاب',
   'g.status.published': 'منشورة',
   'g.status.draft': 'مخفية',
   'g.status.archived': 'مؤرشفة',
@@ -181,6 +185,10 @@ const en = {
   's.delete': 'Delete',
   's.confirmDelete': 'Delete {name}’s score of {score} for good?',
   's.seconds': '{n}s',
+  's.guest': 'Guest',
+  's.typed': 'Typed name: {name}',
+  's.search': 'Search by player name',
+  'ov.champions': 'Game leaders',
   'g.status.published': 'Published',
   'g.status.draft': 'Hidden',
   'g.status.archived': 'Archived',
@@ -198,6 +206,10 @@ const en = {
 }
 
 const de = {
+  's.guest': 'Gast',
+  's.typed': 'Eingegebener Name: {name}',
+  's.search': 'Nach Spielername suchen',
+  'ov.champions': 'Spitzenreiter der Spiele',
   ...en,
   title: 'Admin-Dashboard',
   subOwner: 'Du bist der Inhaber: Alle Werkzeuge stehen dir offen.',

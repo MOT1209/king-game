@@ -1,5 +1,6 @@
 import { serviceHeaders } from './_lib/auth.js'
 import { isGameIdShape } from './_lib/games.js'
+import { profilesFor } from './_lib/players.js'
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -22,11 +23,17 @@ export default async function handler(req, res) {
   const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/game_results?${q.toString()}`, { headers })
   if (!r.ok) return res.status(500).json({ error: 'DB read failed' })
   const data = await r.json()
+  const list = Array.isArray(data) ? data : []
+  // Signed-in players are shown with their account name and photo
+  const people = await profilesFor(url.replace(/\/$/, ''), headers, list)
+  res.setHeader('Cache-Control', 'no-store')
   res.status(200).json({
-    rows: (Array.isArray(data) ? data : []).map((x) => ({
+    rows: list.map((x) => ({
       id: x.id,
       game: x.game_id,
-      name: x.player_name || '',
+      name: people[x.user_id]?.name || x.player_name || '',
+      avatar: people[x.user_id]?.avatar || '',
+      account: !!x.user_id,
       // same key the client uses for a signed-in player (currentIdentity), so "you" is matched by account
       playerKey: x.user_id ? 'u-' + x.user_id : null,
       score: Number(x.score) || 0,
