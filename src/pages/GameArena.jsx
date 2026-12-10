@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, RotateCcw, Trophy, Play, Swords, Heart, Flag, ListOrdered } from 'lucide-react'
+import { Pause, RotateCcw, Trophy, Play, Swords, Heart, Flag, ListOrdered, Settings, X, Home } from 'lucide-react'
 import GameCanvas3D from '../components/GameCanvas3D'
-import GameTouchPad from '../components/GameTouchPad'
+import ArenaTouchPad from '../components/ArenaTouchPad'
+import { useGameTouch } from '../components/GameTouchPad'
 import { createArena3D } from '../game/arena3d'
+import { loadArenaSettings, saveArenaSettings, vibrate } from '../game/arenaSettings'
+import { sound } from '../lib/sound'
 import { db } from '../lib/db'
 import { useI18n } from '../i18n'
 import { submitScore, ensurePlayerName } from '../hooks/useLeaderboard'
@@ -19,6 +22,11 @@ export default function GameArena() {
   const bestRef = useRef(0)
 
   const [padInput, setPadInput] = useState(null)
+  const [settings, setSettings] = useState(loadArenaSettings)
+  const [showSettings, setShowSettings] = useState(false)
+  const [muted, setMuted] = useState(() => !!sound.muted)
+  const touch = useGameTouch()
+  const settingsRef = useRef(settings)
   const [savedName, setSavedName] = useState('')
 
   usePageMeta({
@@ -32,7 +40,9 @@ export default function GameArena() {
   const [waited, setWaited] = useState(false)
   const [best, setBest] = useState(0)
   const [finalScore, setFinalScore] = useState(0)
-  const [hud, setHud] = useState({ score: 0, health: 100, wave: 1, kills: 0, hurt: false })
+  const HUD0 = { score: 0, health: 100, wave: 1, kills: 0, hurt: false, dashCd: 0, charge: 0, block: 1, blockBroken: false, offscreen: [] }
+  const [hud, setHud] = useState(HUD0)
+  const [paused, setPaused] = useState(false)
 
   const goPhase = (p) => {
     phaseRef.current = p
@@ -57,7 +67,18 @@ export default function GameArena() {
 
   const onFrame = (s) => {
     if (!s) return
-    setHud({ score: s.score || 0, health: s.health ?? 100, wave: s.wave || 1, kills: s.kills || 0, hurt: !!s.hurt })
+    setHud({
+      score: s.score || 0,
+      health: s.health ?? 100,
+      wave: s.wave || 1,
+      kills: s.kills || 0,
+      hurt: !!s.hurt,
+      dashCd: s.dashCd || 0,
+      charge: s.charge || 0,
+      block: s.block ?? 1,
+      blockBroken: !!s.blockBroken,
+      offscreen: s.offscreen || [],
+    })
     if (s.gameOver && phaseRef.current === 'playing') {
       const sc = Number(s.score) || 0
       setFinalScore(sc)
@@ -75,10 +96,80 @@ export default function GameArena() {
   const start = () => {
     setFinalScore(0)
     setSavedName('')
-    setHud({ score: 0, health: 100, wave: 1, kills: 0, hurt: false })
+    setHud(HUD0)
+    setPaused(false)
     goPhase('playing')
     if (gameRef.current) gameRef.current.start()
   }
+
+  useEffect(() => {
+    settingsRef.current = settings
+    saveArenaSettings(settings)
+    if (gameRef.current) gameRef.current.configure({ aimAssist: settings.aimAssist })
+  }, [settings])
+
+  useEffect(() => {
+    if (typeof sound.onMute !== 'function') return undefined
+    return sound.onMute((m) => setMuted(!!m))
+  }, [])
+
+  const setGamePaused = (v) => {
+    if (gameRef.current) gameRef.current.setPaused(v)
+    setPaused(v)
+    if (v) vibrate(0)
+  }
+  const togglePause = () => {
+    if (phaseRef.current !== 'playing') return
+    setGamePaused(!(gameRef.current && gameRef.current.isPaused()))
+  }
+  const togglePauseRef = useRef(togglePause)
+  togglePauseRef.current = togglePause
+
+  // P / Esc للإيقاف، وإيقاف تلقائي عند مغادرة التبويب
+  useEffect(() => {
+    const onKey = (e) => {
+      const el = e.target
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ''))) return
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        e.preventDefault()
+        if (showSettings) setShowSettings(false)
+        else togglePauseRef.current()
+      }
+    }
+    const onHide = () => {
+      if (document.hidden && phaseRef.current === 'playing' && gameRef.current && !gameRef.current.isPaused()) {
+        gameRef.current.setPaused(true)
+        setPaused(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('visibilitychange', onHide)
+    }
+  }, [showSettings])
+
+  const onGameEvent = (name) => {
+    if (!settingsRef.current.vibration) return
+    if (name === 'hurt') vibrate([40, 30, 40])
+    else if (name === 'kill') vibrate(12)
+    else if (name === 'special') vibrate([30, 20, 60])
+    else if (name === 'block') vibrate(18)
+    else if (name === 'over') vibrate([120, 60, 200])
+  }
+
+  const quitToMenu = () => {
+    if (gameRef.current) gameRef.current.abort()
+    setPaused(false)
+    goPhase('menu')
+  }
+  const toggleMute = () => {
+    const next = !muted
+    sound.muted = next
+    setMuted(next)
+  }
+  const upd = (patch) => setSettings((s) => ({ ...s, ...patch }))
 
   const hpPct = Math.max(0, Math.min(100, hud.health))
 
@@ -88,6 +179,7 @@ export default function GameArena() {
         setup={createArena3D}
         onReady={(game) => {
           gameRef.current = game
+          game.configure({ aimAssist: settingsRef.current.aimAssist, onEvent: onGameEvent, onPause: () => togglePauseRef.current() })
           setPadInput(game.input || null)
           setReady(true)
         }}
@@ -166,6 +258,13 @@ export default function GameArena() {
                 <Play className="h-4 w-4" fill="currentColor" />
                 {t('arena.start')}
               </button>
+              <button
+                onClick={() => setShowSettings(true)}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/[0.12] bg-white/5 py-2.5 text-[13px] text-white/70 transition hover:bg-white/10"
+              >
+                <Settings className="h-4 w-4" />
+                {t('moto.settings.title')}
+              </button>
               <p className="mt-3 text-[10px] leading-relaxed text-white/35">{t('arena.keys')}</p>
             </div>
           </div>
@@ -213,14 +312,120 @@ export default function GameArena() {
           </div>
         )}
 
-        {ready && phase === 'playing' && (
-          <Link
-            to="/"
+        {ready && phase === 'playing' && !paused && (
+          <button
+            onClick={togglePause}
             className="pointer-events-auto absolute start-4 top-[calc(env(safe-area-inset-top,0px)+4.6rem)] z-20 grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-black/50 text-white/80 backdrop-blur"
-            aria-label={t('moto.back')}
+            aria-label={t('arena.pause.btn')}
           >
-            <ArrowRight className="h-4 w-4 ltr:rotate-180" />
-          </Link>
+            <Pause className="h-4 w-4" />
+          </button>
+        )}
+
+        {ready && phase === 'playing' && !paused && hud.offscreen.map((m, i) => (
+          <div
+            key={i}
+            className="pointer-events-none absolute z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/60"
+            style={{
+              left: `${m.x * 100}%`,
+              top: `${m.y * 100}%`,
+              background: m.ranged ? 'rgba(255,165,0,.9)' : 'rgba(255,90,90,.85)',
+              boxShadow: '0 0 10px rgba(255,90,90,.7)',
+            }}
+          />
+        ))}
+
+        {ready && phase === 'playing' && paused && !showSettings && (
+          <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#04141a]/80 p-6 backdrop-blur-sm">
+            <div className="panel reveal w-full max-w-xs rounded-3xl p-6 text-center">
+              <h2 className="font-display text-2xl text-amber-100">{t('arena.pause.title')}</h2>
+              <button
+                onClick={() => setGamePaused(false)}
+                className="pad-btn mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 py-3.5 text-sm font-extrabold text-[#20160a]"
+              >
+                <Play className="h-4 w-4" fill="currentColor" />
+                {t('arena.pause.resume')}
+              </button>
+              <button
+                onClick={start}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400/20"
+              >
+                <RotateCcw className="h-4 w-4" />
+                {t('arena.pause.restart')}
+              </button>
+              <button
+                onClick={() => setShowSettings(true)}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/[0.12] bg-white/5 py-3 text-sm text-white/75 transition hover:bg-white/10"
+              >
+                <Settings className="h-4 w-4" />
+                {t('moto.settings.title')}
+              </button>
+              <button
+                onClick={quitToMenu}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/[0.12] bg-white/5 py-3 text-sm text-white/75 transition hover:bg-white/10"
+              >
+                <Swords className="h-4 w-4" />
+                {t('arena.pause.menu')}
+              </button>
+              <Link
+                to="/"
+                className="mt-2 flex items-center justify-center gap-2 rounded-2xl border border-white/[0.12] bg-white/5 py-3 text-sm text-white/60 transition hover:bg-white/10"
+              >
+                <Home className="h-4 w-4" />
+                {t('moto.back')}
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {showSettings && (
+          <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-[#04141a]/85 p-6 backdrop-blur-sm">
+            <div className="panel reveal w-full max-w-sm rounded-3xl p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-display text-xl text-amber-100">{t('moto.settings.title')}</h2>
+                <button
+                  onClick={() => setShowSettings(false)}
+                  className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 text-white/70"
+                  aria-label="close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-2">
+                <ArenaToggle label={t('moto.settings.sound')} on={!muted} onChange={toggleMute} />
+                <ArenaToggle label={t('arena.settings.vibration')} on={settings.vibration} onChange={() => upd({ vibration: !settings.vibration })} />
+                <ArenaToggle
+                  label={t('arena.settings.autoAim')}
+                  desc={t('arena.settings.autoAimDesc')}
+                  on={settings.aimAssist}
+                  onChange={() => upd({ aimAssist: !settings.aimAssist })}
+                />
+                {touch && (
+                  <>
+                    <ArenaToggle label={t('moto.settings.leftHand')} on={settings.leftHand} onChange={() => upd({ leftHand: !settings.leftHand })} />
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                      <div className="mb-2 text-[13px] text-white/85">{t('moto.settings.padSize')}</div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {['sm', 'md', 'lg'].map((k) => (
+                          <button
+                            key={k}
+                            onClick={() => upd({ padSize: k })}
+                            className={`rounded-xl border py-2 text-[12px] ${
+                              settings.padSize === k
+                                ? 'border-amber-300/60 bg-amber-400/20 text-amber-100'
+                                : 'border-white/10 bg-black/30 text-white/60'
+                            }`}
+                          >
+                            {t(`moto.settings.${k}`)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
         {ready && phase === 'playing' && (
@@ -231,14 +436,32 @@ export default function GameArena() {
         )}
       </GameCanvas3D>
 
-      {/* عصا التحكّم وزر الضربة — تُرسم دائماً على أجهزة اللمس، وترفع نفسها
-          فوق منطقة شارة المنصة أسفل اليمين */}
-      <GameTouchPad
+      {/* تحكم اللمس: عصا عائمة + ضربة/تفادي/خاصة/درع، ترفع نفسها فوق شارة المنصة */}
+      <ArenaTouchPad
         input={padInput}
-        joystick
-        active={phase === 'playing'}
-        buttons={[{ action: 'fire', label: t('arena.attack') }]}
+        active={phase === 'playing' && !paused && !showSettings}
+        settings={settings}
+        status={hud}
+        labels={{ attack: t('arena.attack'), dash: t('arena.dash'), special: t('arena.special'), block: t('arena.block') }}
       />
     </div>
+  )
+}
+
+function ArenaToggle({ label, desc, on, onChange }) {
+  return (
+    <button
+      type="button"
+      onClick={onChange}
+      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-start"
+    >
+      <span>
+        <span className="block text-[13px] text-white/85">{label}</span>
+        {desc && <span className="mt-0.5 block text-[10px] text-white/40">{desc}</span>}
+      </span>
+      <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? 'bg-amber-400' : 'bg-white/15'}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? 'start-[22px]' : 'start-0.5'}`} />
+      </span>
+    </button>
   )
 }

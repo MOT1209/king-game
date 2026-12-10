@@ -1,44 +1,87 @@
 /**
  * ساحة الملك 3D — Three.js
  *
- * ساحة دائرية ملكية، فارس بيده سيف، وموجات من الوحوش تزحف من أطراف الساحة.
- * حركة ثلاثية الأبعاد (عصا أو أسهم)، ضربة سيف مستمرة بالضغط المطوّل،
- * صحة وموجات ونقاط.
+ * ساحة دائرية ملكية، فارس بيده سيف ودرع، وموجات من الوحوش تزحف من أطراف الساحة.
  *
- * قواعد اللعب مضبوطة لتبقى عادلة: بعد كل إصابة يدخل الفارس في فترة حصانة
- * قصيرة (فلا تتراكم ضربات الوحوش فوق بعضها)، والضربة تدفع الوحوش بعيداً،
- * وكل موجة جديدة تعيد له بعض الصحة.
+ * قواعد اللعب (مضبوطة لتبقى عادلة):
+ *  - الضرر يقع باللمس الفعلي فقط: الوحش يجرحك حين يلامس جسدك، لا من بعيد.
+ *  - الرامي وحده يضرب من بعيد، وبمقذوف مرئي يمكن تفاديه أو صدّه أو تحطيمه بالسيف.
+ *  - الضربة قوس أمامي (لا دائرة كاملة)، وتتجه حيث تصوّب: الفأرة / العصا اليمنى،
+ *    أو تلقائياً نحو أقرب وحش على اللمس وبدون فأرة.
+ *  - بعد كل إصابة حصانة قصيرة، وكل موجة جديدة تعيد بعض الصحة.
+ *  - التفادي (dash) فيه لحظة حصانة، والدرع يصدّ ما يأتي من الأمام ويستهلك طاقة،
+ *    والضربة الخاصة الدوّارة تُشحن بالضرب والقتل.
  *
- * يُستخدم من <GameCanvas3D setup={createArena3D} />.
+ * الأنواع تظهر تدريجياً: العادي أولاً، ثم السريع، ثم الرامي، ثم المدرّع.
+ *
+ * يُستخدم من <GameCanvas3D setup={createArena3D} />. الصفحة تمرّر عبر configure():
+ *   onEvent(name)  — 'hit' | 'kill' | 'hurt' | 'block' | 'dash' | 'special' | 'wave' | 'over'
+ *   onPause()      — زر Start في ذراع التحكم
+ *   aimAssist      — توجيه تلقائي للضربة نحو أقرب وحش (لمس / ذراع / لوحة مفاتيح فقط)
  */
 import { clamp, sfx } from '../lib/game3d'
 
-// تحرير هندسة مجسم عند إزالته — المواد مشتركة بين الأعداء فتبقى حيّة.
-function disposeMeshes(obj) {
-  obj.traverse((o) => {
-    if (o.geometry) o.geometry.dispose()
-  })
-}
+const TAU = Math.PI * 2
+const normAng = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 
 const R = 13.5 // نصف قطر الساحة
 const PLAYER_R = 0.55
-const HIT_RANGE = 3.3
-const ATTACK_CD = 0.38
 const PLAYER_SPEED = 7.6
 const MAX_HEALTH = 100
-const TOUCH_DMG = 5 // الضرر لكل إصابة (بعد حصانة 0.8 ثانية)
 const INVULN = 1.05
 const WAVE_HEAL = 15
 const KILLS_PER_WAVE = 5
 const ENEMY_MAX = 12
 const SPAWN_SAFE = 8.5
+const TOUCH_DMG = 5
+const SHOT_DMG = 6
 
-// Enemy types with different behaviors
+// السيف: قوس أمامي، وفي القرب الشديد دائرة صغيرة حتى لا يُهمَل وحش لاصق بك
+const SWORD_RANGE = 2.7
+const SWORD_ARC = (150 * Math.PI) / 180
+const CLOSE_RANGE = 1.1
+const ATTACK_CD = 0.38
+const SWING = 0.26
+const AUTO_AIM_RANGE = 5
+
+// التفادي والدرع والخاصة
+const DASH_TIME = 0.2
+const DASH_SPEED = 24
+const DASH_CD = 0.9
+const BLOCK_ARC = (160 * Math.PI) / 180
+const BLOCK_DRAIN = 0.32
+const BLOCK_REGEN = 0.28
+const BLOCK_HIT_COST = 0.18
+const BLOCK_MOVE = 0.5
+const SPECIAL_R = 3.6
+const SPECIAL_DMG = 2
+const CHARGE_HIT = 4
+const CHARGE_KILL = 10
+const CHARGE_BLOCK = 6
+
 const ENEMY_TYPES = {
-  'standard': { color: 0x8a3dd6, speedMult: 1.0, hp: 1, size: 0.62 },
-  'fast': { color: 0xff5a5a, speedMult: 1.4, hp: 1, size: 0.55 },
-  'tank': { color: 0x5a8a3d, speedMult: 0.7, hp: 3, size: 0.8 },
-  'ranger': { color: 0xffa500, speedMult: 1.1, hp: 2, size: 0.68, attackRange: 4.0 }
+  standard: { color: 0x8a3dd6, speedMult: 1.0, hp: 1, size: 0.62, score: 10 },
+  fast: { color: 0xff5a5a, speedMult: 1.4, hp: 1, size: 0.55, score: 15 },
+  tank: { color: 0x5a8a3d, speedMult: 0.7, hp: 3, size: 0.8, score: 25 },
+  ranger: { color: 0xffa500, speedMult: 1.0, hp: 2, size: 0.68, score: 20, ranged: true },
+}
+
+/** أي الأنواع تظهر في هذه الموجة (أوزان) — لا مدرّع في الموجة الأولى */
+function pickType(wave) {
+  const w = [
+    ['standard', 1],
+    ['fast', wave >= 2 ? 0.45 : 0],
+    ['ranger', wave >= 3 ? 0.35 : 0],
+    ['tank', wave >= 4 ? 0.3 : 0],
+  ]
+  let sum = 0
+  for (const [, v] of w) sum += v
+  let r = Math.random() * sum
+  for (const [k, v] of w) {
+    r -= v
+    if (r <= 0) return k
+  }
+  return 'standard'
 }
 
 function beep(opts) {
@@ -48,18 +91,24 @@ function noise(opts) {
   try { sfx.noise(opts) } catch { /* لا صوت */ }
 }
 
-export function createArena3D({ THREE, input, size }) {
+export function createArena3D({ THREE, input, size, canvas }) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x04141a)
   scene.fog = new THREE.Fog(0x04141a, 42, 78)
 
-  const camera = new THREE.PerspectiveCamera(56, size.aspect, 0.1, 220)
+  const BASE_FOV = 56
+  const camera = new THREE.PerspectiveCamera(BASE_FOV, size.aspect, 0.1, 220)
   let aspect = size.aspect
 
   scene.add(new THREE.HemisphereLight(0xa8f0ff, 0x0a2530, 1.05))
   const sun = new THREE.DirectionalLight(0xffe9b0, 1.0)
   sun.position.set(7, 17, 9)
   scene.add(sun)
+
+  const cfg = { aimAssist: true, onEvent: null, onPause: null }
+  const emit = (name) => {
+    try { if (cfg.onEvent) cfg.onEvent(name) } catch { /* لا يوقف اللعبة */ }
+  }
 
   // ── الساحة ───────────────────────────────────────────────
   const floor = new THREE.Mesh(
@@ -87,7 +136,7 @@ export function createArena3D({ THREE, input, size }) {
   const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb347 })
   const torches = []
   for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2
+    const a = (i / 10) * TAU
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.2, 0.42), goldMat)
     post.position.set(Math.cos(a) * (R - 0.6), 1.6, Math.sin(a) * (R - 0.6))
     const flame = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), flameMat)
@@ -115,9 +164,10 @@ export function createArena3D({ THREE, input, size }) {
   const shield = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.5), gold)
   shield.position.set(-0.42, 0.98, 0.1)
 
+  const bladeMat = new THREE.MeshLambertMaterial({ color: 0xd8f6ff })
   const swordPivot = new THREE.Group()
   swordPivot.position.set(0.4, 1.06, 0)
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.86, 0.1), new THREE.MeshLambertMaterial({ color: 0xd8f6ff }))
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.86, 0.1), bladeMat)
   blade.position.y = 0.5
   const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.12), gold)
   swordPivot.add(blade, hilt)
@@ -133,74 +183,31 @@ export function createArena3D({ THREE, input, size }) {
   playerShadow.position.y = 0.02
   scene.add(playerShadow)
 
-  // ── الأعداء ──────────────────────────────────────────────
-  const enemies = []
-  const enemyBodyMat = new THREE.MeshLambertMaterial({ color: 0x8a3dd6 })
+  // حلقة الضربة الخاصة (قطعة واحدة تُعاد استخدامها)
+  const specialRingMat = new THREE.MeshBasicMaterial({ color: 0xffc95a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  const specialRing = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), specialRingMat)
+  specialRing.rotation.x = -Math.PI / 2
+  specialRing.position.y = 0.06
+  specialRing.visible = false
+  scene.add(specialRing)
+
+  // ── الأعداء: هندسة ومواد مشتركة بين كل وحش من النوع نفسه ────
+  const enemyRes = {}
+  for (const [k, tp] of Object.entries(ENEMY_TYPES)) {
+    enemyRes[k] = { geo: new THREE.IcosahedronGeometry(tp.size, 0), mat: new THREE.MeshLambertMaterial({ color: tp.color }) }
+  }
+  const eyeGeo = new THREE.SphereGeometry(0.09, 6, 6)
   const enemyEyeMat = new THREE.MeshBasicMaterial({ color: 0xff5a5a })
+  const shotGeo = new THREE.SphereGeometry(0.28, 10, 10)
+  const shotMat = new THREE.MeshBasicMaterial({ color: 0xffa500 })
 
-  // Enemy types with different behaviors
-  const ENEMY_TYPES = {
-    'standard': { color: 0x8a3dd6, speedMult: 1.0, hp: 1, size: 0.62 },
-    'fast': { color: 0xff5a5a, speedMult: 1.4, hp: 1, size: 0.55 },
-    'tank': { color: 0x5a8a3d, speedMult: 0.7, hp: 3, size: 0.8 },
-    'ranger': { color: 0xffa500, speedMult: 1.1, hp: 2, size: 0.68, attackRange: 4.0 }
-  }
+  const enemies = []
+  const shots = []
 
-  function spawnEnemy(wave) {
-    // Select enemy type based on wave difficulty
-    const typeNames = Object.keys(ENEMY_TYPES)
-    const typeKey = typeNames[Math.floor(Math.random() * typeNames.length)]
-    const type = ENEMY_TYPES[typeKey]
-    
-    const g = new THREE.Group()
-    
-    // Create enemy mesh based on type
-    const enemyColor = type.color
-    const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(type.size, 0), new THREE.MeshLambertMaterial({ color: enemyColor }))
-    blob.position.y = 0.62
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), enemyEyeMat)
-    eyeL.position.set(-0.2, 0.78, 0.5)
-    const eyeR = eyeL.clone()
-    eyeR.position.x = 0.2
-    g.add(blob, eyeL, eyeR)
-
-    // يظهر داخل حلبة المشاعل، وبعيداً عن الفارس — لا يظهر فوقه أبداً
-    let x = 0
-    let z = 0
-    for (let tries = 0; tries < 12; tries++) {
-      const a = Math.random() * Math.PI * 2
-      const rad = R - 1.8
-      x = Math.cos(a) * rad
-      z = Math.sin(a) * rad
-      if (Math.hypot(x - state.x, z - state.z) > SPAWN_SAFE) break
-    }
-    g.position.set(x, 0, z)
-    scene.add(g)
-    
-    // Determine stats based on type and wave
-    const baseHp = type.hp
-    const speedBase = 1.15 + Math.random() * 0.5 + Math.min(wave, 8) * 0.12
-    const speed = speedBase * type.speedMult
-    const hp = wave >= 5 ? baseHp * (1 + Math.floor(wave / 3)) : baseHp
-    const attackRange = type.attackRange || HIT_RANGE
-    
-    enemies.push({
-      group: g,
-      x,
-      z,
-      hp,
-      speed,
-      touchCd: 0,
-      phase: Math.random() * 6,
-      type: typeKey,
-      attackRange,
-    })
-  }
-
-  // ── حالة الجولة ──────────────────────────────────────────
   const state = { x: 0, z: 0, health: MAX_HEALTH, kills: 0, wave: 1, score: 0 }
   let running = false
   let gameOver = false
+  let paused = false
   let attackCd = 0
   let swingT = 0
   let spawnCd = 0
@@ -208,138 +215,485 @@ export function createArena3D({ THREE, input, size }) {
   let invuln = 0
   let facing = 0
   let t = 0
+  // القدرات
+  let dashT = 0
+  let dashCd = 0
+  let dashVx = 0
+  let dashVz = 0
+  let blockEnergy = 1
+  let blockBroken = false
+  let blockVis = 0
+  let blocking = false
+  let charge = 0
+  let specialT = 0
+  let shake = 0
 
-  function clearEnemies() {
-    for (const e of enemies) {
-      scene.remove(e.group)
-      disposeMeshes(e.group)
+  function spawnEnemy(wave) {
+    const typeKey = pickType(wave)
+    const tp = ENEMY_TYPES[typeKey]
+    const res = enemyRes[typeKey]
+
+    const g = new THREE.Group()
+    const blob = new THREE.Mesh(res.geo, res.mat)
+    blob.position.y = 0.62
+    const eyeL = new THREE.Mesh(eyeGeo, enemyEyeMat)
+    eyeL.position.set(-tp.size * 0.32, 0.62 + tp.size * 0.22, tp.size * 0.8)
+    const eyeR = new THREE.Mesh(eyeGeo, enemyEyeMat)
+    eyeR.position.set(tp.size * 0.32, 0.62 + tp.size * 0.22, tp.size * 0.8)
+    g.add(blob, eyeL, eyeR)
+
+    // يظهر داخل حلبة المشاعل، وبعيداً عن الفارس — لا يظهر فوقه أبداً
+    let x = 0
+    let z = 0
+    for (let tries = 0; tries < 12; tries++) {
+      const a = Math.random() * TAU
+      const rad = R - 1.8
+      x = Math.cos(a) * rad
+      z = Math.sin(a) * rad
+      if (Math.hypot(x - state.x, z - state.z) > SPAWN_SAFE) break
     }
-    enemies.length = 0
+    g.position.set(x, 0, z)
+    scene.add(g)
+
+    const speedBase = 1.15 + Math.random() * 0.5 + Math.min(wave, 8) * 0.12
+    enemies.push({
+      group: g,
+      blob,
+      x,
+      z,
+      r: tp.size,
+      // صحة تتصاعد ببطء: نقطة إضافية كل 5 موجات
+      hp: tp.hp + Math.floor((wave - 1) / 5),
+      speed: speedBase * tp.speedMult,
+      touchCd: 0,
+      phase: Math.random() * 6,
+      type: typeKey,
+      ranged: !!tp.ranged,
+      shootCd: 1.5 + Math.random(),
+      wind: 0,
+      pop: 0,
+    })
+  }
+
+  function removeEnemy(i) {
+    const e = enemies[i]
+    scene.remove(e.group) // الهندسة والمواد مشتركة: لا تُحرَّر هنا
+    enemies.splice(i, 1)
+  }
+
+  function clearAll() {
+    while (enemies.length) removeEnemy(enemies.length - 1)
+    for (const s of shots) scene.remove(s.mesh)
+    shots.length = 0
   }
 
   function start() {
-    clearEnemies()
+    clearAll()
     Object.assign(state, { x: 0, z: 0, health: MAX_HEALTH, kills: 0, wave: 1, score: 0 })
     running = true
     gameOver = false
+    paused = false
     attackCd = 0
     swingT = 0
     spawnCd = 1.6
     hurtFlash = 0
     invuln = 2.0 // لحظة إعداد قبل أول ضربة
+    dashT = 0
+    dashCd = 0
+    blockEnergy = 1
+    blockBroken = false
+    blockVis = 0
+    blocking = false
+    charge = 0
+    specialT = 0
+    shake = 0
+    facing = 0
     player.position.set(0, 0, 0)
     // موجة أولى خفيفة: وحش واحد فقط
     spawnEnemy(1)
   }
 
+  /** عودة إلى مشهد القائمة دون جولة */
+  function abort() {
+    running = false
+    gameOver = false
+    paused = false
+    clearAll()
+  }
+
   function gameOverNow() {
     running = false
     gameOver = true
-    noise({ dur: 0.45, gain: 0.14 })
-    // Particle effect for game over
-    beep({ freq: 200, dur: 0.3, type: 'sine', gain: 0.1 })
+    noise({ dur: 0.35, gain: 0.08 })
+    beep({ freq: 180, dur: 0.5, type: 'triangle', gain: 0.06, slide: -110 })
+    emit('over')
   }
 
-  function attack() {
+  // ── المدخلات ─────────────────────────────────────────────
+  // الفأرة: زر أيسر = ضربة، أيمن = درع (يضيفهما هنا لأن مكتبة الإدخال لا تمرّر رقم الزر)
+  let mouseAtk = false
+  let mouseBlock = false
+  let mouseSeen = false
+  let keyBlock = false
+  let specialQueued = false
+  const offs = []
+  const listen = (target, type, fn, opts) => {
+    target.addEventListener(type, fn, opts)
+    offs.push(() => target.removeEventListener(type, fn, opts))
+  }
+  const typing = (e) => {
+    const el = e.target
+    return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ''))
+  }
+  if (canvas) {
+    listen(canvas, 'pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') return
+      mouseSeen = true
+      if (e.button === 0) mouseAtk = true
+      else if (e.button === 2) mouseBlock = true
+    })
+    listen(canvas, 'pointermove', (e) => {
+      if (e.pointerType === 'mouse') mouseSeen = true
+    })
+    const up = (e) => {
+      if (e.pointerType !== 'mouse') return
+      if (e.button === 0) mouseAtk = false
+      else if (e.button === 2) mouseBlock = false
+    }
+    listen(canvas, 'pointerup', up)
+    listen(canvas, 'pointercancel', () => { mouseAtk = false; mouseBlock = false })
+  }
+  listen(window, 'keydown', (e) => {
+    if (typing(e) || e.repeat) return
+    if (e.code === 'KeyE') specialQueued = true
+    else if (e.code === 'KeyQ') keyBlock = true
+  })
+  listen(window, 'keyup', (e) => {
+    if (e.code === 'KeyQ') keyBlock = false
+  })
+  listen(window, 'blur', () => { mouseAtk = false; mouseBlock = false; keyBlock = false })
+
+  // ذراع التحكم (Gamepad)
+  let prevPad = { a: false, b: false, x: false, start: false }
+  function readPad() {
+    let gp = null
+    try {
+      const list = navigator.getGamepads ? navigator.getGamepads() : []
+      for (const g of list) {
+        if (g && g.connected) { gp = g; break }
+      }
+    } catch { /* غير مدعوم */ }
+    if (!gp) return null
+    const dz = (v) => (Math.abs(v || 0) < 0.2 ? 0 : v)
+    const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed)
+    const cur = {
+      lx: dz(gp.axes[0]), ly: dz(gp.axes[1]), rx: dz(gp.axes[2]), ry: dz(gp.axes[3]),
+      a: b(0) || b(7), b: b(1), x: b(2), block: b(4) || b(6), start: b(9),
+    }
+    const out = { ...cur, bEdge: cur.b && !prevPad.b, xEdge: cur.x && !prevPad.x, startEdge: cur.start && !prevPad.start }
+    prevPad = { a: cur.a, b: cur.b, x: cur.x, start: cur.start }
+    return out
+  }
+
+  // تصويب الفأرة على أرض الساحة
+  const ray = new THREE.Raycaster()
+  const ndc = new THREE.Vector2()
+  const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.6)
+  const aimHit = new THREE.Vector3()
+  function mouseAngle() {
+    ndc.set(input.pointer.x * 2 - 1, -(input.pointer.y * 2 - 1))
+    camera.updateMatrixWorld()
+    ray.setFromCamera(ndc, camera)
+    if (!ray.ray.intersectPlane(aimPlane, aimHit)) return null
+    const dx = aimHit.x - state.x
+    const dz = aimHit.z - state.z
+    if (Math.hypot(dx, dz) < 0.35) return null
+    return Math.atan2(dx, dz)
+  }
+
+  function nearestEnemy(range) {
+    let best = null
+    let bd = range
+    for (const e of enemies) {
+      const d = Math.hypot(e.x - state.x, e.z - state.z) - e.r
+      if (d < bd) { bd = d; best = e }
+    }
+    return best
+  }
+
+  // ── القتال ───────────────────────────────────────────────
+  function clampToArena(o, lim) {
+    const d = Math.hypot(o.x, o.z)
+    if (d > lim) {
+      o.x = (o.x / d) * lim
+      o.z = (o.z / d) * lim
+    }
+  }
+
+  function killEnemy(i) {
+    const e = enemies[i]
+    const tp = ENEMY_TYPES[e.type]
+    state.kills += 1
+    // أصعب موجة = نقاط أعلى
+    state.score += Math.round(tp.score * (1 + (state.wave - 1) * 0.1))
+    charge = Math.min(100, charge + CHARGE_KILL)
+    removeEnemy(i)
+    const nextWave = 1 + Math.floor(state.kills / KILLS_PER_WAVE)
+    if (nextWave > state.wave) {
+      state.wave = nextWave
+      // مكافأة الصمود: كل موجة جديدة تعيد بعض الصحة
+      state.health = Math.min(MAX_HEALTH, state.health + WAVE_HEAL)
+      beep({ freq: 520, dur: 0.22, type: 'triangle', gain: 0.06, slide: 260 })
+      emit('wave')
+    }
+    beep({ freq: 640, dur: 0.1, type: 'sine', gain: 0.04, slide: 220 })
+    emit('kill')
+  }
+
+  /** ضرر لوحش: يعيد true إن مات. الارتداد يبقيه داخل الساحة */
+  function damageEnemy(i, dmg, kb) {
+    const e = enemies[i]
+    e.hp -= dmg
+    if (e.hp <= 0) {
+      killEnemy(i)
+      return true
+    }
+    const dx = e.x - state.x
+    const dz = e.z - state.z
+    const d = Math.hypot(dx, dz) || 0.001
+    e.x += (dx / d) * kb
+    e.z += (dz / d) * kb
+    clampToArena(e, R - 0.8)
+    e.pop = 1
+    return false
+  }
+
+  function autoAim() {
+    const e = nearestEnemy(AUTO_AIM_RANGE)
+    if (e) facing = Math.atan2(e.x - state.x, e.z - state.z)
+  }
+
+  function attack(aimLocked) {
     attackCd = ATTACK_CD
-    swingT = 0.26
+    swingT = SWING
+    if (!aimLocked && cfg.aimAssist) autoAim()
     let hit = false
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i]
       const dx = e.x - state.x
       const dz = e.z - state.z
       const dist = Math.hypot(dx, dz) || 0.001
-      // Use enemy's attackRange if available, otherwise fall back to HIT_RANGE
-      const effectiveRange = e.attackRange || HIT_RANGE
-      if (dist > effectiveRange) continue
-      e.hp -= 1
+      if (dist > SWORD_RANGE + e.r * 0.6) continue
+      const close = dist < CLOSE_RANGE + e.r
+      if (!close && Math.abs(normAng(Math.atan2(dx, dz) - facing)) > SWORD_ARC / 2) continue
       hit = true
-      if (e.hp <= 0) {
-        state.kills += 1
-        // Bonus based on enemy type
-        const typeBonuses = {
-          'standard': 10,
-          'fast': 15,
-          'tank': 25,
-          'ranger': 20
-        }
-        state.score += typeBonuses[e.type] || 10 + state.wave * 2
-        const nextWave = 1 + Math.floor(state.kills / KILLS_PER_WAVE)
-        if (nextWave > state.wave) {
-          state.wave = nextWave
-          // مكافأة الصمود: كل موجة جديدة تعيد بعض الصحة
-          state.health = Math.min(MAX_HEALTH, state.health + WAVE_HEAL)
-          beep({ freq: 620, dur: 0.2, type: 'triangle', gain: 0.07, slide: 260 })
-        }
-        scene.remove(e.group)
-        disposeMeshes(e.group)
-        enemies.splice(i, 1)
-      } else {
-        // ارتداد: يمنع الوحش من الالتصاق بالفارس
-        e.x += (dx / dist) * 1.9
-        e.z += (dz / dist) * 1.9
-      }
+      charge = Math.min(100, charge + CHARGE_HIT)
+      damageEnemy(i, 1, 1.9)
+    }
+    // السيف يحطّم مقذوفات الرامي أمامه
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i]
+      const dx = s.x - state.x
+      const dz = s.z - state.z
+      if (Math.hypot(dx, dz) > SWORD_RANGE + 0.6) continue
+      if (Math.abs(normAng(Math.atan2(dx, dz) - facing)) > SWORD_ARC / 2) continue
+      scene.remove(s.mesh)
+      shots.splice(i, 1)
+      hit = true
     }
     if (hit) {
-      beep({ freq: 520, dur: 0.09, type: 'square', gain: 0.06, slide: 260 })
+      noise({ dur: 0.05, gain: 0.03 })
+      beep({ freq: 420, dur: 0.09, type: 'triangle', gain: 0.05, slide: 180 })
+      emit('hit')
     } else {
-      beep({ freq: 300, dur: 0.05, type: 'sine', gain: 0.03 })
+      // صفير السيف في الهواء
+      noise({ dur: 0.07, gain: 0.015 })
+      beep({ freq: 280, dur: 0.07, type: 'sine', gain: 0.025, slide: -120 })
     }
   }
 
-  function hurt(dmg) {
+  function special() {
+    if (charge < 100 || specialT > 0) return
+    charge = 0
+    specialT = 0.45
+    invuln = Math.max(invuln, 0.3)
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i]
+      if (Math.hypot(e.x - state.x, e.z - state.z) > SPECIAL_R + e.r) continue
+      damageEnemy(i, SPECIAL_DMG, 3.2)
+    }
+    for (let i = shots.length - 1; i >= 0; i--) {
+      if (Math.hypot(shots[i].x - state.x, shots[i].z - state.z) < SPECIAL_R + 1) {
+        scene.remove(shots[i].mesh)
+        shots.splice(i, 1)
+      }
+    }
+    noise({ dur: 0.2, gain: 0.05 })
+    beep({ freq: 260, dur: 0.32, type: 'sine', gain: 0.06, slide: 640 })
+    emit('special')
+  }
+
+  function dash(mx, mz) {
+    if (dashCd > 0 || dashT > 0) return
+    let dx = mx
+    let dz = mz
+    if (Math.hypot(dx, dz) < 0.2) {
+      dx = Math.sin(facing)
+      dz = Math.cos(facing)
+    }
+    const l = Math.hypot(dx, dz) || 1
+    dashVx = (dx / l) * DASH_SPEED
+    dashVz = (dz / l) * DASH_SPEED
+    dashT = DASH_TIME
+    dashCd = DASH_CD
+    invuln = Math.max(invuln, DASH_TIME + 0.12)
+    noise({ dur: 0.1, gain: 0.02 })
+    beep({ freq: 200, dur: 0.12, type: 'sine', gain: 0.03, slide: 260 })
+    emit('dash')
+  }
+
+  /** يعيد true إن وقع الضرر فعلاً (false = صدّه الدرع) */
+  function hurt(dmg, srcX, srcZ) {
+    if (blocking) {
+      const a = Math.atan2(srcX - state.x, srcZ - state.z)
+      if (Math.abs(normAng(a - facing)) < BLOCK_ARC / 2) {
+        blockEnergy = Math.max(0, blockEnergy - BLOCK_HIT_COST)
+        if (blockEnergy <= 0) blockBroken = true
+        charge = Math.min(100, charge + CHARGE_BLOCK)
+        invuln = Math.max(invuln, 0.2)
+        shake = Math.max(shake, 0.12)
+        beep({ freq: 880, dur: 0.07, type: 'triangle', gain: 0.045 })
+        noise({ dur: 0.04, gain: 0.03 })
+        emit('block')
+        return false
+      }
+    }
     state.health = Math.max(0, state.health - dmg)
     invuln = INVULN
     hurtFlash = 0.35
-    noise({ dur: 0.16, gain: 0.08 })
+    shake = 0.45
+    noise({ dur: 0.14, gain: 0.06 })
+    beep({ freq: 120, dur: 0.2, type: 'triangle', gain: 0.05, slide: -50 })
+    emit('hurt')
     // ارتداد لكل من يلامس الفارس، فينفتح ثغرة للهروب
     for (const e of enemies) {
       const dx = e.x - state.x
       const dz = e.z - state.z
       const d = Math.hypot(dx, dz) || 0.001
-      if (d < PLAYER_R + 2.2) {
+      if (d < PLAYER_R + e.r + 1.6) {
         e.x += (dx / d) * 2.4
         e.z += (dz / d) * 2.4
+        clampToArena(e, R - 0.8)
       }
     }
     if (state.health <= 0) gameOverNow()
+    return true
   }
 
-  const camTarget = new THREE.Vector3()
+  function fireShot(e) {
+    if (shots.length >= 20) return
+    const dx = state.x - e.x
+    const dz = state.z - e.z
+    const d = Math.hypot(dx, dz) || 0.001
+    const mesh = new THREE.Mesh(shotGeo, shotMat)
+    mesh.position.set(e.x, 0.9, e.z)
+    scene.add(mesh)
+    shots.push({ mesh, x: e.x, z: e.z, vx: (dx / d) * 7.5, vz: (dz / d) * 7.5, life: 3 })
+    beep({ freq: 520, dur: 0.08, type: 'sine', gain: 0.025, slide: -200 })
+  }
+
+  const camBase = new THREE.Vector3()
   const camDesired = new THREE.Vector3()
+  const camTarget = new THREE.Vector3()
+
+  /** الكاميرا تبتعد على الشاشات الطولية لتبقى الساحة مقروءة، وتتّسع زاوية الرؤية قليلاً */
+  function camScale() {
+    return clamp(1 + (1.35 - aspect) * 0.6, 1, 1.5)
+  }
+  function fitFov() {
+    return BASE_FOV + clamp((1.35 - aspect) * 14, 0, 12)
+  }
 
   function update(dt) {
+    if (paused) return
     t += dt
     const playing = running && !gameOver
+    const pad = readPad()
+    if (pad && pad.startEdge) {
+      try { if (cfg.onPause) cfg.onPause() } catch { /* ignore */ }
+    }
 
     if (playing) {
-      // الحركة
-      const mx = input.axis.x
-      const mz = -input.axis.y
-      const len = Math.hypot(mx, mz)
-      if (len > 0.08) {
-        const nx = state.x + (mx / Math.max(1, len)) * PLAYER_SPEED * dt
-        const nz = state.z + (mz / Math.max(1, len)) * PLAYER_SPEED * dt
-        const d = Math.hypot(nx, nz)
-        const limit = R - PLAYER_R
-        if (d <= limit) {
-          state.x = nx
-          state.z = nz
-        } else {
-          state.x = (nx / d) * limit
-          state.z = (nz / d) * limit
-        }
-        facing = Math.atan2(mx, mz)
-        player.rotation.y = facing
+      // ── المحور: لوحة مفاتيح / عصا لمس، وإلا الذراع ──
+      let ax = input.axis.x
+      let ay = input.axis.y
+      if (Math.hypot(ax, ay) < 0.08 && pad) {
+        ax = pad.lx
+        ay = -pad.ly
+      }
+      const mx = ax
+      const mz = -ay
+      const mlen = Math.hypot(mx, mz)
+      const moving = mlen > 0.08
+
+      // ── التصويب ──
+      let aimLocked = false
+      const padAim = pad && Math.hypot(pad.rx, pad.ry) > 0.35
+      if (padAim) {
+        facing = Math.atan2(pad.rx, pad.ry)
+        aimLocked = true
+      } else if (!input.isTouch && mouseSeen) {
+        const a = mouseAngle()
+        if (a !== null) facing = a
+        aimLocked = true
+      } else if (moving) {
+        facing += clamp(normAng(Math.atan2(mx, mz) - facing), -14 * dt, 14 * dt)
       }
 
-      // الهجوم — يعمل بالنقرة وبالضغط المطوّل
-      attackCd = Math.max(0, attackCd - dt)
-      if ((input.held('fire') || input.pressed('jump') || input.held('jump')) && attackCd <= 0) attack()
-      swingT = Math.max(0, swingT - dt)
-      swordPivot.rotation.z = swingT > 0 ? -1.5 * (swingT / 0.26) : -0.15
+      // ── الدرع ──
+      const blockHeld = mouseBlock || keyBlock || input.held('block') || !!(pad && pad.block)
+      if (blockBroken && blockEnergy > 0.3) blockBroken = false
+      blocking = blockHeld && dashT <= 0 && !blockBroken && blockEnergy > 0
+      if (blocking) blockEnergy = Math.max(0, blockEnergy - BLOCK_DRAIN * dt)
+      else blockEnergy = Math.min(1, blockEnergy + BLOCK_REGEN * dt)
+      if (blocking && blockEnergy <= 0) {
+        blockBroken = true
+        blocking = false
+      }
 
-      // الأعداء
+      // ── التفادي ──
+      dashCd = Math.max(0, dashCd - dt)
+      if (input.pressed('jump') || input.pressed('dash') || (pad && pad.bEdge)) dash(mx, mz)
+
+      // ── الحركة ──
+      let nx = state.x
+      let nz = state.z
+      if (dashT > 0) {
+        dashT -= dt
+        nx += dashVx * dt
+        nz += dashVz * dt
+      } else if (moving) {
+        const sp = PLAYER_SPEED * (blocking ? BLOCK_MOVE : 1)
+        nx += (mx / Math.max(1, mlen)) * sp * dt
+        nz += (mz / Math.max(1, mlen)) * sp * dt
+      }
+      const pos = { x: nx, z: nz }
+      clampToArena(pos, R - PLAYER_R)
+      state.x = pos.x
+      state.z = pos.z
+
+      // ── الهجوم ──
+      attackCd = Math.max(0, attackCd - dt)
+      const atkHeld = input.held('fire') || mouseAtk || !!(pad && pad.a)
+      if (atkHeld && attackCd <= 0 && dashT <= 0 && !blocking && specialT <= 0) attack(aimLocked)
+      swingT = Math.max(0, swingT - dt)
+
+      // ── الضربة الخاصة ──
+      if (specialQueued || input.pressed('special') || (pad && pad.xEdge)) special()
+      specialQueued = false
+      specialT = Math.max(0, specialT - dt)
+
+      // ── الأعداء ──
       const cap = Math.min(ENEMY_MAX, 1 + state.wave)
       spawnCd -= dt
       if (spawnCd <= 0 && enemies.length < cap) {
@@ -353,23 +707,85 @@ export function createArena3D({ THREE, input, size }) {
         const dx = state.x - e.x
         const dz = state.z - e.z
         const dist = Math.hypot(dx, dz) || 0.001
-        // Use enemy's specific speed if available, otherwise use base speed
-        const enemySpeed = e.speed || 1.15
-        // يقترب حتى حدّ اللمس ثم يتوقف — لا يزحف داخل الفارس
-        if (dist > PLAYER_R + 0.55) {
-          e.x += (dx / dist) * enemySpeed * dt
-          e.z += (dz / dist) * enemySpeed * dt
+        const ux = dx / dist
+        const uz = dz / dist
+        if (e.ranged) {
+          // الرامي يحافظ على مسافة ويطلق مقذوفاً بعد إنذار قصير (تضخّم الجسم)
+          const want = dist > 6.8 ? 1 : dist < 4.4 ? -0.8 : 0
+          e.x += ux * e.speed * want * dt - uz * e.speed * 0.35 * Math.sin(t * 0.8 + e.phase) * dt
+          e.z += uz * e.speed * want * dt + ux * e.speed * 0.35 * Math.sin(t * 0.8 + e.phase) * dt
+          e.shootCd -= dt
+          if (e.wind > 0) {
+            e.wind -= dt
+            if (e.wind <= 0) fireShot(e)
+          } else if (e.shootCd <= 0 && dist < 12) {
+            e.wind = 0.55
+            e.shootCd = 2.6
+          }
+        } else if (dist > PLAYER_R + e.r * 0.8) {
+          // يقترب حتى حدّ اللمس ثم يتوقف — لا يزحف داخل الفارس
+          e.x += ux * e.speed * dt
+          e.z += uz * e.speed * dt
         }
-        e.group.position.set(e.x, Math.abs(Math.sin(t * 5 + e.phase)) * 0.16, e.z)
-        e.group.rotation.y = Math.atan2(dx, dz)
         e.touchCd = Math.max(0, e.touchCd - dt)
-        // Ranger enemies have extended touch range
-        const touchRange = e.attackRange || (PLAYER_R + 0.8)
-        if (dist < touchRange && e.touchCd <= 0 && invuln <= 0) {
+      }
+
+      // الوحوش لا تتراكب فوق بعضها
+      for (let i = 0; i < enemies.length; i++) {
+        for (let j = i + 1; j < enemies.length; j++) {
+          const a = enemies[i]
+          const b = enemies[j]
+          const dx = b.x - a.x
+          const dz = b.z - a.z
+          const d = Math.hypot(dx, dz) || 0.001
+          const min = (a.r + b.r) * 0.9
+          if (d < min) {
+            const push = (min - d) / 2
+            a.x -= (dx / d) * push
+            a.z -= (dz / d) * push
+            b.x += (dx / d) * push
+            b.z += (dz / d) * push
+          }
+        }
+      }
+
+      // اللمس الفعلي فقط يجرح
+      for (const e of enemies) {
+        clampToArena(e, R - 0.8)
+        const dist = Math.hypot(state.x - e.x, state.z - e.z)
+        if (dist < PLAYER_R + e.r + 0.3 && e.touchCd <= 0 && invuln <= 0) {
           e.touchCd = 0.7
-          hurt(TOUCH_DMG)
+          hurt(TOUCH_DMG, e.x, e.z)
           if (gameOver) break
         }
+      }
+
+      // مقذوفات الرامي
+      for (let i = shots.length - 1; i >= 0; i--) {
+        const s = shots[i]
+        s.x += s.vx * dt
+        s.z += s.vz * dt
+        s.life -= dt
+        s.mesh.position.set(s.x, 0.9, s.z)
+        let gone = s.life <= 0 || Math.hypot(s.x, s.z) > R + 1.5
+        if (!gone && invuln <= 0 && Math.hypot(s.x - state.x, s.z - state.z) < PLAYER_R + 0.35) {
+          hurt(SHOT_DMG, s.x, s.z)
+          gone = true
+        }
+        if (gone) {
+          scene.remove(s.mesh)
+          shots.splice(i, 1)
+          if (gameOver) break
+        }
+      }
+
+      // حركة الجسم والتحجيم
+      for (const e of enemies) {
+        e.group.position.set(e.x, Math.abs(Math.sin(t * 5 + e.phase)) * 0.16, e.z)
+        e.group.rotation.y = Math.atan2(state.x - e.x, state.z - e.z)
+        e.pop = Math.max(0, e.pop - dt * 5)
+        const windUp = e.wind > 0 ? 1 - e.wind / 0.55 : 0
+        e.blob.scale.setScalar(1 + e.pop * 0.3 + windUp * 0.35)
       }
     } else {
       // مشهد خامل خلف شاشات القوائم
@@ -378,21 +794,56 @@ export function createArena3D({ THREE, input, size }) {
     }
 
     hurtFlash = Math.max(0, hurtFlash - dt)
+    shake = Math.max(0, shake - dt * 2.2)
 
-    // المرئيات
+    // ── المرئيات ──
     player.position.set(state.x, 0, state.z)
     playerShadow.position.set(state.x, 0.02, state.z)
+    if (playing) {
+      player.rotation.y = facing
+      const sw = swingT > 0 ? swingT / SWING : 0
+      swordPivot.rotation.z = swingT > 0 ? -1.5 * sw : -0.15
+      // الضربة الخاصة: السيف يدور دورة كاملة وتتمدّد حلقة ذهبية
+      if (specialT > 0) {
+        const k = 1 - specialT / 0.45
+        swordPivot.rotation.y = k * TAU
+        swordPivot.rotation.z = -1.5
+        specialRing.visible = true
+        specialRing.position.set(state.x, 0.06, state.z)
+        specialRing.scale.setScalar(0.4 + k * SPECIAL_R)
+        specialRingMat.opacity = 0.8 * (1 - k)
+      } else {
+        swordPivot.rotation.y = 0
+        specialRing.visible = false
+      }
+      // الدرع يرتفع أمام الجسم عند الصدّ
+      blockVis += ((blocking ? 1 : 0) - blockVis) * Math.min(1, dt * 14)
+      shield.position.set(-0.42 * (1 - blockVis), 0.98 + 0.06 * blockVis, 0.1 + 0.42 * blockVis)
+      shield.rotation.y = (Math.PI / 2) * blockVis
+      shield.scale.set(1, 1 + 0.5 * blockVis, 1 + 0.4 * blockVis)
+      // ميلان للأمام أثناء التفادي
+      player.rotation.x = dashT > 0 ? 0.35 : 0
+    } else {
+      player.rotation.x = 0
+      specialRing.visible = false
+    }
     // وميض الفارس عند الإصابة
     steel.emissive.setHex(hurtFlash > 0 && Math.floor(t * 30) % 2 === 0 ? 0x992222 : 0x000000)
-    body.scale.setScalar(invuln > 0 && hurtFlash <= 0 && Math.floor(t * 12) % 2 === 0 ? 0.96 : 1)
+    body.scale.setScalar(invuln > 0 && hurtFlash <= 0 && dashT <= 0 && Math.floor(t * 12) % 2 === 0 ? 0.96 : 1)
     for (const f of torches) {
       f.scale.setScalar(1 + Math.sin(t * 7 + f.position.x) * 0.12)
     }
     inner.material.opacity = 0.5 + Math.sin(t * 2.4) * 0.2
 
-    // الكاميرا
-    camDesired.set(state.x * 0.55, 13.4, state.z * 0.55 + 13.6)
-    camera.position.lerp(camDesired, Math.min(1, dt * 3.2))
+    // ── الكاميرا ──
+    const sc = camScale()
+    camDesired.set(state.x * 0.55, 13.4 * sc, state.z * 0.55 + 13.6 * sc)
+    camBase.lerp(camDesired, Math.min(1, dt * 3.2))
+    camera.position.copy(camBase)
+    if (shake > 0) {
+      camera.position.x += (Math.random() - 0.5) * shake * 0.7
+      camera.position.z += (Math.random() - 0.5) * shake * 0.7
+    }
     camTarget.set(state.x * 0.8, 0.9, state.z * 0.8)
     camera.lookAt(camTarget)
   }
@@ -400,12 +851,32 @@ export function createArena3D({ THREE, input, size }) {
   function resize(next) {
     aspect = next.aspect || next.width / Math.max(1, next.height)
     camera.aspect = aspect
+    camera.fov = fitFov()
     camera.updateProjectionMatrix()
   }
 
-  player.position.set(0, 0, 0)
-  camera.position.set(0, 13.4, 13.6)
+  /** وحوش خارج الشاشة → مؤشرات على الحافة (إحداثيات 0..1 على الشاشة) */
+  const proj = new THREE.Vector3()
+  function offscreenMarks() {
+    const out = []
+    for (const e of enemies) {
+      proj.set(e.x, 0.8, e.z).project(camera)
+      let x = proj.x
+      let y = proj.y
+      if (proj.z > 1) { x = -x; y = -y }
+      if (Math.abs(x) <= 0.97 && Math.abs(y) <= 0.97 && proj.z <= 1) continue
+      const k = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.82, 1)
+      out.push({ x: (x / k + 1) / 2, y: (1 - y / k) / 2, d: Math.hypot(e.x - state.x, e.z - state.z), ranged: e.ranged })
+    }
+    out.sort((a, b) => a.d - b.d)
+    return out.slice(0, 8)
+  }
+
+  camBase.set(0, 13.4, 13.6)
+  camera.position.copy(camBase)
   camera.lookAt(0, 0.9, 0)
+  camera.fov = fitFov()
+  camera.updateProjectionMatrix()
 
   return {
     scene,
@@ -413,11 +884,24 @@ export function createArena3D({ THREE, input, size }) {
     update,
     resize,
     start,
+    abort,
     input,
+    configure(next = {}) {
+      Object.assign(cfg, next)
+    },
+    setPaused(v) {
+      if (!running && !gameOver) return
+      paused = !!v
+      if (paused) { mouseAtk = false; mouseBlock = false }
+    },
+    isPaused() {
+      return paused
+    },
     state() {
       return {
         running,
         gameOver,
+        paused,
         score: state.score,
         health: Math.round(state.health),
         maxHealth: MAX_HEALTH,
@@ -427,7 +911,26 @@ export function createArena3D({ THREE, input, size }) {
         hurt: hurtFlash > 0,
         invuln: invuln > 0,
         radius: clamp(Math.hypot(state.x, state.z), 0, R),
+        // 0 = جاهز، 1 = بدأ للتو
+        dashCd: dashCd / DASH_CD,
+        block: blockEnergy,
+        blocking,
+        blockBroken,
+        charge: charge / 100,
+        offscreen: running ? offscreenMarks() : [],
       }
+    },
+    dispose() {
+      for (const off of offs) off()
+      clearAll()
+      for (const r of Object.values(enemyRes)) { r.geo.dispose(); r.mat.dispose() }
+      eyeGeo.dispose()
+      enemyEyeMat.dispose()
+      shotGeo.dispose()
+      shotMat.dispose()
+      specialRing.geometry.dispose()
+      specialRingMat.dispose()
+      bladeMat.dispose()
     },
   }
 }
