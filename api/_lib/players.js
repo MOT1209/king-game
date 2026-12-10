@@ -20,8 +20,40 @@ export async function profilesFor(base, headers, rows) {
     for (const p of Array.isArray(list) ? list : []) {
       map[p.id] = { name: accountName(p), avatar: p.avatar_url || '', role: p.role || 'user' }
     }
+    // Like the site itself (src/lib/auth.js): when the profile has no photo or name,
+    // use the sign-in account's (Google/GitHub picture, full name).
+    const missing = ids.filter((id) => !map[id] || !map[id].avatar || !map[id].name).slice(0, 25)
+    await Promise.all(missing.map(async (id) => {
+      const meta = await authMeta(base, headers, id)
+      if (!meta) return
+      const cur = map[id] || { name: '', avatar: '', role: 'user' }
+      map[id] = { ...cur, name: cur.name || meta.name, avatar: cur.avatar || meta.avatar }
+    }))
     return map
   } catch {
     return {}
   }
+}
+
+/** Name + photo kept by the sign-in provider in auth.users metadata. Cached for 10 minutes. */
+const META = globalThis.__KG_AUTH_META || (globalThis.__KG_AUTH_META = new Map())
+async function authMeta(base, headers, id) {
+  const hit = META.get(id)
+  if (hit && Date.now() - hit.at < 600_000) return hit.value
+  let value = null
+  try {
+    const r = await fetch(`${base}/auth/v1/admin/users/${id}`, { headers })
+    if (r.ok) {
+      const u = await r.json()
+      const m = u?.user_metadata || {}
+      const avatar = String(m.avatar_url || m.picture || '').trim()
+      value = {
+        avatar: /^https:\/\//i.test(avatar) || avatar.startsWith('/api/file?id=') ? avatar.slice(0, 500) : '',
+        name: String(m.display_name || m.full_name || m.name || m.user_name || '').trim().slice(0, 40),
+      }
+    }
+  } catch {}
+  if (META.size > 2000) META.clear()
+  META.set(id, { at: Date.now(), value })
+  return value
 }
