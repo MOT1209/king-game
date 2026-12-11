@@ -89,6 +89,49 @@
         text-align: right;
       }
     </style>
+    <script>
+      /* جسر المنصة: يخبر صفحة King Game بالجهوزية أو بفشل الإقلاع فورًا،
+         بدل انتظار مهلة طويلة. اللعبة نفسها لا تتغيّر. */
+      (function () {
+        var sent = false;
+        function post(type, extra) {
+          try {
+            var msg = { source: 'kingcraft', type: type };
+            if (extra) for (var k in extra) msg[k] = extra[k];
+            if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*');
+          } catch (_) {}
+        }
+        window.__kingcraftPost = post;
+        function ready() {
+          if (sent) return;
+          sent = true;
+          post('ready', { title: document.title });
+        }
+        window.addEventListener('load', function () {
+          // load لا يقع إلا بعد تنفيذ سكربت الوحدة بنجاح — لا نعلن الجهوزية قبله
+          requestAnimationFrame(function () { requestAnimationFrame(ready); });
+        });
+        window.addEventListener('error', function (e) {
+          if (sent) return;
+          if (e && e.target && e.target.tagName) {
+            if (e.target.tagName !== 'SCRIPT') return;
+            post('error', { message: 'failed to load ' + (e.target.src || 'script') });
+            return;
+          }
+          if (e && e.message) post('error', { message: String(e.message) });
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          if (sent) return;
+          var r = e && e.reason;
+          post('error', { message: String((r && r.message) || r || 'unhandled rejection') });
+        });
+        window.addEventListener('message', function (e) {
+          var d = e && e.data;
+          if (!d || d.source !== 'kinggame') return;
+          if (d.type === 'ping') post('pong', { at: Date.now() });
+        });
+      })();
+    </script>
     <script type="module" crossorigin src="./assets/index-B0968_2I.js"></script>
   </head>
   <body>

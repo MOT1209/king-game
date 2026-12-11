@@ -27,8 +27,6 @@ const WEAPON_UPGRADES = {
   'spread': { damage: 0.8, speed: BULLET_SPEED, spreadAngle: 15, description: 'Spread shot' },
   'homing': { damage: 1, speed: BULLET_SPEED * 0.8, homing: true, description: 'Homing missiles' }
 }
-let weaponLevel = 1
-let weaponType = 'basic'
 
 function beep(opts) {
   try { sfx.beep(opts) } catch { /* لا صوت */ }
@@ -127,6 +125,9 @@ export function createStar3D({ THREE, input, size }) {
   const boltGeo = new THREE.BoxGeometry(0.16, 0.16, 1.5)
   const boltMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8 })
   const bullets = []
+  // ترقية السلاح تخصّ هذه اللعبة وحدها — لا تتسرّب بين الجلسات
+  let weaponLevel = 1
+  let weaponType = 'basic'
 
   function fire() {
     // Determine bullet properties based on weapon level and type
@@ -135,26 +136,22 @@ export function createStar3D({ THREE, input, size }) {
     const bulletDamage = weaponConf.damage || 1
     const spread = weaponConf.spreadAngle || 0
     const homing = weaponConf.homing || false
-    
+
     for (const off of [-1.15, 1.15]) {
       const mesh = new THREE.Mesh(boltGeo, boltMat)
-      mesh.position.set(state.x + off, state.y, 0.2)
-      
-      // Apply spread if configured
-      let finalX = state.x + off
-      if (spread > 0) {
-        const angle = (Math.random() - 0.5) * spread
-        finalX = state.x + off + Math.cos(angle) * 0.5
-      }
-      
+      // Spread يوزّع زاوية الانطلاق فقط عند بداية الشحنة
+      const angle = spread > 0 ? ((Math.random() - 0.5) * spread * Math.PI) / 180 : 0
+      const x = state.x + off + Math.sin(angle) * 0.6
+      mesh.position.set(x, state.y, 0.2)
       scene.add(mesh)
-      bullets.push({ 
-        mesh, 
-        x: finalX, 
-        y: state.y, 
+      bullets.push({
+        mesh,
+        x,
+        y: state.y,
         z: 0.2,
+        speed: bulletSpeed,
         damage: bulletDamage,
-        homing: homing
+        homing,
       })
     }
     // Beep pitch varies with weapon level
@@ -257,7 +254,9 @@ export function createStar3D({ THREE, input, size }) {
 
   const camTarget = new THREE.Vector3()
 
-  function update(dt) {
+  function update(rawDt) {
+    // إطار متأخر (تبويب عاد للتو) لا يقفز بالأعداء فوق السفينة ولا يمرّر الشحنات
+    const dt = Math.min(rawDt, 0.05)
     t += dt
     const playing = running && !gameOver
     const travel = 26 + (playing ? state.level * 2 : 0)
@@ -291,48 +290,34 @@ export function createStar3D({ THREE, input, size }) {
         fireCd = FIRE_CD
       }
 
-      // الشحنات
+      // الشحنات: تتقدّم فعليًا كل إطار وتُحذف عند مغادرة المدى
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i]
-        // Use stored damage or default
-        const bulletDamage = b.damage || 1
-        // Use homing if configured
-        const targetHoming = b.homing || false
-        
-        // Basic homing logic (simple version)
-        let finalZ = b.z - bulletDamage * 1.2 // Using damage as speed multiplier for simplicity
-        let finalX = b.x
-        let finalY = b.y
-        
-        if (targetHoming && enemies.length > 0) {
-          // Simple homing: target closest enemy
-          let closestEnemy = null
-          let closestDist = Infinity
+        const speed = b.speed || BULLET_SPEED
+        b.z -= speed * dt
+
+        if (b.homing && enemies.length > 0) {
+          let target = null
+          let closest = Infinity
           for (const e of enemies) {
-            const dist = Math.hypot(e.group.position.x - b.x, e.group.position.y - b.y)
-            if (dist < closestDist) {
-              closestDist = dist
-              closestEnemy = e
+            const d = Math.hypot(e.group.position.x - b.x, e.group.position.y - b.y)
+            if (d < closest) {
+              closest = d
+              target = e
             }
           }
-          if (closestEnemy && closestDist < 15) {
-            // Turn towards enemy
-            const targetX = closestEnemy.group.position.x
-            const targetY = closestEnemy.group.position.y
-            const angle = Math.atan2(targetY - b.y, targetX - b.x)
-            finalX = b.x + Math.cos(angle) * 1.0
-            finalY = b.y + Math.sin(angle) * 1.0
-            finalZ = b.z - 1.5 // Faster homing
-          } else {
-            finalZ = b.z - 1.0
+          if (target && closest < 22) {
+            const dx = target.group.position.x - b.x
+            const dy = target.group.position.y - b.y
+            const len = Math.hypot(dx, dy) || 1
+            const turn = Math.min(1, dt * 5)
+            b.x += (dx / len) * speed * 0.45 * turn
+            b.y += (dy / len) * speed * 0.45 * turn
           }
-        } else {
-          finalZ = b.z - (bulletDamage * 1.2 || BULLET_SPEED * 0.02)
         }
-        
-        b.mesh.position.set(finalX, finalY, finalZ)
-        
-        if (finalZ < -110) {
+
+        b.mesh.position.set(b.x, b.y, b.z)
+        if (b.z < -110) {
           scene.remove(b.mesh)
           bullets.splice(i, 1)
         }
@@ -363,7 +348,7 @@ export function createStar3D({ THREE, input, size }) {
           if (Math.abs(b.x - e.group.position.x) < 1.35 && Math.abs(b.y - e.group.position.y) < 1.35 && Math.abs(b.z - e.z) < 2.4) {
             scene.remove(b.mesh)
             bullets.splice(j, 1)
-            e.hp -= 1
+            e.hp -= Math.max(0.1, b.damage || 1)
             hit = true
             break
           }
@@ -373,7 +358,12 @@ export function createStar3D({ THREE, input, size }) {
             blast(e.group.position.x, e.group.position.y, e.z, e.heavy)
             state.kills += 1
             state.score += e.heavy ? 25 : 10
-            state.level = 1 + Math.floor(state.kills / 10)
+            const nextLevel = 1 + Math.floor(state.kills / 10)
+            if (nextLevel !== state.level) {
+              state.level = nextLevel
+              // ترقية السلاح تتبع مستوى اللعبة تلقائيًا (سقف MAX_WEAPON_LEVEL)
+              weaponLevel = clamp(nextLevel, 1, MAX_WEAPON_LEVEL)
+            }
             beep({ freq: 560, dur: 0.08, type: 'square', gain: 0.05, slide: 220 })
             removeEnemy(i)
             continue
@@ -445,6 +435,14 @@ export function createStar3D({ THREE, input, size }) {
     resize,
     start,
     input,
+    /** ترقية السلاح — داخل نسخة اللعبة نفسها، لا حالة مشتركة بين الجلسات. */
+    setWeapon(type, level) {
+      if (WEAPON_UPGRADES[type]) weaponType = type
+      weaponLevel = clamp(Math.round(Number(level) || weaponLevel), 1, MAX_WEAPON_LEVEL)
+    },
+    weapon() {
+      return { type: weaponType, level: weaponLevel, maxLevel: MAX_WEAPON_LEVEL }
+    },
     state() {
       return {
         running,

@@ -100,6 +100,7 @@ const SHOP_TABS = [
 
 const ONBOARD_KEY = 'king:farm:onboard'
 const SETTINGS_KEY = 'king:farm:settings'
+const BACKUP_KEY = 'king:farm:save'
 
 const DEFAULT_SETTINGS = { controls: 'joystick', look: 1, sound: true, hints: true }
 const CONTROL_MODES = ['joystick', 'buttons', 'keys']
@@ -116,6 +117,24 @@ function readSettings() {
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
+  }
+}
+
+/** نسخة احتياطية على الجهاز: تعمل بلا خادم وتُنجي الحفظ من فشل الشبكة. */
+function readBackup() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null')
+    return raw && typeof raw === 'object' ? raw : null
+  } catch {
+    return null
+  }
+}
+
+function writeBackup(farm) {
+  try {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(farm))
+  } catch {
+    /* ignore */
   }
 }
 
@@ -257,17 +276,30 @@ export default function GameFarm() {
 
   useEffect(() => {
     let alive = true
+    const now = Date.now()
+    const local = readBackup()
     db.get('farm', 'main')
       .then((row) => {
         if (!alive) return
-        const now = Date.now()
-        const migrated = migrateFarm(row, now)
-        const caught = catchUp(migrated, now)
+        let source = migrateFarm(row, now)
+        // نسخة الجهاز أحدث (حفظ فشل سابقًا/لعب بلا خادم) → نأخذها بدل ضياع التقدّم
+        if (local) {
+          const backup = migrateFarm(local, now)
+          if (Number(backup.dayStartedAt) > Number(source.dayStartedAt)) source = backup
+        }
+        const caught = catchUp(source, now)
         apply(caught.farm)
         setLoaded(true)
         if (caught.days > 0) window.setTimeout(() => flash(tRef.current('farm.msg.offline', { n: caught.days })), 900)
       })
-      .catch(() => setLoaded(true))
+      .catch(() => {
+        if (!alive) return
+        // فشل الخادم لا يمسح الحفظ: نكمل من النسخة المحلية بدل حالة جديدة
+        const caught = catchUp(migrateFarm(local, now), now)
+        apply(caught.farm)
+        setLoaded(true)
+        if (caught.days > 0) window.setTimeout(() => flash(tRef.current('farm.msg.offline', { n: caught.days })), 900)
+      })
     return () => {
       alive = false
     }
@@ -276,6 +308,7 @@ export default function GameFarm() {
   /* حفظ تلقائي + حفظ فوري عند مغادرة الصفحة */
   const saveNow = useCallback(() => {
     if (!loaded) return
+    writeBackup(farmRef.current)
     db.upsert('farm', farmRef.current, 'main').catch(() => {})
   }, [loaded])
 
@@ -313,10 +346,11 @@ export default function GameFarm() {
     gameRef.current?.setOptions?.({ look: settings.look, sound: settings.sound })
   }, [settings])
 
-  /* القائمة الرئيسية توقف الحركة مؤقتًا */
+  /* كل نافذة مفتوحة توقف حركة المشهد — وإلا تحرّك المزارع خلفها */
+  const overlay = menu || shop || panel !== null || confirmEnd || onboard > 0
   useEffect(() => {
-    gameRef.current?.setPaused?.(menu)
-  }, [menu])
+    gameRef.current?.setPaused?.(overlay)
+  }, [overlay])
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), [])
 
@@ -411,9 +445,11 @@ export default function GameFarm() {
     [commit, crop, flash, selected, t],
   )
 
-  /* اختصارات لوحة المفاتيح: 1/2/3 للأدوات، الأسهم للتنقل، Esc للإغلاق */
+  /* اختصارات لوحة المفاتيح: 1/2/3 للأدوات وEsc للإغلاق.
+     الأسهم يملكها مشهد اللعب (input المشترك) — لا نكرّرها هنا لتجنّب القفز المزدوج. */
   useEffect(() => {
     const onKey = (e) => {
+      if (e.repeat) return
       if (e.target && /input|textarea|select/i.test(e.target.tagName || '')) return
       if (e.key === 'Escape') {
         setShop(false)
@@ -427,10 +463,6 @@ export default function GameFarm() {
       if (e.key === '1' || e.key === '2' || e.key === '3') {
         const id = TOOLS[Number(e.key) - 1].id
         selectTool(id)
-      } else if (e.key === 'ArrowRight' || e.key === 'd') {
-        gameRef.current?.selectStep(1)
-      } else if (e.key === 'ArrowLeft' || e.key === 'a') {
-        gameRef.current?.selectStep(-1)
       }
     }
     window.addEventListener('keydown', onKey)

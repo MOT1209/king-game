@@ -53,6 +53,9 @@ export function createFarm3D({ THREE, input, size }) {
 
   // ── الأرضية والسياج ────────────────────────────────────────
   const grassMat = new THREE.MeshLambertMaterial({ color: 0x4f8f45 })
+  // مواد المربعات مشتركة: تُنشأ مرة واحدة فلا تتسرّب عند إعادة بناء الحقل
+  const waterMat = new THREE.MeshLambertMaterial({ color: 0x3d8fd8, transparent: true, opacity: 0.45 })
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9 })
   const ground = new THREE.Mesh(new THREE.BoxGeometry(52, 0.6, 52), grassMat)
   ground.position.y = -0.3
   scene.add(ground)
@@ -101,17 +104,12 @@ export function createFarm3D({ THREE, input, size }) {
       base.position.set(x, 0.09, z)
       field.add(base)
 
-      const water = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.05, 1.35), new THREE.MeshLambertMaterial({
-        color: 0x3d8fd8, transparent: true, opacity: 0.45,
-      }))
+      const water = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.05, 1.35), waterMat)
       water.position.set(x, 0.2, z)
       water.visible = false
       field.add(water)
 
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.62, 0.05, 8, 22),
-        new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9 }),
-      )
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 22), ringMat)
       ring.rotation.x = -Math.PI / 2
       ring.position.set(x, 0.34, z)
       ring.visible = false

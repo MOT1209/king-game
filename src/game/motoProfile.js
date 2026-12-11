@@ -135,8 +135,10 @@ export async function loadProfile() {
     const row = await db.get('moto', 'profile')
     if (row && typeof row === 'object') {
       const remote = freshen(merge(DEFAULT_PROFILE, row))
-      // الأحدث يفوز: نأخذ صاحب العملات المكتسبة الأكثر (لا يُفقد تقدّم على جهاز آخر)
-      const best = (remote.stats.runs || 0) >= (local.stats.runs || 0) ? remote : local
+      // الأحدث يفوز: نقارن رصيد العملات + إجمالي المكتسب، لا عدد الجولات،
+      // حتى لا تبتلع نسخة قديمة كثيرة الجولات رصيدًا أكبر حُفظ على جهاز آخر.
+      const wealth = (p) => (Number(p.coins) || 0) + (Number(p.stats.totalCoins) || 0)
+      const best = wealth(remote) >= wealth(local) ? remote : local
       saveLocal(best)
       return best
     }
@@ -229,7 +231,8 @@ export function finishRun(p, run) {
   next.stats.totalCoins += run.coins
   next.stats.totalFlips += (run.flips || 0) + (run.frontFlips || 0)
   next.stats.bestDistance = Math.max(next.stats.bestDistance, run.distance)
-  if (run.mode === 'daily') {
+  // مسار اليوم فقط يحدّث سجل اليوم؛ جولة على تحدٍّ قديم لا تفسد أفضل نتيجة اليوم.
+  if (run.mode === 'daily' && (!run.day || run.day === next.daily.day)) {
     next.daily.runs += 1
     next.daily.best = Math.max(next.daily.best, run.score)
   }

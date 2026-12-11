@@ -112,6 +112,8 @@ export default function GameMoto() {
   const prefetched = useRef('')
   const engineRef = useRef(null)
   const modeRef = useRef('endless')
+  // يوم مسار الجولة الحالية: تحدّي صديق قد يحمل يومًا سابقًا، فلا نلعب مسار اليوم بالخطأ
+  const runDayRef = useRef(todayKey())
   const profileRef = useRef(null)
 
   const [phase, setPhase] = useState('menu') // menu | playing | paused | over
@@ -213,8 +215,11 @@ export default function GameMoto() {
   const endRun = (s) => {
     const sc = Number(s.score) || 0
     const runMode = modeRef.current
+    const runDay = runMode === 'daily' ? runDayRef.current : ''
+    const today = todayKey()
+    const isToday = runMode === 'daily' && runDay === today
     const run = {
-      mode: runMode, score: sc, distance: s.distance || 0, coins: s.coins || 0, flips: s.flips || 0, frontFlips: s.frontFlips || 0,
+      mode: runMode, day: runDay, score: sc, distance: s.distance || 0, coins: s.coins || 0, flips: s.flips || 0, frontFlips: s.frontFlips || 0,
       nearMiss: s.nearMiss || 0, maxCombo: s.maxCombo || 1, wheelieTime: s.wheelieTime || 0, powerups: s.powerups || 0, brakeUsed: !!s.brakeUsed,
     }
     const prevDaily = (profileRef.current || loadLocal()).daily.best
@@ -228,12 +233,15 @@ export default function GameMoto() {
       db.upsert('scores', { best: sc, game: GAME_ID }, GAME_ID).catch(() => {})
     }
     let ghostSaved = false
-    if (runMode === 'daily') {
+    if (isToday) {
       isBest = sc > prevDaily
       ghostSaved = saveGhost(sc, gameRef.current?.recording() || [])
     }
     const name = ensurePlayerName() || getPlayerName()
-    submitScore(runMode === 'daily' ? DAILY_ID : GAME_ID, sc, name, { reason: s.reason, distance: s.distance, mode: runMode })
+    // لوحة «مسار اليوم» لليوم الحالي فقط؛ جولة تحدٍّ قديم تبقى مقارنة محلية
+    if (runMode !== 'daily' || isToday) {
+      submitScore(runMode === 'daily' ? DAILY_ID : GAME_ID, sc, name, { reason: s.reason, distance: s.distance, mode: runMode })
+    }
     setResult({ ...run, reason: s.reason || '', earned, completed, isBest, ghostSaved, name })
     setShareState('')
     goPhase('over')
@@ -271,7 +279,12 @@ export default function GameMoto() {
     const g = gameRef.current
     if (!g) return
     const p = profileRef.current || loadLocal()
-    const day = todayKey()
+    const today = todayKey()
+    // تحدّي صديق: نلعب مسار اليوم المذكور في الرابط (لا نتجاوز اليوم)
+    const linked = challenge?.day
+    const challengeDay = /^\d{4}-\d{2}-\d{2}$/.test(linked || '') && linked <= today ? linked : ''
+    const day = runMode === 'daily' ? (challengeDay || today) : today
+    runDayRef.current = day
     modeRef.current = runMode
     setMode(runMode)
     const ghost = runMode === 'daily' ? loadGhost(day) : null

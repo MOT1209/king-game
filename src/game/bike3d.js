@@ -1235,8 +1235,10 @@ export function createBike3D({ THREE, input, size }) {
     // الحركة البطيئة: قوة «الإبطاء» وأول لحظات التحطّم
     const crashScale = crashing > CRASH_ANIM - 0.5 ? 0.35 : 1
     const dt = rawDt * (crashing > 0 ? crashScale : slowT > 0 ? 0.6 : 1)
-    stepParticles(rawDt)
     if (paused) return
+    stepParticles(rawDt)
+    // أثر الهبوط يتلاشى: UI يقرأه نبضةً واحدة، لا قيمة عالقة إلى الأبد
+    if (landImpact > 0) landImpact = Math.max(0, landImpact - rawDt * 3)
 
     if (crashing > 0) {
       crashing -= rawDt

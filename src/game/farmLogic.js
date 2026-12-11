@@ -548,6 +548,11 @@ export function catchUp(farm, now = Date.now(), opts = {}) {
     next = res.farm
     days++
   }
+  // بعد السقف: لو بقي وقت اليوم منتهيًا، ينهي المؤقّت الحيّ الأيام بلا نهاية.
+  // نقدّم بداية اليوم إلى الآن مرة واحدة، فيبدأ اللاعب يومًا كاملًا من لحظة العودة.
+  if (now - num(next.dayStartedAt, now) >= DAY_MS) {
+    next = { ...next, dayStartedAt: now }
+  }
   return { farm: next, days }
 }
 

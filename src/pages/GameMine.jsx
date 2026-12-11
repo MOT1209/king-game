@@ -16,6 +16,8 @@ export default function GameMine() {
   // اسم اللعبة من كتالوج الخادم (بثلاث لغات)
   const title = gameTitleIn(gkey, lang) || gkey
   const wrapRef = useRef(null)
+  const frameRef = useRef(null)
+  const fatalRef = useRef(false)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [mode, setMode] = useState('survival')
@@ -36,6 +38,7 @@ export default function GameMine() {
   // If the iframe never fires onLoad (offline / blocked asset) show a retry
   // instead of an endless loader. 15s is enough for the ~700KB three.js build.
   useEffect(() => {
+    fatalRef.current = false
     setFailed(false)
     const timer = window.setTimeout(() => {
       setReady((wasReady) => {
@@ -45,6 +48,35 @@ export default function GameMine() {
     }, 15000)
     return () => window.clearTimeout(timer)
   }, [src])
+
+  // جسر King Craft: اللعبة تنادي ready/error داخل الإطار، فنعرف النتيجة فورًا.
+  useEffect(() => {
+    const onMessage = (e) => {
+      const frame = frameRef.current
+      if (!frame || e.source !== frame.contentWindow) return
+      const d = e.data
+      if (!d || d.source !== 'kingcraft') return
+      if (d.type === 'ready') {
+        fatalRef.current = false
+        setReady(true)
+        setFailed(false)
+      } else if (d.type === 'error') {
+        // فشل إقلاع حقيقي: لا نسمح لـonLoad المتأخر بنفيه
+        fatalRef.current = true
+        setFailed(true)
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+
+  // إعدادات العالم تُقرأ من الرابط أيضًا، والرسالة تُبقي القناة مفتوحة للتوسّع لاحقًا.
+  const sendInit = useCallback(() => {
+    frameRef.current?.contentWindow?.postMessage(
+      { source: 'kinggame', type: 'init', mode, difficulty },
+      '*',
+    )
+  }, [mode, difficulty])
 
   const switchWorld = useCallback(
     (next, kind) => {
@@ -76,11 +108,15 @@ export default function GameMine() {
     <div ref={wrapRef} className="fixed inset-0 overflow-hidden bg-[#0b0f14]">
       <iframe
         key={src}
+        ref={frameRef}
         title={title}
         src={src}
         onLoad={() => {
-          setReady(true)
-          setFailed(false)
+          if (!fatalRef.current) {
+            setReady(true)
+            setFailed(false)
+          }
+          sendInit()
         }}
         onError={() => setFailed(true)}
         allow="fullscreen; pointer-lock; autoplay"
