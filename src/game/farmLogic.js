@@ -44,16 +44,16 @@ export const CROP_KEYS = Object.keys(CROPS)
 
 /** الحيوانات تُنتج ذهبًا عند نهاية اليوم إذا أُطعمت. */
 export const ANIMALS = {
-  chicken: { emoji: '🐔', cost: 120, price: 9, feed: 4, xp: 2, limit: 4, level: 2, product: 'egg' },
-  cow: { emoji: '🐄', cost: 320, price: 26, feed: 9, xp: 5, limit: 3, level: 4, product: 'milk' },
+  chicken: { emoji: '🐔', cost: 100, price: 16, feed: 4, xp: 2, limit: 4, level: 2, product: 'egg' },
+  cow: { emoji: '🐄', cost: 300, price: 34, feed: 8, xp: 5, limit: 3, level: 4, product: 'milk' },
 }
 export const ANIMAL_KEYS = Object.keys(ANIMALS)
-export const PRODUCT_PRICE = { egg: 9, milk: 26 }
+export const PRODUCT_PRICE = { egg: 16, milk: 34 }
 
 export const BUILDINGS = {
-  well: { emoji: '🪣', cost: 250, level: 2 },
+  well: { emoji: '🪣', cost: 180, level: 2 },
   silo: { emoji: '🏚️', cost: 180, level: 2 },
-  barn: { emoji: '🛖', cost: 400, level: 3 },
+  barn: { emoji: '🛖', cost: 250, level: 2 },
 }
 export const BUILDING_KEYS = Object.keys(BUILDINGS)
 
@@ -64,9 +64,9 @@ export const LAND_STEPS = [
 ]
 
 export const QUESTS = [
-  { id: 'harvest', goal: 12, gold: 60, xp: 10 },
-  { id: 'water', goal: 20, gold: 40, xp: 8 },
-  { id: 'earn', goal: 300, gold: 70, xp: 12 },
+  { id: 'harvest', goal: 10, gold: 60, xp: 10 },
+  { id: 'water', goal: 12, gold: 50, xp: 8 },
+  { id: 'earn', goal: 200, gold: 80, xp: 12 },
 ]
 
 export const ACHIEVEMENTS = [

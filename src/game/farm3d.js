@@ -6,10 +6,13 @@
  * حيوانات ومبانٍ، وتحديث المربع الذي تغيّر فقط بدل إعادة بناء الحقل كله.
  */
 import { CROPS, SEASON_CONFIG, cropStage, dayProgress, seasonOf } from './farmLogic'
+import { loadFarmModels, cloneModel } from './farmModels'
 import { clamp, sfx } from '../lib/game3d'
 
 const SPACING = 2.0
-const FENCE_HALF = 10.6
+const FENCE_HALF = 13.8
+/** حدّ حركة المزارع: داخل السياج مع مساحة للتنقل بين المباني */
+const PLAYER_BOUND = 12.6
 const NIGHT_SKY = 0x121a2b
 
 function plotPos(i, rows) {
@@ -30,13 +33,13 @@ function disposeGroup(group) {
   }
 }
 
-export function createFarm3D({ THREE, input, size }) {
+export function createFarm3D({ THREE, input, size, canvas }) {
   const scene = new THREE.Scene()
   const skyColor = new THREE.Color(0xa8dcff)
   scene.background = skyColor
   scene.fog = new THREE.Fog(0xa8dcff, 34, 78)
 
-  const camera = new THREE.PerspectiveCamera(56, size.aspect, 0.1, 320)
+  const camera = new THREE.PerspectiveCamera(58, size.aspect, 0.1, 320)
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x4a6a3a, 1.0)
   const sun = new THREE.DirectionalLight(0xfff3d0, 1.15)
@@ -63,18 +66,34 @@ export function createFarm3D({ THREE, input, size }) {
   const woodMat = new THREE.MeshLambertMaterial({ color: 0x9a6a3a })
   const postGeo = new THREE.BoxGeometry(0.16, 1.1, 0.16)
   const fence = new THREE.Group()
-  for (let i = -8; i <= 8; i++) {
-    const t = i * 1.32
+  for (let i = -12; i <= 12; i++) {
+    const t = i * 1.15
     for (const [px, pz] of [[t, -FENCE_HALF], [t, FENCE_HALF], [-FENCE_HALF, t], [FENCE_HALF, t]]) {
       const post = new THREE.Mesh(postGeo, woodMat)
       post.position.set(px, 0.55, pz)
       fence.add(post)
     }
   }
+  // عارضتان خشبيتان على كل ضلع: السياج يقرأ كسور مزرعة لا كأعمدة منفصلة
+  const railX = new THREE.BoxGeometry(FENCE_HALF * 2, 0.075, 0.075)
+  const railZ = new THREE.BoxGeometry(0.075, 0.075, FENCE_HALF * 2)
+  for (const y of [0.34, 0.78]) {
+    for (const [geo, px, pz] of [
+      [railX, 0, -FENCE_HALF],
+      [railX, 0, FENCE_HALF],
+      [railZ, -FENCE_HALF, 0],
+      [railZ, FENCE_HALF, 0],
+    ]) {
+      const rail = new THREE.Mesh(geo, woodMat)
+      rail.position.set(px, y, pz)
+      fence.add(rail)
+    }
+  }
   scene.add(fence)
 
-  // أشجار محيطة
+  // أشجار محيطة (تُستبدل بنماذج GLB عند وصولها)
   const leafMat = new THREE.MeshLambertMaterial({ color: 0x2f7a3c })
+  const decoTrees = []
   for (let i = 0; i < 14; i++) {
     const ang = (i / 14) * Math.PI * 2
     const r = 16 + (i % 3) * 2.4
@@ -85,6 +104,7 @@ export function createFarm3D({ THREE, input, size }) {
     const top = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3, 7), leafMat)
     top.position.set(tx, 3.5, tz)
     scene.add(trunk, top)
+    decoTrees.push({ trunk, top, x: tx, z: tz })
   }
 
   // ── الحقل (يُبنى من جديد عند توسّع الأرض فقط) ───────────────
@@ -97,26 +117,32 @@ export function createFarm3D({ THREE, input, size }) {
     disposeGroup(field)
     rows = nextRows
     plots = []
+    selected = -1
+    tapLock = -1
     const span = (rows - 1) * SPACING + 2.2
     for (let i = 0; i < rows * rows; i++) {
       const { x, z } = plotPos(i, rows)
       const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.18, 1.6), mat(0x3f7a3a))
       base.position.set(x, 0.09, z)
+      base.userData.plotIndex = i
       field.add(base)
 
       const water = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.05, 1.35), waterMat)
       water.position.set(x, 0.2, z)
       water.visible = false
+      water.userData.plotIndex = i
       field.add(water)
 
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 22), ringMat)
       ring.rotation.x = -Math.PI / 2
       ring.position.set(x, 0.34, z)
       ring.visible = false
+      ring.userData.plotIndex = i
       field.add(ring)
 
       const crop = new THREE.Group()
       crop.position.set(x, 0.18, z)
+      crop.userData.plotIndex = i
       field.add(crop)
 
       plots.push({ x, z, base, water, ring, crop, key: '' })
@@ -135,11 +161,24 @@ export function createFarm3D({ THREE, input, size }) {
     }
   }
 
-  const selector = new THREE.Mesh(
-    new THREE.BoxGeometry(1.72, 0.1, 1.72),
-    new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.55 }),
-  )
-  selector.position.y = 0.27
+  // محدِّد على شكل أقواس زوايا بدل صندوق شفاف يغطي حالة التربة والمحصول
+  const selectorMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8 })
+  const selector = new THREE.Group()
+  const bracketLen = 0.44
+  const bracketGeoX = new THREE.BoxGeometry(bracketLen, 0.045, 0.07)
+  const bracketGeoZ = new THREE.BoxGeometry(0.07, 0.045, bracketLen)
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const cx = sx * 0.78
+      const cz = sz * 0.78
+      const bx = new THREE.Mesh(bracketGeoX, selectorMat)
+      bx.position.set(cx - (sx * bracketLen) / 2, 0.3, cz)
+      selector.add(bx)
+      const bz = new THREE.Mesh(bracketGeoZ, selectorMat)
+      bz.position.set(cx, 0.3, cz - (sz * bracketLen) / 2)
+      selector.add(bz)
+    }
+  }
   selector.visible = false
   scene.add(selector)
 
@@ -256,7 +295,7 @@ export function createFarm3D({ THREE, input, size }) {
   }
 
   // ── المزارع ────────────────────────────────────────────────
-  const player = { x: 0, y: 0, z: 6.4 }
+  const player = { x: 0, y: 0, z: 7.2 }
   const farmer = new THREE.Group()
   const skinMat = new THREE.MeshLambertMaterial({ color: 0xe6b088 })
   const shirtMat = new THREE.MeshLambertMaterial({ color: 0x2fb6cf })
@@ -288,6 +327,111 @@ export function createFarm3D({ THREE, input, size }) {
   farmer.add(torso, head, hatBrim, hatTop, legL, legR, armL, armR, shadow)
   scene.add(farmer)
 
+  // ── نماذج Blender: تُحمّل بالخلفية وتستبدل الإجرائي عند وصولها ──
+  let glbModels = null
+  let glbFarmerMixer = null
+  let glbFarmerCurrent = null
+  const glbFarmerActions = {}
+  const glbAnimalMixers = []
+
+  function swapInto(group, entry) {
+    const cl = cloneModel(entry)
+    if (!cl) return null
+    group.children.forEach((c) => {
+      c.visible = false
+    })
+    group.add(cl)
+    return cl
+  }
+
+  function playFarmerAction(want) {
+    const key = Object.keys(glbFarmerActions).find((k) => k.includes(want))
+    const act = key ? glbFarmerActions[key] : null
+    if (!act || act === glbFarmerCurrent) return
+    if (glbFarmerCurrent) glbFarmerCurrent.fadeOut(0.15)
+    act.reset().fadeIn(0.15).play()
+    glbFarmerCurrent = act
+  }
+
+  function applyFarmModels(models) {
+    glbModels = models
+    if (models.farmer) {
+      const cl = cloneModel(models.farmer)
+      if (cl) {
+        farmer.add(cl)
+        ;[torso, head, hatBrim, hatTop, legL, legR, armL, armR].forEach((m) => {
+          m.visible = false
+        })
+        glbFarmerMixer = new THREE.AnimationMixer(cl)
+        ;(models.farmer.animations || []).forEach((clip) => {
+          glbFarmerActions[clip.name.toLowerCase()] = glbFarmerMixer.clipAction(clip)
+        })
+        playFarmerAction('idle')
+      }
+    }
+    if (models.barn) swapInto(barnGroup, models.barn)
+    if (models.silo) swapInto(siloGroup, models.silo)
+    if (models.well) swapInto(wellGroup, models.well)
+    if (models.fence) {
+      fence.children.forEach((c) => {
+        c.visible = false
+      })
+      const half = FENCE_HALF
+      const step = 3.95
+      const n = Math.ceil((half * 2) / step)
+      for (let side = 0; side < 4; side++) {
+        const rotY = (side * Math.PI) / 2
+        for (let i = 0; i < n; i++) {
+          const cl = cloneModel(models.fence)
+          if (!cl) continue
+          const t = -half + step * i + step / 2
+          if (side === 0) cl.position.set(t, 0, half)
+          else if (side === 1) cl.position.set(half, 0, -t)
+          else if (side === 2) cl.position.set(-t, 0, -half)
+          else cl.position.set(-half, 0, t)
+          cl.rotation.y = rotY
+          fence.add(cl)
+        }
+      }
+    }
+    if (models.tree) {
+      for (const d of decoTrees) {
+        d.trunk.visible = false
+        d.top.visible = false
+        const cl = cloneModel(models.tree)
+        if (!cl) continue
+        cl.position.set(d.x, 0, d.z)
+        cl.scale.setScalar(0.85)
+        cl.rotation.y = d.x * 1.7 + d.z
+        scene.add(cl)
+      }
+    }
+    const decoSpots = [
+      ['bush', -12.4, 4.5],
+      ['bush', 12.2, -3.5],
+      ['bush', 6.5, 12.6],
+      ['rock', -7.5, -12.8],
+      ['rock', 12.6, 8.5],
+      ['rock', -12.8, -8],
+    ]
+    for (const [kind, x, z] of decoSpots) {
+      if (!models[kind]) continue
+      const cl = cloneModel(models[kind])
+      if (!cl) continue
+      cl.position.set(x, 0, z)
+      cl.rotation.y = x * 2.3 + z
+      scene.add(cl)
+    }
+    if (farm) {
+      animalKey = ''
+      setAnimals(farm)
+    }
+  }
+
+  loadFarmModels()
+    .then(applyFarmModels)
+    .catch(() => {})
+
   // ── المباني ────────────────────────────────────────────────
   const buildings = new THREE.Group()
   scene.add(buildings)
@@ -301,7 +445,6 @@ export function createFarm3D({ THREE, input, size }) {
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.1), new THREE.MeshLambertMaterial({ color: 0x2f1d1d }))
   door.position.set(0, 0.65, 1.22)
   barnGroup.add(barnBody, barnRoof, door)
-  barnGroup.position.set(-12.5, 0, -7.5)
   buildings.add(barnGroup)
 
   const siloGroup = new THREE.Group()
@@ -310,7 +453,6 @@ export function createFarm3D({ THREE, input, size }) {
   const siloTop = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.9, 10), new THREE.MeshLambertMaterial({ color: 0x8e7a44 }))
   siloTop.position.y = 3.05
   siloGroup.add(siloBody, siloTop)
-  siloGroup.position.set(12.5, 0, -7.5)
   buildings.add(siloGroup)
 
   const wellGroup = new THREE.Group()
@@ -326,19 +468,73 @@ export function createFarm3D({ THREE, input, size }) {
   wellRoof.position.y = 2.0
   wellRoof.rotation.y = Math.PI / 4
   wellGroup.add(wellWall, wellWater, wellPostL, wellPostR, wellRoof)
-  wellGroup.position.set(-11.5, 0, 6.5)
   buildings.add(wellGroup)
 
   // ── الحيوانات ──────────────────────────────────────────────
   const pen = new THREE.Group()
-  pen.position.set(11.5, 0, 6.5)
   scene.add(pen)
+
+  // زوايا الفناء تتبع حجم الحقل: تبقى خارج المربعات وقريبة من اللاعب
+  function layoutYard() {
+    const fieldHalf = ((Math.max(3, rows) - 1) / 2) * SPACING + 1.2
+    const c = Math.min(11.6, fieldHalf + 2.2)
+    barnGroup.position.set(-c, 0, -c)
+    siloGroup.position.set(c, 0, -c)
+    wellGroup.position.set(-c, 0, c)
+    pen.position.set(c, 0, c)
+  }
+  const colliders = [
+    { group: barnGroup, r: 2.0 },
+    { group: siloGroup, r: 1.35 },
+    { group: wellGroup, r: 1.15 },
+  ]
+
   const animalsGroup = new THREE.Group()
   pen.add(animalsGroup)
+  // سياج صغير حول الحظيرة يمنح المكان حدوده البصرية
+  const penPostGeo = new THREE.BoxGeometry(0.14, 0.8, 0.14)
+  const penRailGeoX = new THREE.BoxGeometry(4.2, 0.06, 0.06)
+  const penRailGeoZ = new THREE.BoxGeometry(0.06, 0.06, 4.2)
+  for (const [px, pz] of [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1], [2.1, 2.1]]) {
+    const p = new THREE.Mesh(penPostGeo, woodMat)
+    p.position.set(px, 0.4, pz)
+    pen.add(p)
+  }
+  for (const y of [0.32, 0.6]) {
+    for (const [geo, px, pz] of [
+      [penRailGeoX, 0, -2.1],
+      [penRailGeoX, 0, 2.1],
+      [penRailGeoZ, -2.1, 0],
+      [penRailGeoZ, 2.1, 0],
+    ]) {
+      const r = new THREE.Mesh(geo, woodMat)
+      r.position.set(px, y, pz)
+      pen.add(r)
+    }
+  }
   let animalKey = ''
 
   function makeAnimal(kind) {
     const g = new THREE.Group()
+    const entry = glbModels && glbModels[kind]
+    if (entry) {
+      const cl = cloneModel(entry)
+      if (cl) {
+        g.add(cl)
+        const shadowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.42, 12), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.18 }))
+        shadowDisc.rotation.x = -Math.PI / 2
+        shadowDisc.position.y = 0.01
+        g.add(shadowDisc)
+        g.scale.setScalar(kind === 'cow' ? 0.85 : 0.8)
+        const clips = entry.animations || []
+        if (clips.length) {
+          const mx = new THREE.AnimationMixer(cl)
+          mx.clipAction(clips[0]).play()
+          glbAnimalMixers.push(mx)
+        }
+        return g
+      }
+    }
     const bodyColor = kind === 'cow' ? 0xf2f2f2 : 0xf6d7a0
     const scale = kind === 'cow' ? 1 : 0.62
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.5), new THREE.MeshLambertMaterial({ color: bodyColor }))
@@ -374,6 +570,7 @@ export function createFarm3D({ THREE, input, size }) {
     if (key === animalKey) return
     animalKey = key
     disposeGroup(animalsGroup)
+    glbAnimalMixers.length = 0
     list.forEach((a, i) => {
       const g = makeAnimal(a.kind)
       const col = i % 3
@@ -403,12 +600,18 @@ export function createFarm3D({ THREE, input, size }) {
   // ── حالة ───────────────────────────────────────────────────
   let farm = null
   let yaw = 0
-  let pitch = 0.5
-  const dist = 7.4
+  let pitch = 0.62
+  // تُضبط في resize(): الشاشة العمودية تحتاج كاميرا أبعد من الأفقية
+  let camDist = 12.2
   let selected = -1
+  // مربع اختاره اللاعب بالنقر: يبقى محددًا طالما لم يمشِ المزارع فوق مربع آخر
+  let tapLock = -1
   let onSelect = null
   let walkPhase = 0
   let clock = 0
+  const lookTarget = new THREE.Vector3(0, 1, 7.2)
+  const tmpHead = new THREE.Vector3()
+  const tmpCam = new THREE.Vector3()
   // إعدادات اللاعب: حساسية الكاميرا، الصوت، وإيقاف مؤقت من القائمة
   let look = 1
   let soundOn = true
@@ -458,6 +661,7 @@ export function createFarm3D({ THREE, input, size }) {
     barnGroup.visible = !!(farm.buildings && farm.buildings.barn)
     siloGroup.visible = !!(farm.buildings && farm.buildings.silo)
     wellGroup.visible = !!(farm.buildings && farm.buildings.well)
+    layoutYard()
     setAnimals(farm)
     applyEnv(farm)
   }
@@ -465,6 +669,8 @@ export function createFarm3D({ THREE, input, size }) {
   function resize({ aspect }) {
     camera.aspect = aspect
     camera.updateProjectionMatrix()
+    // 0.46 (هاتف عمودي) ← 12.2 ، الأفقي ~1.6 ← 9.2
+    camDist = clamp(12.2 - Math.max(0, aspect - 0.46) * 2.6, 9.2, 12.2)
   }
 
   function update(dt, t) {
@@ -487,23 +693,38 @@ export function createFarm3D({ THREE, input, size }) {
       mz /= len
     }
 
-    const fieldHalf = ((Math.max(3, rows) - 1) / 2) * SPACING + 1.2
     const speed = 4.2
-    player.x = clamp(player.x + mx * speed * dt, -fieldHalf, fieldHalf)
-    player.z = clamp(player.z + mz * speed * dt, -fieldHalf, fieldHalf)
+    player.x = clamp(player.x + mx * speed * dt, -PLAYER_BOUND, PLAYER_BOUND)
+    player.z = clamp(player.z + mz * speed * dt, -PLAYER_BOUND, PLAYER_BOUND)
+    // لا يدخل المزارع في جسم المباني الظاهرة: يُدفع خارج نصف قطرها
+    for (const c of colliders) {
+      if (!c.group.visible) continue
+      const dx = player.x - c.group.position.x
+      const dz = player.z - c.group.position.z
+      const d = Math.hypot(dx, dz)
+      if (d > 0.001 && d < c.r) {
+        player.x = c.group.position.x + (dx / d) * c.r
+        player.z = c.group.position.z + (dz / d) * c.r
+      }
+    }
     walkPhase += dt * (len > 0.1 ? 9 : 1.5)
 
     farmer.position.set(player.x, 0, player.z)
     farmer.rotation.y = yaw + Math.PI
-    const swing = Math.sin(walkPhase) * (len > 0.1 ? 0.5 : 0.05)
-    legL.rotation.x = swing
-    legR.rotation.x = -swing
-    armL.rotation.x = -swing * 0.8
-    armR.rotation.x = swing * 0.8
+    if (glbFarmerMixer) {
+      playFarmerAction(len > 0.1 ? 'walk' : 'idle')
+      glbFarmerMixer.update(dt)
+    } else {
+      const swing = Math.sin(walkPhase) * (len > 0.1 ? 0.5 : 0.05)
+      legL.rotation.x = swing
+      legR.rotation.x = -swing
+      armL.rotation.x = -swing * 0.8
+      armR.rotation.x = swing * 0.8
+    }
 
-    // المربع الذي يقف عليه المزارع
+    // المربع الذي يقف عليه المزارع — أو المثبّت بالنقر إن لم يصل إليه بعد
     let best = -1
-    let bestD = 1.25
+    let bestD = 1.45
     for (let i = 0; i < plots.length; i++) {
       const d = Math.hypot(plots[i].x - player.x, plots[i].z - player.z)
       if (d < bestD) {
@@ -511,13 +732,15 @@ export function createFarm3D({ THREE, input, size }) {
         best = i
       }
     }
-    if (best !== selected) {
-      selected = best
+    if (best >= 0) tapLock = -1
+    const nextSel = best >= 0 ? best : tapLock
+    if (nextSel !== selected) {
+      selected = nextSel
       if (onSelect) onSelect(selected)
     }
     if (selected >= 0 && plots[selected]) {
       selector.visible = true
-      selector.position.set(plots[selected].x, 0.27, plots[selected].z)
+      selector.position.set(plots[selected].x, 0, plots[selected].z)
     } else {
       selector.visible = false
     }
@@ -533,10 +756,11 @@ export function createFarm3D({ THREE, input, size }) {
       if (p.crop.children.length) p.crop.rotation.z = Math.sin(t * 1.6 + p.x) * 0.035
     }
 
-    // حيوانات تتنفس بلطف
+    // حيوانات تتنفس بلطف + حركات النقر/الأكل من نماذج GLB
     animalsGroup.children.forEach((g) => {
       g.position.y = Math.sin(t * 1.4 + (g.userData.phase || 0)) * 0.03
     })
+    for (const mx of glbAnimalMixers) mx.update(dt)
 
     // مطر
     if (rain.visible) {
@@ -560,22 +784,63 @@ export function createFarm3D({ THREE, input, size }) {
       applyEnv(farm)
     }
 
-    // الكاميرا
-    const headPos = new THREE.Vector3(player.x, 1.25, player.z)
-    const cp = new THREE.Vector3(
+    // الكاميرا: هدف أمام المزارع قليلًا حتى يظهر الحقل أمامه
+    tmpHead.set(player.x + forwardX * 0.9, 0.9, player.z + forwardZ * 0.9)
+    lookTarget.lerp(tmpHead, Math.min(1, dt * 8))
+    tmpCam.set(
       Math.sin(yaw) * Math.cos(pitch),
       Math.sin(pitch),
       Math.cos(yaw) * Math.cos(pitch),
     )
-      .multiplyScalar(dist)
-      .add(headPos)
-    if (cp.y < 0.8) cp.y = 0.8
-    camera.position.lerp(cp, Math.min(1, dt * 12))
-    camera.lookAt(headPos)
+      .multiplyScalar(camDist)
+      .add(lookTarget)
+    if (tmpCam.y < 1.6) tmpCam.y = 1.6
+    camera.position.lerp(tmpCam, Math.min(1, dt * 10))
+    camera.lookAt(lookTarget)
+  }
+
+  // ── النقر على مربع لتحديده دون المشي إليه ───────────────────
+  // input.js يملك السحب للكاميرا ويميّز النقرة القصيرة؛ نستمع هنا بالنقر نفسه
+  // ولا نتدخل في السحب (مسافة > 12px تعني دوران كاميرا لا اختيارًا).
+  const raycaster = new THREE.Raycaster()
+  const ndc = new THREE.Vector2()
+  let tapStart = null
+  const onTapDown = (e) => {
+    tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }
+  }
+  const onTapUp = (e) => {
+    if (!tapStart || paused || !canvas) return
+    const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y)
+    const heldMs = performance.now() - tapStart.t
+    tapStart = null
+    if (moved > 12 || heldMs > 260) return
+    const r = canvas.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+    raycaster.setFromCamera(ndc, camera)
+    const hits = raycaster.intersectObject(field, true)
+    for (const h of hits) {
+      let o = h.object
+      while (o && o.userData.plotIndex === undefined) o = o.parent
+      if (o) {
+        tapLock = o.userData.plotIndex
+        if (tapLock !== selected) {
+          selected = tapLock
+          if (onSelect) onSelect(selected)
+        }
+        return
+      }
+    }
+  }
+  if (canvas) {
+    canvas.addEventListener('pointerdown', onTapDown)
+    canvas.addEventListener('pointerup', onTapUp)
   }
 
   buildField(5)
-  camera.position.set(0, 5, 13)
+  layoutYard()
+  resize({ aspect: size.aspect })
+  camera.position.set(0, 6, 14)
 
   return {
     scene,
@@ -608,10 +873,10 @@ export function createFarm3D({ THREE, input, size }) {
       if (idx < 0) idx = 0
       else idx = (idx + dir + plots.length) % plots.length
       selected = idx
+      tapLock = -1
       const p = plots[idx]
-      const fieldHalf = ((Math.max(3, rows) - 1) / 2) * SPACING + 1.0
-      player.x = clamp(p.x, -fieldHalf, fieldHalf)
-      player.z = clamp(p.z, -fieldHalf, fieldHalf)
+      player.x = clamp(p.x, -PLAYER_BOUND, PLAYER_BOUND)
+      player.z = clamp(p.z, -PLAYER_BOUND, PLAYER_BOUND)
       if (onSelect) onSelect(idx)
       if (!soundOn) return
       try {
@@ -622,6 +887,12 @@ export function createFarm3D({ THREE, input, size }) {
     },
     state() {
       return { running: true, score: (farm && farm.stats && farm.stats.harvested) || 0, selected }
+    },
+    dispose() {
+      if (canvas) {
+        canvas.removeEventListener('pointerdown', onTapDown)
+        canvas.removeEventListener('pointerup', onTapUp)
+      }
     },
   }
 }
