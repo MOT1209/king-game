@@ -196,6 +196,17 @@ export function createFarm3D({ THREE, input, size, canvas }) {
     if (!stage) return
     const conf = CROPS[tile.crop]
     if (!conf) return
+    // نموذج GLB للمرحلة الحالية إن وصل، وإلا البناء الإجرائي أدناه
+    const sIdx = stage.ready ? 2 : stage.ratio < 0.35 ? 0 : stage.ratio < 0.7 ? 1 : 2
+    const glbEntry = glbModels && glbModels[`${tile.crop}_${sIdx}`]
+    if (glbEntry) {
+      const cl = cloneModel(glbEntry)
+      if (cl) {
+        group.add(cl)
+        group.scale.setScalar(1)
+        return
+      }
+    }
     const season = SEASON_CONFIG[seasonOf(farm.day)]
     const leaf = mat(season ? season.leaf : conf.leaf)
     const fruit = mat(stage.ready ? (season ? season.fruit : conf.fruit) : conf.leaf)
@@ -424,7 +435,11 @@ export function createFarm3D({ THREE, input, size, canvas }) {
     }
     if (farm) {
       animalKey = ''
-      setAnimals(farm)
+      // إعادة بناء المحاصيل والحيوانات بالإصدارات الجديدة من النماذج
+      plots.forEach((p) => {
+        p.key = ''
+      })
+      setFarm(farm)
     }
   }
 

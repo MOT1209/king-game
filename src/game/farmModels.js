@@ -7,6 +7,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js'
 
 const NAMES = ['farmer', 'chicken', 'cow', 'barn', 'silo', 'well', 'fence', 'tree', 'bush', 'rock']
+for (const c of ['radish', 'carrot', 'wheat', 'tomato', 'pumpkin', 'corn']) {
+  for (let i = 0; i < 3; i++) NAMES.push(`${c}_${i}`)
+}
 
 let cache = null
 
