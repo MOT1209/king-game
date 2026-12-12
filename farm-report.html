@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقرير مزرعة الملك 3D — الميزات والأدوات والأرقام والمخطط</title>
+<style>
+  :root{
+    --bg:#0c1410; --panel:#12211a; --panel2:#16291f; --line:#ffffff1a;
+    --txt:#e9f5ec; --dim:#9db8a8; --acc:#a3e635; --gold:#fbbf24; --sky:#38bdf8; --rose:#fb7185;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 70% -10%, #1d3a28 0%, var(--bg) 55%);color:var(--txt);font-family:"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 18px 70px}
+  header.hero{text-align:center;padding:26px 10px 8px}
+  .hero h1{font-size:34px;margin:0 0 6px;color:var(--acc)}
+  .hero p{color:var(--dim);margin:2px 0;font-size:15px}
+  .badge{display:inline-block;background:#14532d;border:1px solid #a3e63566;color:#d9f99d;border-radius:999px;padding:2px 12px;font-size:12px;margin:2px}
+  h2{font-size:23px;margin:38px 0 12px;color:var(--acc);border-bottom:2px solid #a3e63533;padding-bottom:6px}
+  h3{font-size:17px;margin:20px 0 8px;color:#fef3c7}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .card b{color:#fef3c7}
+  .card p{margin:4px 0 0;color:var(--dim);font-size:13.5px}
+  .feat-ic{font-size:22px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:14px;overflow:hidden;font-size:14px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:center}
+  th{background:var(--panel2);color:var(--gold);font-weight:700}
+  td:first-child,th:first-child{text-align:right}
+  tr:hover td{background:#ffffff08}
+  .pos{color:var(--acc);font-weight:700}
+  .neg{color:var(--rose);font-weight:700}
+  .num{font-variant-numeric:tabular-nums}
+  .scrollx{overflow-x:auto;border-radius:14px}
+  /* ── Motion graphics ── */
+  .motion-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.motion-grid{grid-template-columns:1fr}}
+  .motion{background:linear-gradient(180deg,#0e2233,var(--panel));border:1px solid var(--line);border-radius:18px;padding:16px}
+  .motion h3{margin-top:0;text-align:center}
+  .bars{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+  .bar-row{display:flex;align-items:center;gap:10px;font-size:13px}
+  .bar-row .lbl{width:110px;color:var(--dim)}
+  .bar{flex:1;height:16px;background:#0009;border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#65a30d,var(--acc));animation:fill 1.8s ease-out forwards}
+  .bar i.gold{background:linear-gradient(90deg,#b45309,var(--gold))}
+  .bar i.sky{background:linear-gradient(90deg,#0369a1,var(--sky))}
+  @keyframes fill{to{width:var(--w)}}
+  .growth{display:flex;justify-content:space-around;align-items:flex-end;height:150px;padding-top:14px}
+  .plant{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .plant .e{display:inline-block;animation:bob 2.2s ease-in-out infinite alternate}
+  .plant .s0{font-size:20px}.plant .s1{font-size:34px;animation-delay:.25s}.plant .s2{font-size:52px;animation-delay:.5s}
+  @keyframes bob{from{transform:scale(.82) translateY(4px)}to{transform:scale(1.08) translateY(-5px)}}
+  .plant .cap{font-size:11px;color:var(--dim)}
+  .counters{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+  .counter{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 20px;text-align:center;min-width:130px}
+  .counter .v{font-size:26px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+  .counter .l{font-size:12px;color:var(--dim)}
+  ul.tight{margin:6px 0;padding-inline-start:20px;color:var(--dim);font-size:14px}
+  ul.tight b{color:var(--txt)}
+  .ok{color:var(--acc)} .warn{color:var(--gold)}
+  footer{margin-top:40px;color:var(--dim);font-size:13px;text-align:center;border-top:1px solid var(--line);padding-top:16px}
+  .tag{display:inline-block;border:1px solid #fbbf2455;background:#fbbf2414;color:#fde68a;border-radius:8px;padding:1px 8px;font-size:12px;margin:1px}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .gallery figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center}
+  .gallery img{width:100%;height:110px;object-fit:contain}
+  .gallery figcaption{font-size:12px;color:var(--dim);margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>🌾 مزرعة الملك 3D — تقرير شامل</h1>
+  <p>مراجعة سريعة + كل الميزات والأدوات والأرقام والمخزن | بعد دمج PR #28 — 12 ديسمبر 2026</p>
+  <div>
+    <span class="badge">✅ PR #28 مدمج</span>
+    <span class="badge">🧊 إصلاحات تحكم ويوم</span>
+    <span class="badge">🎮 اقتصاد Phase 2</span>
+    <span class="badge">🧱 نماذج Blender: 42 نموذجًا (~1.6MB)</span>
+  </div>
+  <div class="counters">
+    <div class="counter"><div class="v" data-count="42">0</div><div class="l">نموذج GLB</div></div>
+    <div class="counter"><div class="v" data-count="6">0</div><div class="l">محاصيل</div></div>
+    <div class="counter"><div class="v" data-count="2">0</div><div class="l">حيوانات</div></div>
+    <div class="counter"><div class="v" data-count="3">0</div><div class="l">مبانٍ</div></div>
+    <div class="counter"><div class="v" data-count="8">0</div><div class="l">إنجازات</div></div>
+    <div class="counter"><div class="v" data-count="64">0</div><div class="l">خلايا عند التوسع الأقصى (8×8)</div></div>
+  </div>
+</header>
+
+<h2>🔍 مراجعة سريعة</h2>
+<div class="grid">
+  <div class="card"><b class="ok">✔ يعمل جيدًا</b><p>حلقة لعب كاملة: ازرع ← اسقِ ← احصد ← خزّن ← بِع، مع مواسم وطقس وعقود ومهام يومية وإنجازات وحفظ محلي+خادم وتعويض غياب حتى 3 أيام.</p></div>
+  <div class="card"><b class="ok">✔ بعد الإصلاحات</b><p>اليوم يتجمد خلف النوافذ (انتهى سباق اليوم المزدوج)، تحكم لمس فيزيائي يسار/يمين، هيدر ~103px، نقر لتحديد المربع، كاميرا أوسع، ومبانٍ داخل متناول اللاعب مع تصادم.</p></div>
+  <div class="card"><b class="warn">⚠ يحتاج متابعة</b><p>أرقام Phase 2 والمزارع v2 بلا إعادة اختبار بعد الدمج — شغّل <span dir="ltr">npm test</span> أولًا. <span dir="ltr">eslint</span> غير مثبّتة محليًا. حركتا Water/Harvest موجودتان بالملف لكن غير مربوطتين بعد بضغط الأداة.</p></div>
+  <div class="card"><b>🎯 نقاط القوة</b><p>منطق نقي قابل للاختبار (farmLogic) منفصل عن المشهد، رسائل مُرمّزة مترجمة AR/DE/EN، ونماذج GLB مع بديل إجرائي تلقائي عند فشل التحميل.</p></div>
+</div>
+
+<h2>✨ كل الميزات</h2>
+<div class="grid">
+  <div class="card"><span class="feat-ic">🚶</span> <b>حركة وكاميرا</b><p>تجول حر داخل سياج 27.6×27.6م، كاميرا مدارية بسحب الشاشة/الفأرة، مسافة ديناميكية حسب اتجاه الشاشة.</p></div>
+  <div class="card"><span class="feat-ic">🌱</span> <b>دورة محصول</b><p>ازرع ← اسقِ يوميًا ← نمو بمراحل ← حصاد عند النضج، وذبول بعد يومين بلا سقاية. البئر/المطر يسقيان تلقائيًا.</p></div>
+  <div class="card"><span class="feat-ic">🍂</span> <b>٤ مواسم</b><p>كل ٧ أيام فصل: نمو ×1.2 ربيع، ×1.0 صيف، ×0.8 خريف، ×0.5 شتاء، مع ألوان سماء وأوراق مختلفة.</p></div>
+  <div class="card"><span class="feat-ic">🌧️</span> <b>طقس</b><p>مطر باحتمال 32% يوميًا — يسقي كل المحاصيل ويُرى مطرًا ثلاثي الأبعاد.</p></div>
+  <div class="card"><span class="feat-ic">🐔</span> <b>حيوانات</b><p>دجاج وبقر داخل حظيرة، يُطعم يوميًا ويُنتج ذهبًا عند نهاية اليوم، مع حركات Peck/Eat.</p></div>
+  <div class="card"><span class="feat-ic">🏠</span> <b>مبانٍ</b><p>حظيرة (شرط الحيوانات)، صومعة (سعة مخزن ×3)، بئر (سقاية تلقائية) — تُبنى مرة واحدة وتظهر في المشهد.</p></div>
+  <div class="card"><span class="feat-ic">🗺️</span> <b>توسيع أرض</b><p>من 5×5 إلى 8×8 على ٣ خطوات بأسعار ومستويات تصاعدية.</p></div>
+  <div class="card"><span class="feat-ic">🏪</span> <b>مخزن وبيع</b><p>سعة 40 (120 بالصومعة)، بيع فردي/كلي، أسعار تتمايز ±10% كل يوم.</p></div>
+  <div class="card"><span class="feat-ic">📜</span> <b>عقود تسليم</b><p>عقد يومي: سلّم 4–8 محاصيل مقابل سعر السوق ×1.6 + خبرة.</p></div>
+  <div class="card"><span class="feat-ic">🎯</span> <b>مهام يومية</b><p>٣ مهام تتجدد كل يوم (حصاد/سقاية/ربح) بمكافآت ذهب وخبرة.</p></div>
+  <div class="card"><span class="feat-ic">🏆</span> <b>إنجازات ومستوى</b><p>٨ إنجازات بمكافآت، ومستوى حتى 40 بخبرة متصاعدة، مع نقاط للوحة الصدارة.</p></div>
+  <div class="card"><span class="feat-ic">🔥</span> <b>سلسلة أيام</b><p>مكافأة يومية متصاعدة حتى 7 أيام × 8 ذهب.</p></div>
+  <div class="card"><span class="feat-ic">💾</span> <b>حفظ وتعويض</b><p>حفظ تلقائي (خادم + نسخة جهازية احتياطية)، وتعويض حتى 3 أيام غياب بلا عقاب.</p></div>
+  <div class="card"><span class="feat-ic">⚙️</span> <b>إعدادات</b><p>تحكم: عصا/أزرار/مفاتيح — حساسية كاميرا — صوت — تلميحات، محفوظة على الجهاز.</p></div>
+  <div class="card"><span class="feat-ic">📱</span> <b>لمس كامل</b><p>عصا يسار وأدوات يمين فوق الشارة، نقر لتحديد أي مربع، D-pad بديل — كلها multi-touch متزامنة.</p></div>
+  <div class="card"><span class="feat-ic">🌗</span> <b>ليل ونهار</b><p>سماء وإضاءة تتبعان تقدّم اليوم حتى الغروب الليلي، ونهاية يدوية من النصف.</p></div>
+</div>
+
+<h2>🛠️ الأدوات والتحكم</h2>
+<div class="scrollx"><table>
+  <tr><th>الأداة</th><th>المفتاح</th><th>الوصف</th><th>اللمس</th></tr>
+  <tr><td>🌱 ازرع</td><td class="num">1</td><td>يزرع البذرة المختارة في المربع المحدد (يحتاج بذرة في المخزون)</td><td>زر الأداة + شريط البذور فوقه</td></tr>
+  <tr><td>💧 اسقِ</td><td class="num">2</td><td>يسقي المحصول لينمو عند نهاية اليوم</td><td>زر الأداة</td></tr>
+  <tr><td>✂️ احصد</td><td class="num">3</td><td>يحصد الناضج إلى المخزن (+خبرة)</td><td>زر الأداة</td></tr>
+  <tr><td>❤️ أطعم</td><td class="num">—</td><td>يُطعم كل الحيوانات مرة يوميًا (يظهر فقط عند وجود حيوانات)</td><td>زر الأداة / تبويب الحيوانات</td></tr>
+</table></div>
+<ul class="tight">
+  <li><b>الحركة:</b> WASD/الأسهم على الحاسوب — عصا افتراضية أو أزرار اتجاهات ▲◀▼▶ على الجوال حسب الإعدادات.</li>
+  <li><b>الكاميرا:</b> سحب بالفأرة/الإصبع. <b>تحديد مربع:</b> الوقوف فوقه أو <b>النقر عليه مباشرة</b>.</li>
+  <li><b>اختصارات:</b> <span dir="ltr">1/2/3</span> أدوات، <span dir="ltr">Esc</span> إغلاق النوافذ. رقم اليوم يُنهى يدويًا بعد منتصف الوقت (2:00 من 4:00 دقائق).</li>
+</ul>
+
+<h2>🔢 بالأرقام</h2>
+<h3>🌾 المحاصيل (الكلفة، البيع، الربح، الربح/يوم، العائد)</h3>
+<div class="scrollx"><table>
+  <tr><th>المحصول</th><th>المستوى</th><th>الكلفة</th><th>البيع</th><th>أيام</th><th>الربح</th><th>ربح/يوم</th><th>العائد ROI</th><th>خبرة</th></tr>
+  <tr><td>🥬 فجل</td><td class="num">1</td><td class="num">5</td><td class="num">14</td><td class="num">2</td><td class="num pos">+9</td><td class="num">4.5</td><td class="num">180%</td><td class="num">5</td></tr>
+  <tr><td>🥕 جزر</td><td class="num">1</td><td class="num">12</td><td class="num">34</td><td class="num">3</td><td class="num pos">+22</td><td class="num">7.33</td><td class="num">183%</td><td class="num">7</td></tr>
+  <tr><td>🌾 قمح</td><td class="num">2</td><td class="num">18</td><td class="num">52</td><td class="num">3</td><td class="num pos">+34</td><td class="num">11.33</td><td class="num">189%</td><td class="num">9</td></tr>
+  <tr><td>🍅 طماطم</td><td class="num">3</td><td class="num">30</td><td class="num">88</td><td class="num">4</td><td class="num pos">+58</td><td class="num">14.5</td><td class="num">193%</td><td class="num">12</td></tr>
+  <tr><td>🎃 يقطين</td><td class="num">3</td><td class="num">28</td><td class="num">85</td><td class="num">4</td><td class="num pos">+57</td><td class="num">14.25</td><td class="num">204%</td><td class="num">13</td></tr>
+  <tr><td>🌽 ذرة</td><td class="num">5</td><td class="num">45</td><td class="num">135</td><td class="num">5</td><td class="num pos">+90</td><td class="num">18.0</td><td class="num">200%</td><td class="num">16</td></tr>
+</table></div>
+
+<h3>🐄 الحيوانات والمباني</h3>
+<div class="scrollx"><table>
+  <tr><th>العنصر</th><th>الكلفة</th><th>المستوى</th><th>الإنتاج/يوم</th><th>العلف</th><th>الصافي/يوم</th><th>استرداد الكلفة</th><th>الحد الأقصى</th></tr>
+  <tr><td>🐔 دجاجة</td><td class="num">100</td><td class="num">2</td><td class="num">16</td><td class="num">4</td><td class="num pos">+12</td><td class="num">8.3 يوم</td><td class="num">4</td></tr>
+  <tr><td>🐄 بقرة</td><td class="num">300</td><td class="num">4</td><td class="num">34</td><td class="num">8</td><td class="num pos">+26</td><td class="num">11.5 يوم</td><td class="num">3</td></tr>
+  <tr><td>🛖 حظيرة</td><td class="num">250</td><td class="num">2</td><td colspan="3">شرط شراء الحيوانات — مع دجاجة أولى: استرداد كلي 29.2 يوم، ومع دجاجتين 18.8 يوم</td><td class="num">1</td></tr>
+  <tr><td>🪣 بئر</td><td class="num">180</td><td class="num">2</td><td colspan="3">سقاية تلقائية كل يوم للمحاصيل</td><td class="num">1</td></tr>
+  <tr><td>🏚️ صومعة</td><td class="num">180</td><td class="num">2</td><td colspan="3">سعة المخزن 40 ← 120</td><td class="num">1</td></tr>
+</table></div>
+
+<h3>🗺️ توسيع الأرض + 📜 المهام + 🏆 الإنجازات</h3>
+<div class="scrollx"><table>
+  <tr><th>التوسيع</th><th>الكلفة</th><th>المستوى</th><th>المكسب</th></tr>
+  <tr><td>5×5 ← 6×6 (36 خلية)</td><td class="num">300</td><td class="num">3</td><td class="num pos">+11 خلية</td></tr>
+  <tr><td>6×6 ← 7×7 (49 خلية)</td><td class="num">650</td><td class="num">5</td><td class="num pos">+13 خلية</td></tr>
+  <tr><td>7×7 ← 8×8 (64 خلية)</td><td class="num">1100</td><td class="num">7</td><td class="num pos">+15 خلية</td></tr>
+</table></div>
+<div class="scrollx" style="margin-top:10px"><table>
+  <tr><th>مهمة يومية / إنجاز</th><th>الهدف أو الشرط</th><th>المكافأة</th></tr>
+  <tr><td>🎯 احصد</td><td class="num">10 حصادات</td><td class="num">60 ذهب + 10 XP</td></tr>
+  <tr><td>🎯 اسقِ</td><td class="num">12 سقاية</td><td class="num">50 ذهب + 8 XP</td></tr>
+  <tr><td>🎯 اربح</td><td class="num">200 ذهب اليوم</td><td class="num">80 ذهب + 12 XP</td></tr>
+  <tr><td>🏆 أول حصاد / ٥٠ حصاد / ٢٠٠ حصاد</td><td class="num">1 / 50 / 200</td><td class="num">20 / 80 / 250 ذهب</td></tr>
+  <tr><td>🏆 مستوى 5 / ٧ أيام لعب / ثروة 1000</td><td class="num">—</td><td class="num">150 / 120 / 200 ذهب</td></tr>
+  <tr><td>🏆 أول حيوان / ٣ عقود</td><td class="num">—</td><td class="num">60 / 120 ذهب</td></tr>
+</table></div>
+
+<h3>⚙️ ثوابت الاقتصاد والوقت</h3>
+<div class="scrollx"><table>
+  <tr><th>البند</th><th>القيمة</th><th>البند</th><th>القيمة</th></tr>
+  <tr><td>ذهب البداية</td><td class="num">40</td><td>طول اليوم الحقيقي</td><td class="num">4 دقائق (240 ث)</td></tr>
+  <tr><td>إنهاء يدوي</td><td class="num">بعد 50% (2:00)</td><td>مكافأة السلسلة</td><td class="num">8 × أيام (حد 7 = 56)</td></tr>
+  <tr><td>عقد التسليم</td><td class="num">كمية 4–8 × سعر ×1.6</td><td>تمايز الأسعار</td><td class="num">±10% كل يوم</td></tr>
+  <tr><td>احتياج المستوى</td><td class="num">50 + 80×(مستوى−1) XP، حد 40</td><td>تعويض الغياب</td><td class="num">حتى 3 أيام</td></tr>
+  <tr><td>احتمال المطر</td><td class="num">32%</td><td>ذبول بلا سقاية</td><td class="num">بعد يومين جفاف</td></tr>
+</table></div>
+
+<h2>🏪 المخزن</h2>
+<div class="card">
+  <p style="color:var(--dim);font-size:14px;margin-top:0">
+    <b>السعة:</b> 40 عنصرًا أساسية، ترتفع إلى <b>120</b> ببناء الصومعة (180 ذهب، مستوى 2).
+    الحصاد يذهب للمخزن أولًا — الامتلاء يمنع الحصاد الجديد (<span dir="ltr">storeFull</span>) فيلزم البيع أو الصومعة.
+    <b>البيع:</b> فردي ×1 أو الكل مرة واحدة بسعر اليوم المتحرك ±10%. <b>العقود</b> تُسلَّم من المخزن مباشرة بسعر ×1.6.
+  </p>
+  <div class="bars">
+    <div class="bar-row"><span class="lbl">بدون صومعة</span><div class="bar"><i style="--w:33%"></i></div><b class="num">40</b></div>
+    <div class="bar-row"><span class="lbl">مع صومعة</span><div class="bar"><i class="gold" style="--w:100%"></i></div><b class="num">120</b></div>
+  </div>
+</div>
+
+<h2>🎬 موشنغراف الأشكال</h2>
+<div class="motion-grid">
+  <div class="motion">
+    <h3>🌞 قوس يوم المزرعة (٤ دقائق)</h3>
+    <svg viewBox="0 0 320 140" width="100%" height="160" aria-label="حركة الشمس فوق المزرعة">
+      <path id="arc" d="M15,118 Q160,-25 305,118" fill="none" stroke="#fbbf2455" stroke-width="2" stroke-dasharray="5 5"/>
+      <rect x="0" y="118" width="320" height="22" fill="#14532d" rx="4"/>
+      <text x="160" y="134" text-anchor="middle" font-size="11" fill="#bbf7d0">الحقل</text>
+      <circle r="13" fill="#fbbf24" stroke="#f59e0b" stroke-width="2">
+        <animateMotion dur="9s" repeatCount="indefinite" rotate="auto"><mpath href="#arc"/></animateMotion>
+      </circle>
+      <text x="18" y="20" font-size="11" fill="#9db8a8">الصباح — ازرع واسقِ</text>
+      <text x="300" y="20" font-size="11" fill="#9db8a8" text-anchor="end">المساء — احصد وبِع</text>
+    </svg>
+    <p style="color:var(--dim);font-size:13px;margin:0">الشمس تعبر القوس مع تقدّم اليوم الحقيقي؛ بعد المنتصف يظهر زر إنهاء اليوم، وقرب الغروب يبدأ الليل.</p>
+  </div>
+  <div class="motion">
+    <h3>🌱 مراحل نمو المحصول</h3>
+    <div class="growth">
+      <div class="plant"><span class="e s0">🌱</span><span class="cap">مرحلة ٠ — برعم</span></div>
+      <div class="plant"><span class="e s1">🌿</span><span class="cap">مرحلة ١ — نامٍ</span></div>
+      <div class="plant"><span class="e s2">🎃</span><span class="cap">مرحلة ٢ — ناضج ✓</span></div>
+    </div>
+    <p style="color:var(--dim);font-size:13px;margin:0">لكل محصول ٣ نماذج Blender (Image_0/1/2) تتبدل حسب نسبة النمو، والناضج يُتوَّج بحلقة ذهبية نابضة.</p>
+  </div>
+  <div class="motion">
+    <h3>🐄 استرداد كلفة الحيوانات (أيام)</h3>
+    <div class="bars">
+      <div class="bar-row"><span class="lbl">🐔 دجاجة</span><div class="bar"><i style="--w:70%"></i></div><b class="num">8.3</b></div>
+      <div class="bar-row"><span class="lbl">🐄 بقرة</span><div class="bar"><i class="sky" style="--w:97%"></i></div><b class="num">11.5</b></div>
+      <div class="bar-row"><span class="lbl">🛖 حظيرة+دجاجة</span><div class="bar"><i class="gold" style="--w:100%"></i></div><b class="num">29.2</b></div>
+    </div>
+    <p style="color:var(--dim);font-size:13px;margin:0">بعد Phase 2: الدجاجة تسترد كلفتها بأسرع من البقرة، والحظيرة استثمار جماعي يُسترد بقطيع كامل أسرع.</p>
+  </div>
+  <div class="motion">
+    <h3>🌾 ربح كل محصول باليوم (ذهب/خلية)</h3>
+    <div class="bars">
+      <div class="bar-row"><span class="lbl">🥬 فجل</span><div class="bar"><i style="--w:25%"></i></div><b class="num">4.5</b></div>
+      <div class="bar-row"><span class="lbl">🥕 جزر</span><div class="bar"><i style="--w:41%"></i></div><b class="num">7.33</b></div>
+      <div class="bar-row"><span class="lbl">🌾 قمح</span><div class="bar"><i style="--w:63%"></i></div><b class="num">11.33</b></div>
+      <div class="bar-row"><span class="lbl">🍅 طماطم</span><div class="bar"><i class="gold" style="--w:81%"></i></div><b class="num">14.5</b></div>
+      <div class="bar-row"><span class="lbl">🎃 يقطين</span><div class="bar"><i class="gold" style="--w:79%"></i></div><b class="num">14.25</b></div>
+      <div class="bar-row"><span class="lbl">🌽 ذرة</span><div class="bar"><i class="gold" style="--w:100%"></i></div><b class="num">18.0</b></div>
+    </div>
+    <p style="color:var(--dim);font-size:13px;margin:0">تدرّج صحي: كلما ارتفع المستوى زاد الربح اليومي للخلية الواحدة.</p>
+  </div>
+</div>
+
+<h2>🚀 أشياء تطور اللعبة (مقترحات)</h2>
+<div class="grid">
+  <div class="card"><b>🎬 ربط حركات الأدوات</b><p>تشغيل Water/Harvest عند ضغط الأداة + علبة سقاية وسلة حصاد في اليد (جاهزة جزئيًا بالملفات الحالية).</p></div>
+  <div class="card"><b>🐖 حيوانات جديدة</b><p>خنزير (ترافل)، خروف (صوف)، نحلة (عسل) — كلٌّ بمنتج وسعر وكلفة توازن جديدة وحركات بسيطة.</p></div>
+  <div class="card"><b>🔧 ترقيات أدوات</b><p>سقاية ذهبية (تسقي صفوفًا)، منجل سريع، سماد يسرّع النمو — مسار إنفاق جديد بعد المباني.</p></div>
+  <div class="card"><b>💦 ريّ تلقائي</b><p>مبنى رشاشات يسقي تلقائيًا بمدى محدود، أو قنوات ري تربط الصفوف.</p></div>
+  <div class="card"><b>📈 مخطط أسعار</b><p>رسم بياني داخل الدكان لتاريخ أسعار اليوم ±10% لتشجيع التخزين والمضاربة بالصومعة.</p></div>
+  <div class="card"><b>🎁 مكافآت وعادات</b><p>مكافأة دخول يومية متصاعدة، صندوق هدايا أسبوعي، وتحديات موسمية (حصاد الشتاء مثلًا).</p></div>
+  <div class="card"><b>🏅 تقدم أعمق</b><p>مستويات أعلى من 40، ألقاب مزارع، ولوحة شرف مواسم — محتوى نهاية لعب للاعبين القدامى.</p></div>
+  <div class="card"><b>👥 لعب مشترك خفيف</b><p>زيارة مزارع الأصدقاء، مساعدة في السقاية، وسوق تبادل محاصيل — توسعات لاحقة أكبر.</p></div>
+</div>
+
+<h2>🧱 مودلز نعملها (المتبقي المقترح)</h2>
+<p style="color:var(--dim)">منجز حتى الآن: <b style="color:var(--txt)">42 نموذج GLB</b> (~1.6MB) — Batch 1: المزارع والأساسيات، Batch 2: ١٨ مرحلة محاصيل، Batch 3: أدوات وزخارف وحيوانات جديدة. الصور التالية ملتقطة فعليًا من النماذج بـBlender — كلها في <span dir="ltr">public/models/farm/</span> مع سكربتات قابلة لإعادة التوليد في <span dir="ltr">tools/blender/</span>.</p>
+<div class="gallery">
+  <figure><img src="report-img/farmer.png" alt="🧑‍🌾 المزارع v2 (بأنيميشن)" loading="lazy"><figcaption>🧑‍🌾 المزارع v2 (بأنيميشن)</figcaption></figure>
+  <figure><img src="report-img/watering_can.png" alt="🚿 علبة سقاية" loading="lazy"><figcaption>🚿 علبة سقاية</figcaption></figure>
+  <figure><img src="report-img/basket.png" alt="🧺 سلة حصاد" loading="lazy"><figcaption>🧺 سلة حصاد</figcaption></figure>
+  <figure><img src="report-img/chicken.png" alt="🐔 دجاجة" loading="lazy"><figcaption>🐔 دجاجة</figcaption></figure>
+  <figure><img src="report-img/cow.png" alt="🐄 بقرة" loading="lazy"><figcaption>🐄 بقرة</figcaption></figure>
+  <figure><img src="report-img/pig.png" alt="🐖 خنزير" loading="lazy"><figcaption>🐖 خنزير</figcaption></figure>
+  <figure><img src="report-img/sheep.png" alt="🐑 خروف" loading="lazy"><figcaption>🐑 خروف</figcaption></figure>
+  <figure><img src="report-img/bee.png" alt="🐝 نحلة" loading="lazy"><figcaption>🐝 نحلة</figcaption></figure>
+  <figure><img src="report-img/barn.png" alt="🛖 حظيرة" loading="lazy"><figcaption>🛖 حظيرة</figcaption></figure>
+  <figure><img src="report-img/silo.png" alt="🏚️ صومعة" loading="lazy"><figcaption>🏚️ صومعة</figcaption></figure>
+  <figure><img src="report-img/well.png" alt="🪣 بئر" loading="lazy"><figcaption>🪣 بئر</figcaption></figure>
+  <figure><img src="report-img/windmill.png" alt="🌬️ طاحونة هواء" loading="lazy"><figcaption>🌬️ طاحونة هواء</figcaption></figure>
+  <figure><img src="report-img/market_stall.png" alt="🏪 كشك سوق" loading="lazy"><figcaption>🏪 كشك سوق</figcaption></figure>
+  <figure><img src="report-img/sprinkler.png" alt="💦 رشاش ماء" loading="lazy"><figcaption>💦 رشاش ماء</figcaption></figure>
+  <figure><img src="report-img/fence.png" alt="🚧 سياج" loading="lazy"><figcaption>🚧 سياج</figcaption></figure>
+  <figure><img src="report-img/tree.png" alt="🌲 شجرة" loading="lazy"><figcaption>🌲 شجرة</figcaption></figure>
+  <figure><img src="report-img/bush.png" alt="🌿 شجيرة" loading="lazy"><figcaption>🌿 شجيرة</figcaption></figure>
+  <figure><img src="report-img/rock.png" alt="🪨 صخرة" loading="lazy"><figcaption>🪨 صخرة</figcaption></figure>
+  <figure><img src="report-img/cloud.png" alt="☁️ غيوم" loading="lazy"><figcaption>☁️ غيوم</figcaption></figure>
+  <figure><img src="report-img/sunflower.png" alt="🌻 دوّار الشمس" loading="lazy"><figcaption>🌻 دوّار الشمس</figcaption></figure>
+  <figure><img src="report-img/scarecrow.png" alt="🎃 فزاعة" loading="lazy"><figcaption>🎃 فزاعة</figcaption></figure>
+  <figure><img src="report-img/wood_pile.png" alt="🪵 كومة حطب" loading="lazy"><figcaption>🪵 كومة حطب</figcaption></figure>
+  <figure><img src="report-img/hay_bale.png" alt="🌾 بالة قش" loading="lazy"><figcaption>🌾 بالة قش</figcaption></figure>
+  <figure><img src="report-img/golden_shovel.png" alt="✨ مجرفة ذهبية" loading="lazy"><figcaption>✨ مجرفة ذهبية</figcaption></figure>
+  <figure><img src="report-img/carrot_0.png" alt="🥕 جزر — مرحلة ٠" loading="lazy"><figcaption>🥕 جزر — مرحلة ٠</figcaption></figure>
+  <figure><img src="report-img/carrot_1.png" alt="🥕 جزر — مرحلة ١" loading="lazy"><figcaption>🥕 جزر — مرحلة ١</figcaption></figure>
+  <figure><img src="report-img/carrot_2.png" alt="🥕 جزر — مرحلة ٢ (ناضج)" loading="lazy"><figcaption>🥕 جزر — مرحلة ٢ (ناضج)</figcaption></figure>
+  <figure><img src="report-img/corn_0.png" alt="🌽 ذرة — مرحلة ٠" loading="lazy"><figcaption>🌽 ذرة — مرحلة ٠</figcaption></figure>
+  <figure><img src="report-img/corn_1.png" alt="🌽 ذرة — مرحلة ١" loading="lazy"><figcaption>🌽 ذرة — مرحلة ١</figcaption></figure>
+  <figure><img src="report-img/corn_2.png" alt="🌽 ذرة — مرحلة ٢ (ناضج)" loading="lazy"><figcaption>🌽 ذرة — مرحلة ٢ (ناضج)</figcaption></figure>
+  <figure><img src="report-img/pumpkin_0.png" alt="🎃 يقطين — مرحلة ٠" loading="lazy"><figcaption>🎃 يقطين — مرحلة ٠</figcaption></figure>
+  <figure><img src="report-img/pumpkin_1.png" alt="🎃 يقطين — مرحلة ١" loading="lazy"><figcaption>🎃 يقطين — مرحلة ١</figcaption></figure>
+  <figure><img src="report-img/pumpkin_2.png" alt="🎃 يقطين — مرحلة ٢ (ناضج)" loading="lazy"><figcaption>🎃 يقطين — مرحلة ٢ (ناضج)</figcaption></figure>
+  <figure><img src="report-img/radish_0.png" alt="🥬 فجل — مرحلة ٠" loading="lazy"><figcaption>🥬 فجل — مرحلة ٠</figcaption></figure>
+  <figure><img src="report-img/radish_1.png" alt="🥬 فجل — مرحلة ١" loading="lazy"><figcaption>🥬 فجل — مرحلة ١</figcaption></figure>
+  <figure><img src="report-img/radish_2.png" alt="🥬 فجل — مرحلة ٢ (ناضج)" loading="lazy"><figcaption>🥬 فجل — مرحلة ٢ (ناضج)</figcaption></figure>
+  <figure><img src="report-img/tomato_0.png" alt="🍅 طماطم — مرحلة ٠" loading="lazy"><figcaption>🍅 طماطم — مرحلة ٠</figcaption></figure>
+  <figure><img src="report-img/tomato_1.png" alt="🍅 طماطم — مرحلة ١" loading="lazy"><figcaption>🍅 طماطم — مرحلة ١</figcaption></figure>
+  <figure><img src="report-img/tomato_2.png" alt="🍅 طماطم — مرحلة ٢ (ناضج)" loading="lazy"><figcaption>🍅 طماطم — مرحلة ٢ (ناضج)</figcaption></figure>
+  <figure><img src="report-img/wheat_0.png" alt="🌾 قمح — مرحلة ٠" loading="lazy"><figcaption>🌾 قمح — مرحلة ٠</figcaption></figure>
+  <figure><img src="report-img/wheat_1.png" alt="🌾 قمح — مرحلة ١" loading="lazy"><figcaption>🌾 قمح — مرحلة ١</figcaption></figure>
+  <figure><img src="report-img/wheat_2.png" alt="🌾 قمح — مرحلة ٢ (ناضج)" loading="lazy"><figcaption>🌾 قمح — مرحلة ٢ (ناضج)</figcaption></figure>
+</div>
+<div>
+  <span class="tag">🔨 منجل ذهبي</span>
+  <span class="tag">🛢️ برميل مطر</span>
+  <span class="tag">⛄ رجل ثلج</span>
+  <span class="tag">🌸 سياج زهور</span>
+  <span class="tag">🐿️ سنجاب</span>
+  <span class="tag">🦆 بطة</span>
+</div>
+
+<footer>
+  ملخص الدمج: PR #28 (إصلاحات تحكم/يوم + اقتصاد Phase 2 + نماذج Blender Batch 1+2) — <span dir="ltr">npm test</span> كان 44/44 قبل Phase 2؛ يُنصح بإعادة تشغيله الآن.<br>
+  أُنشئ هذا التقرير آليًا من <span dir="ltr">src/game/farmLogic.js</span> و<span dir="ltr">farm3d.js</span> — الموشنغراف CSS/SVG أصيل بلا مكتبات.
+</footer>
+</div>
+
+<script>
+  // Animated counters (motion)
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const target = +el.dataset.count, dur = 1300, t0 = performance.now();
+    (function tick(now){
+      const p = Math.min(1, (now - t0) / dur);
+      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(tick);
+    })(t0);
+  });
+</script>
+</body>
+</html>

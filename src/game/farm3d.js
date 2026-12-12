@@ -344,6 +344,7 @@ export function createFarm3D({ THREE, input, size, canvas }) {
   let glbFarmerCurrent = null
   const glbFarmerActions = {}
   const glbAnimalMixers = []
+  const glbClouds = []
 
   function swapInto(group, entry) {
     const cl = cloneModel(entry)
@@ -433,6 +434,55 @@ export function createFarm3D({ THREE, input, size, canvas }) {
       cl.rotation.y = x * 2.3 + z
       scene.add(cl)
     }
+    // زخارف Batch 3 الثابتة حول الحقل وخارجه
+    const decoPlace = (name, x, z, rotY = 0, scale = 1) => {
+      if (!models[name]) return
+      const cl = cloneModel(models[name])
+      if (!cl) return
+      cl.position.set(x, 0, z)
+      cl.rotation.y = rotY
+      cl.scale.setScalar(scale)
+      scene.add(cl)
+    }
+    decoPlace('scarecrow', -9.8, 0, 1.2)
+    decoPlace('sunflower', 10.8, 4, 0.4)
+    decoPlace('sunflower', -10.8, -5, 2.2)
+    decoPlace('sunflower', 5, 11.6, 3.0, 0.85)
+    decoPlace('wood_pile', -11, 3, 0.5)
+    decoPlace('hay_bale', 11, -3, 1.1)
+    decoPlace('sprinkler', 9.5, 9.5, 0)
+    decoPlace('windmill', -17, -16, 0.6, 1.1)
+    decoPlace('market_stall', 17.5, 9, -2.2)
+    decoPlace('golden_shovel', 2.5, 11.6, 0.3)
+    if (models.cloud) {
+      for (const [x, y, z, s] of [[-14, 15, -10, 1.4], [10, 17, -18, 1.8], [18, 14, 12, 1.2], [-20, 16, 14, 1.6]]) {
+        const cl = cloneModel(models.cloud)
+        if (!cl) continue
+        cl.position.set(x, y, z)
+        cl.scale.setScalar(s)
+        scene.add(cl)
+        glbClouds.push(cl)
+      }
+    }
+    // أدوات بيد المزارع: تُعلّق بعظمة اليد إن وُجدت، وإلا عند موضع اليد التقريبي
+    const attachProp = (entry, boneName, handPos) => {
+      const cl = cloneModel(entry)
+      if (!cl) return
+      let bone = null
+      farmer.traverse((o) => {
+        if (!bone && o.name === boneName) bone = o
+      })
+      if (bone) {
+        cl.position.set(0, 0.5, -0.04)
+        bone.add(cl)
+      } else {
+        cl.position.copy(handPos)
+        farmer.add(cl)
+      }
+    }
+    if (models.watering_can) attachProp(models.watering_can, 'armR', new THREE.Vector3(0.42, 0.74, 0))
+    if (models.basket) attachProp(models.basket, 'armL', new THREE.Vector3(-0.42, 0.74, 0))
+
     if (farm) {
       animalKey = ''
       // إعادة بناء المحاصيل والحيوانات بالإصدارات الجديدة من النماذج
@@ -776,6 +826,10 @@ export function createFarm3D({ THREE, input, size, canvas }) {
       g.position.y = Math.sin(t * 1.4 + (g.userData.phase || 0)) * 0.03
     })
     for (const mx of glbAnimalMixers) mx.update(dt)
+    for (const c of glbClouds) {
+      c.position.x += dt * 0.5
+      if (c.position.x > 34) c.position.x = -34
+    }
 
     // مطر
     if (rain.visible) {

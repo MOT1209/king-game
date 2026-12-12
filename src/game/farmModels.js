@@ -10,6 +10,9 @@ const NAMES = ['farmer', 'chicken', 'cow', 'barn', 'silo', 'well', 'fence', 'tre
 for (const c of ['radish', 'carrot', 'wheat', 'tomato', 'pumpkin', 'corn']) {
   for (let i = 0; i < 3; i++) NAMES.push(`${c}_${i}`)
 }
+for (const n of ['watering_can', 'basket', 'windmill', 'sprinkler', 'sheep', 'bee', 'market_stall', 'cloud', 'sunflower', 'scarecrow', 'wood_pile', 'hay_bale', 'golden_shovel']) {
+  NAMES.push(n)
+}
 
 let cache = null
 
