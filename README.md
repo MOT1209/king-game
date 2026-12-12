@@ -15,7 +15,7 @@
 [![Vite](https://img.shields.io/badge/Vite-5-a78bfa?style=for-the-badge&logo=vite&logoColor=white&labelColor=07222b)](https://vitejs.dev)
 [![Three.js](https://img.shields.io/badge/Three.js-3D-ffffff?style=for-the-badge&logo=threedotjs&logoColor=white&labelColor=07222b)](https://threejs.org)
 [![Supabase](https://img.shields.io/badge/Supabase-Auth_%2B_DB-3ecf8e?style=for-the-badge&logo=supabase&logoColor=white&labelColor=07222b)](https://supabase.com)
-[![License: MIT](https://img.shields.io/badge/License-MIT-f5b32b?style=for-the-badge&labelColor=07222b)](#الرخصة)
+[![License: All Rights Reserved](https://img.shields.io/badge/License-All_Rights_Reserved-f5b32b?style=for-the-badge&labelColor=07222b)](LICENSE)
 
 <a href="https://kinggame.dpdns.org">العربية · Deutsch · English</a>
 
@@ -166,7 +166,7 @@ tests/          اختبارات الـ API
 
 ## الرخصة
 
-MIT
+© 2026 MOT1209 — **كل الحقوق محفوظة** (All Rights Reserved) · النص الكامل بثلاث لغات (العربية · English · Deutsch) في ملف [LICENSE](LICENSE): لا يُنسخ هذا المشروع أو يُعدَّل أو يُوزَّع دون إذن كتابي مسبق.
 
 ---
 
