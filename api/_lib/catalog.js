@@ -52,6 +52,15 @@ export const GAME_CATALOG = [
     emoji: '🚀',
     title: { ar: 'رحلة النجوم 3D', en: 'Star Voyage 3D', de: 'Sternenreise 3D' },
   },
+  {
+    id: 'restaurant',
+    to: '/play/restaurant',
+    tags: ['3d', 'farm'],
+    emoji: '🍽️',
+    // صفّها في public.games يُنشأ عند أول لعب (أُضيفت بعد بذور القاعدة)
+    ensure: true,
+    title: { ar: 'مطعم الشيف الملكي 3D', en: 'Royal Chef Restaurant 3D', de: 'Königsküche 3D' },
+  },
 ]
 
 /** ألعاب قابلة للعب ليست بطاقات في المكتبة (طور داخل لعبة أخرى). */
