@@ -584,7 +584,7 @@ export default function GameRestaurant() {
 
         {/* ── القائمة الرئيسية ── */}
         {phase === 'menu' && (
-          <div className="absolute inset-0 z-30 grid place-items-center bg-black/45 p-4 backdrop-blur-[2px]">
+          <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-black/45 p-4 backdrop-blur-[2px]">
             <div className="w-full max-w-sm rounded-3xl border border-amber-300/30 bg-[#1d130b]/90 p-5 text-center shadow-2xl">
               <div className="text-5xl">🍽️</div>
               <h1 className="mt-2 font-display text-2xl text-amber-200">{restTitle}</h1>
@@ -629,7 +629,7 @@ export default function GameRestaurant() {
 
         {/* ── نهاية الوردية ── */}
         {phase === 'over' && (
-          <div className="absolute inset-0 z-30 grid place-items-center bg-black/50 p-4 backdrop-blur-[2px]">
+          <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-black/50 p-4 backdrop-blur-[2px]">
             <div className="w-full max-w-sm rounded-3xl border border-amber-300/30 bg-[#1d130b]/90 p-5 text-center shadow-2xl">
               <Trophy className="mx-auto h-9 w-9 text-amber-300" />
               <h2 className="mt-1 font-display text-xl text-amber-200">{t('rest.over.title')}</h2>
@@ -669,7 +669,7 @@ export default function GameRestaurant() {
 
         {/* ── نافذة الترقيات ── */}
         {shopOpen && (
-          <div className="absolute inset-0 z-40 grid place-items-end bg-black/55 p-3 backdrop-blur-[2px] sm:place-items-center">
+          <div className="pointer-events-auto absolute inset-0 z-40 grid place-items-end bg-black/55 p-3 backdrop-blur-[2px] sm:place-items-center">
             <div className="max-h-[86vh] w-full max-w-md overflow-y-auto rounded-3xl border border-white/15 bg-[#14100c]/95 p-4 shadow-2xl">
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 font-display text-lg text-amber-200">
@@ -726,7 +726,7 @@ export default function GameRestaurant() {
 
         {/* ── نافذة المساعدة ── */}
         {helpOpen && (
-          <div className="absolute inset-0 z-40 grid place-items-center bg-black/55 p-4 backdrop-blur-[2px]">
+          <div className="pointer-events-auto absolute inset-0 z-40 grid place-items-center bg-black/55 p-4 backdrop-blur-[2px]">
             <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#14100c]/95 p-5 shadow-2xl">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-lg text-amber-200">{t('rest.help.title')}</h2>

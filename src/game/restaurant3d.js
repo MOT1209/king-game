@@ -167,6 +167,8 @@ export function createRestaurant3D({ THREE, size }) {
   }
 
   function setHolderDish(holder, dishKey) {
+    if (holder.userData.dishKey === dishKey) return
+    holder.userData.dishKey = dishKey
     while (holder.children.length) holder.remove(holder.children[0])
     if (!dishKey) return
     const n = dishNode(dishKey)
