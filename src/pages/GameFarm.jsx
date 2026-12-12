@@ -77,6 +77,7 @@ import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { submitScore } from '../hooks/useLeaderboard'
 import { usePageMeta } from '../hooks/usePageMeta'
+import useBadgeClearance from '../hooks/useBadgeClearance'
 
 const TOOLS = [
   { id: 'plant', icon: Sprout, tone: 'emerald', key: '1' },
@@ -231,6 +232,10 @@ export default function GameFarm() {
   const toastTimer = useRef(null)
   const bestRef = useRef(0)
   const ending = useRef(false)
+  // لحظة فتح أي نافذة: يُجمَّد وقت اليوم هذا القدر عند إغلاقها
+  const pausedAt = useRef(0)
+  const overlayRef = useRef(false)
+  const badgeLift = useBadgeClearance(62)
 
   const level = levelInfo(farm.xp)
   const points = farmScore(farm)
@@ -346,11 +351,26 @@ export default function GameFarm() {
     gameRef.current?.setOptions?.({ look: settings.look, sound: settings.sound })
   }, [settings])
 
-  /* كل نافذة مفتوحة توقف حركة المشهد — وإلا تحرّك المزارع خلفها */
+  /* كل نافذة مفتوحة توقف حركة المشهد — وإلا تحرّك المزارع خلفها.
+     وقت اليوم يتجمد أيضًا: نفتح النافذة فنسجّل اللحظة، وعند الإغلاق نُزحزح
+     بداية اليوم بالقدر نفسه حتى لا ينتهي اليوم واللاعب داخل الدكان. */
   const overlay = menu || shop || panel !== null || confirmEnd || onboard > 0
   useEffect(() => {
     gameRef.current?.setPaused?.(overlay)
-  }, [overlay])
+    if (overlay && !overlayRef.current) {
+      pausedAt.current = Date.now()
+    } else if (!overlay && overlayRef.current && pausedAt.current) {
+      const shift = Date.now() - pausedAt.current
+      pausedAt.current = 0
+      if (shift > 0) {
+        const cur = farmRef.current
+        if (cur && Number.isFinite(Number(cur.dayStartedAt))) {
+          apply({ ...cur, dayStartedAt: Number(cur.dayStartedAt) + shift })
+        }
+      }
+    }
+    overlayRef.current = overlay
+  }, [overlay, apply])
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), [])
 
@@ -405,7 +425,10 @@ export default function GameFarm() {
   const finishDay = useCallback(
     (auto = false) => {
       if (ending.current) return
+      // الإنهاء اليدوي قبل منتصف اليوم ممنوع حتى لو نُقر التأكيد متأخرًا
+      if (!auto && !canEndDay(farmRef.current)) return
       ending.current = true
+      pausedAt.current = 0
       const res = endDay(farmRef.current, Date.now(), { auto })
       apply(res.farm)
       flash(msgText(res))
@@ -422,10 +445,12 @@ export default function GameFarm() {
     [apply, flash, msgText, t],
   )
 
-  /* مؤقّت اليوم: كل ثانية، وإن انتهى الوقت يبدأ يوم جديد تلقائيًا */
+  /* مؤقّت اليوم: كل ثانية، وإن انتهى الوقت يبدأ يوم جديد تلقائيًا.
+     لا ينتهي اليوم أبدًا واللاعب داخل نافذة (الوقت مجمّد أصلًا، وهذا حارس ثانٍ). */
   useEffect(() => {
     const id = window.setInterval(() => {
       setTick((n) => n + 1)
+      if (overlayRef.current || pausedAt.current) return
       const progress = dayProgress(farmRef.current)
       if (progress >= 1 && !ending.current) finishDay(true)
     }, 1000)
@@ -526,7 +551,7 @@ export default function GameFarm() {
         active={!menu && !shop && !panel && !confirmEnd && !onboard}
       />
       {settings.controls === 'buttons' && padInput && !menu && !shop && !panel && !confirmEnd && !onboard && (
-        <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)_+_16px)] start-3 z-20 grid grid-cols-3 gap-1">
+        <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)_+_16px)] left-3 z-20 grid grid-cols-3 gap-1">
           <span />
           <DirButton input={padInput} action="up" label="▲" aria={t('farm.pad.up')} />
           <span />
@@ -538,7 +563,7 @@ export default function GameFarm() {
 
       {/* الشريط العلوي */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-20 px-2.5 pt-[calc(env(safe-area-inset-top,0px)_+_0.4rem)]">
-        <div className="pointer-events-auto mx-auto max-w-3xl rounded-2xl border border-white/10 bg-[#0a110d]/88 px-2 py-1.5 backdrop-blur-md">
+        <div className="pointer-events-auto mx-auto max-w-3xl rounded-2xl border border-white/10 bg-[#0a110d]/90 px-2 py-1.5 backdrop-blur-md">
           <div className="flex items-center gap-1.5">
             <Link
               to="/"
@@ -572,12 +597,15 @@ export default function GameFarm() {
             </button>
             <button
               onClick={() => setPanel(panel === 'quests' ? null : 'quests')}
-              className={`pad-btn grid h-8 w-8 shrink-0 place-items-center rounded-lg border ${
+              className={`pad-btn relative grid h-8 w-8 shrink-0 place-items-center rounded-lg border ${
                 panel === 'quests' ? 'border-lime-300/60 bg-lime-400/20 text-lime-200' : 'border-white/15 bg-white/5 text-white/70'
               }`}
               aria-label={t('farm.quests.title')}
             >
               <ScrollText className="h-4 w-4" />
+              {contract && !contract.done && (
+                <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-sky-300 ring-1 ring-black/60" />
+              )}
             </button>
           </div>
 
@@ -602,36 +630,52 @@ export default function GameFarm() {
             </button>
           </div>
 
-          {/* الموارد */}
-          <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
-            <span className="flex items-center gap-1 rounded-md border border-amber-300/25 bg-amber-400/10 px-1.5 py-0.5 text-amber-200">
+          {/* الموارد + الخبرة في سطر واحد مضغوط */}
+          <div className="mt-1 flex flex-nowrap items-center gap-1 text-[9px]">
+            <span className="flex shrink-0 items-center gap-0.5 rounded-md border border-amber-300/25 bg-amber-400/10 px-1 py-0.5 text-amber-200">
               <Coins className="h-3 w-3" />{farm.money}
             </span>
-            <span className="flex items-center gap-1 rounded-md border border-white/[0.12] bg-white/5 px-1.5 py-0.5 text-white/60">
+            <span className="flex shrink-0 items-center gap-0.5 rounded-md border border-white/[0.12] bg-white/5 px-1 py-0.5 text-white/60">
               <WeatherIcon className="h-3 w-3" />
               {farm.weather === 'rain' ? t('farm.weather.rain') : t('farm.weather.sun')}
             </span>
-            <span className="flex items-center gap-1 rounded-md border border-white/[0.12] bg-white/5 px-1.5 py-0.5 text-white/60">
+            <span className="flex shrink-0 items-center gap-0.5 rounded-md border border-white/[0.12] bg-white/5 px-1 py-0.5 text-white/60">
               <Package className="h-3 w-3" />{used}/{cap}
             </span>
-            <span className="flex items-center gap-1 rounded-md border border-rose-300/25 bg-rose-400/10 px-1.5 py-0.5 text-rose-200">
+            <span className="flex shrink-0 items-center gap-0.5 rounded-md border border-rose-300/25 bg-rose-400/10 px-1 py-0.5 text-rose-200">
               <Star className="h-3 w-3" />{t('farm.streak', { n: farm.streak })}
             </span>
-            <span className="flex items-center gap-1 rounded-md border border-amber-300/30 bg-amber-400/10 px-1.5 py-0.5 text-amber-200">
+            <span className="flex shrink-0 items-center gap-0.5 rounded-md border border-amber-300/30 bg-amber-400/10 px-1 py-0.5 text-amber-200">
               <Trophy className="h-3 w-3" />{points}
+            </span>
+            <span className="flex min-w-0 flex-1 items-center gap-1">
+              <span className="shrink-0 text-[8px] text-white/35">{t('farm.xp', { a: level.into, b: level.need })}</span>
+              <span className="h-1 min-w-6 flex-1 overflow-hidden rounded-full bg-black/50">
+                <span className="block h-full rounded-full bg-sky-400/70" style={{ width: `${level.progress * 100}%` }} />
+              </span>
             </span>
           </div>
 
-          {/* الخبرة */}
-          <div className="mt-1 flex items-center gap-1">
-            <span className="text-[8px] text-white/35">{t('farm.xp', { a: level.into, b: level.need })}</span>
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-black/50">
-              <div className="h-full rounded-full bg-sky-400/70" style={{ width: `${level.progress * 100}%` }} />
-            </div>
-          </div>
+        </div>
+      </header>
 
-          {/* المحاصيل */}
-          <div className="mt-1 flex gap-1 overflow-x-auto pb-0.5">
+      {/* تلميح أسفل الشريط العلوي مباشرة فلا يحجز ارتفاعًا داخله */}
+      {settings.hints && (
+        <div className="pointer-events-none fixed inset-x-2.5 top-[calc(env(safe-area-inset-top,0px)_+_104px)] z-20">
+          <div className="mx-auto max-w-3xl truncate rounded-lg bg-black/45 px-2 py-1 text-center text-[10px] text-white/70 backdrop-blur-md">
+            {hint}
+          </div>
+        </div>
+      )}
+
+      {/* الأدوات يمينًا دائمًا (فيزيائيًا) فوق شارة المنصة، والبذور فوقها عند الزرع */}
+      <div
+        dir="ltr"
+        className="fixed right-2.5 z-20 flex flex-col items-end gap-1.5"
+        style={{ bottom: `calc(env(safe-area-inset-bottom,0px) + ${badgeLift}px)` }}
+      >
+        {tool === 'plant' && (
+          <div className="flex max-w-[230px] gap-1 overflow-x-auto pb-0.5" dir="ltr">
             {CROP_KEYS.map((key) => {
               const conf = CROPS[key]
               const locked = conf.level > level.level
@@ -645,43 +689,23 @@ export default function GameFarm() {
                       return
                     }
                     setCrop(key)
-                    setTool('plant')
                   }}
-                  className={`flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] transition ${
+                  aria-label={cropName(key)}
+                  className={`pad-btn flex shrink-0 items-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] backdrop-blur-md transition ${
                     active
-                      ? 'border-amber-300/70 bg-amber-400/20 text-amber-100'
+                      ? 'border-amber-300/70 bg-amber-400/25 text-amber-100'
                       : locked
-                        ? 'border-white/5 bg-black/30 text-white/25'
-                        : 'border-white/10 bg-white/5 text-white/60'
+                        ? 'border-white/5 bg-black/45 text-white/25'
+                        : 'border-white/15 bg-black/45 text-white/70'
                   }`}
                 >
                   <span className={locked ? 'opacity-40' : ''}>{conf.emoji}</span>
-                  <span className="truncate">{cropName(key)}</span>
-                  {locked ? <Lock className="h-2.5 w-2.5" /> : <span className="rounded bg-black/40 px-1 text-[9px]">{farm.seeds[key] || 0}</span>}
+                  {locked ? <Lock className="h-2.5 w-2.5" /> : <span className="rounded bg-black/40 px-1 text-[9px] tabular-nums">{farm.seeds[key] || 0}</span>}
                 </button>
               )
             })}
           </div>
-
-          <div className="mt-1 flex items-center gap-1.5">
-            {settings.hints && (
-              <div className="min-w-0 flex-1 truncate rounded-md bg-black/35 px-1.5 py-0.5 text-[9px] text-white/55">{hint}</div>
-            )}
-            {contract && !contract.done && (
-              <button
-                onClick={() => setPanel('quests')}
-                className="pad-btn flex shrink-0 items-center gap-1 rounded-md border border-sky-300/40 bg-sky-400/15 px-1.5 py-0.5 text-[9px] text-sky-200"
-              >
-                <ScrollText className="h-2.5 w-2.5" />
-                {contract.qty} {cropName(contract.crop)} · {contract.gold}
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* أدوات على اليمين */}
-      <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)_+_140px)] end-2.5 z-20 flex flex-col gap-1.5">
+        )}
         {TOOLS.map(({ id, icon: Icon, tone }) => {
           const active = tool === id
           return (
@@ -698,18 +722,20 @@ export default function GameFarm() {
             </button>
           )
         })}
-        <button
-          onClick={() => commit(feedAnimals(farmRef.current))}
-          className="pad-btn flex flex-col items-center justify-center gap-0.5 rounded-xl border border-amber-300/40 bg-black/50 text-amber-200 backdrop-blur-md"
-          style={{ height: 44, width: 52 }}
-        >
-          <Heart className="h-4 w-4" />
-          <span className="text-[8px] font-bold">{t('farm.tool.feed')}</span>
-        </button>
+        {(farm.animals || []).length > 0 && (
+          <button
+            onClick={() => commit(feedAnimals(farmRef.current))}
+            className="pad-btn flex flex-col items-center justify-center gap-0.5 rounded-xl border border-amber-300/40 bg-black/50 text-amber-200 backdrop-blur-md"
+            style={{ height: 44, width: 52 }}
+          >
+            <Heart className="h-4 w-4" />
+            <span className="text-[8px] font-bold">{t('farm.tool.feed')}</span>
+          </button>
+        )}
       </div>
 
       {toast && (
-        <div className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)_+_160px)] z-30 mx-auto max-w-xs rounded-xl border border-lime-300/25 bg-[#0a110d]/95 px-3 py-2 text-center text-[12px] text-lime-100 shadow-xl">
+        <div className="pointer-events-none fixed inset-x-4 top-[calc(env(safe-area-inset-top,0px)_+_140px)] z-30 mx-auto max-w-xs rounded-xl border border-lime-300/25 bg-[#0a110d]/95 px-3 py-2 text-center text-[12px] text-lime-100 shadow-xl">
           {toast}
         </div>
       )}
@@ -868,13 +894,20 @@ export default function GameFarm() {
                       </div>
                     )
                   })}
-                  <button
-                    onClick={() => commit(feedAnimals(farmRef.current))}
-                    className="mt-1 flex w-full items-center justify-center gap-1 rounded-xl bg-amber-400/20 py-2 text-[12px] font-bold text-amber-200"
-                  >
-                    <Heart className="h-3.5 w-3.5" />
-                    {t('farm.tool.feed')}
-                  </button>
+                  {farm.buildings.barn && farm.animals.length === 0 && (
+                    <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[10px] text-white/45">
+                      {t('farm.shop.noAnimals')}
+                    </div>
+                  )}
+                  {farm.animals.length > 0 && (
+                    <button
+                      onClick={() => commit(feedAnimals(farmRef.current))}
+                      className="mt-1 flex w-full items-center justify-center gap-1 rounded-xl bg-amber-400/20 py-2 text-[12px] font-bold text-amber-200"
+                    >
+                      <Heart className="h-3.5 w-3.5" />
+                      {t('farm.tool.feed')}
+                    </button>
+                  )}
                 </>
               )}
 
@@ -890,6 +923,12 @@ export default function GameFarm() {
                         <div className="min-w-0">
                           <div className="truncate text-[12px] text-white/85">{t('build.' + id)}</div>
                           <div className="text-[9px] leading-snug text-white/40">{t('build.' + id + '.desc')}</div>
+                          {locked && !owned && (
+                            <div className="mt-0.5 flex items-center gap-1 text-[9px] text-rose-200/80">
+                              <Lock className="h-2.5 w-2.5" />
+                              {t('farm.shop.locked', { n: conf.level })}
+                            </div>
+                          )}
                         </div>
                       </div>
                       {owned ? (
