@@ -26,7 +26,7 @@ export function createRestaurant3D({ THREE, size }) {
   const camera = new THREE.PerspectiveCamera(FOV, size.aspect, 0.1, 120)
   function frame(aspect) {
     const a = Math.max(0.4, aspect || 1)
-    const dist = a < 0.75 ? 15.5 : a < 1.1 ? 12.5 : 10.4
+    const dist = a < 0.75 ? 17.5 : a < 1.1 ? 13.5 : a < 1.6 ? 10.4 : 9.2
     camera.aspect = a
     camera.position.set(0, dist * 0.6, dist * 0.98)
     camera.lookAt(0, 0.7, -0.4)
