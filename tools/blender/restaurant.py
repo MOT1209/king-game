@@ -107,10 +107,10 @@ def restaurant_building():
     stone = mat("stone", 0xCFC4B0)
     box("walls", (0, 0, 1.6), (6.0, 3.2, 3.2), cream)
     box("base", (0, 0, 0.2), (6.2, 3.4, 0.4), stone)
-    # gable roof: two slabs meeting at the ridge (along Y)
-    box("roofL", (-1.62, 0, 3.85), (3.8, 3.9, 0.14), roof_m, rot=(0, R(38), 0))
-    box("roofR", (1.62, 0, 3.85), (3.8, 3.9, 0.14), roof_m, rot=(0, R(-38), 0))
-    box("ridge", (0, 0, 4.55), (0.24, 3.9, 0.18), wood)
+    # gable roof: two slabs from eaves (x=±3.3, z=3.2) up to the ridge (x=0, z=4.3)
+    box("roofL", (-1.65, 0, 3.75), (3.55, 3.9, 0.14), roof_m, rot=(0, R(-18), 0))
+    box("roofR", (1.65, 0, 3.75), (3.55, 3.9, 0.14), roof_m, rot=(0, R(18), 0))
+    box("ridge", (0, 0, 4.32), (0.3, 3.95, 0.16), wood)
     # striped awning over the front (-Y)
     for i in range(5):
         box("awning", (-2.4 + i * 1.2, -1.85, 2.62), (1.22, 1.15, 0.07),
@@ -129,7 +129,7 @@ def restaurant_building():
         box("flowerBox", (wx, -1.78, 1.08), (1.05, 0.22, 0.2), wood)
         for fx in (-0.3, 0.0, 0.3):
             ball("flower", (wx + fx, -1.82, 1.26), (0.09, 0.09, 0.09), red_m if fx else white_m)
-    box("chimney", (1.9, 0.9, 4.5), (0.55, 0.55, 1.3), stone)
+    box("chimney", (1.9, 0.9, 4.2), (0.55, 0.55, 1.4), stone)
     export_model("restaurant_building")
 
 
