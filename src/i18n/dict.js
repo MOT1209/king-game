@@ -67,6 +67,10 @@ const ar = {
   'game.restaurant.tag': 'طبخ',
   'game.restaurant.hint': 'اطبخ · قدّم · بقشيش',
 
+  'game.snake.sub': 'ثعبان سريع في ساحة دائرية: اجمع الطعام لتكبر، نافس ثعابين آلية، واستخدم Boost للهروب أو الالتفاف.',
+  'game.snake.tag': 'أركيد',
+  'game.snake.hint': 'اجمع · كبّر · تفادَ',
+
   // ── الرئيسية ────────────────────────────────────────────
   'home.start': 'ابدأ اللعب',
   'home.platformSettings': 'إعدادات المنصة',
@@ -1243,6 +1247,10 @@ const de = {
   'game.restaurant.tag': 'Kochen',
   'game.restaurant.hint': 'Kochen · Servieren · Trinkgeld',
 
+  'game.snake.sub': 'Eine schnelle Schlange in einer runden Arena: Sammle Futter zum Wachsen, tritt gegen KI-Schlangen an und nutze Boost zum Fliehen oder Abfangen.',
+  'game.snake.tag': 'Arcade',
+  'game.snake.hint': 'Sammeln · Wachsen · Ausweichen',
+
   'home.start': 'Spiel starten',
   'home.platformSettings': 'Plattform-Einstellungen',
   'home.library.title': 'Spielbibliothek',
@@ -2401,6 +2409,10 @@ const en = {
   'game.restaurant.sub': 'A 3D restaurant: guests order dishes made from your farm crops — cook them and serve before their patience runs out, for gold and tips.',
   'game.restaurant.tag': 'Cooking',
   'game.restaurant.hint': 'Cook · Serve · Tips',
+
+  'game.snake.sub': 'A fast snake in a circular arena: eat food to grow, race AI snakes, and boost to escape or cut them off.',
+  'game.snake.tag': 'Arcade',
+  'game.snake.hint': 'Eat · Grow · Dodge',
 
   'home.start': 'Start playing',
   'home.platformSettings': 'Platform settings',
