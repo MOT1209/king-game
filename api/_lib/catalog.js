@@ -61,6 +61,15 @@ export const GAME_CATALOG = [
     ensure: true,
     title: { ar: 'مطعم الشيف الملكي 3D', en: 'Royal Chef Restaurant 3D', de: 'Königsküche 3D' },
   },
+  {
+    id: 'snake',
+    to: '/play/snake',
+    tags: ['2d', 'arcade'],
+    emoji: '🐍',
+    // صفّها في public.games يُنشأ عند أول لعب
+    ensure: true,
+    title: { ar: 'ثعبان الساحة', en: 'Snake.io Arena', de: 'Snake.io Arena' },
+  },
 ]
 
 /** ألعاب قابلة للعب ليست بطاقات في المكتبة (طور داخل لعبة أخرى). */
