@@ -1,0 +1,1580 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040608">
+<meta name="description" content="Snake.io بعربية: لعبة ثعبان حركة حرة، بوتات منافسة، Boost، ولوحة متصدرين في ملف HTML واحد.">
+<title>SNAKE.IO · الثعبان</title>
+<style>
+  /* ═════════════ المتغيرات والأساسيات ═════════════ */
+  :root {
+    --bg: #040608;
+    --panel: rgba(8, 17, 13, 0.72);
+    --neon: #39ff88;
+    --neon-soft: rgba(57, 255, 136, 0.35);
+    --danger: #ff4d5e;
+    --gold: #ffd166;
+    --text: #e8fff2;
+    --muted: #8fb9a2;
+    --radius: 16px;
+    --font: "Segoe UI", Tahoma, "Noto Naskh Arabic", system-ui, sans-serif;
+    --stage: min(92vw, 62vh, 600px);
+    --pad: clamp(44px, 8vh, 58px);
+  }
+  @media (pointer: coarse) {
+    :root { --stage: min(92vw, 44vh, 600px); }
+  }
+
+  * { box-sizing: border-box; }
+  html { height: 100%; }
+  body {
+    margin: 0;
+    min-height: 100%;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(1200px 700px at 50% -10%, rgba(57, 255, 136, 0.10), transparent 60%),
+      radial-gradient(900px 600px at 80% 110%, rgba(57, 255, 136, 0.05), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    overflow-x: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    padding: 8px 0;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    width: 100%;
+    max-width: 700px;
+  }
+
+  /* ═════════════ لوحة النتائج ═════════════ */
+  .hud {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    width: var(--stage);
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid rgba(57, 255, 136, 0.18);
+    border-radius: 12px;
+    padding: 5px 10px;
+    text-align: center;
+    backdrop-filter: blur(6px);
+  }
+  .stat .label {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stat .value {
+    display: block;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--neon);
+    text-shadow: 0 0 12px var(--neon-soft);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+
+  /* ═════════════ مساحة اللعب ═════════════ */
+  .stage {
+    position: relative;
+    width: var(--stage);
+    aspect-ratio: 1 / 1;
+    border-radius: var(--radius);
+    box-shadow:
+      0 0 0 1px rgba(57, 255, 136, 0.22),
+      0 0 40px rgba(57, 255, 136, 0.10),
+      inset 0 0 30px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #040608;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  /* ═════════════ لوحة المتصدرين ═════════════ */
+  .lb {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    min-width: 128px;
+    max-width: 42%;
+    padding: 7px 10px;
+    background: rgba(4, 10, 7, 0.55);
+    border: 1px solid rgba(57, 255, 136, 0.18);
+    border-radius: 10px;
+    font-size: 12px;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+    display: none;
+  }
+  .lb.visible { display: block; }
+  .lb-title { color: var(--muted); font-size: 10px; margin-bottom: 4px; }
+  .lb-row { display: flex; gap: 6px; align-items: center; line-height: 1.5; direction: ltr; }
+  .lb-rank { width: 14px; color: var(--muted); font-size: 10px; text-align: right; }
+  .lb-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 84px; }
+  .lb-mass { color: var(--neon); font-variant-numeric: tabular-nums; }
+  .lb-row.me .lb-name { color: var(--neon); font-weight: 800; }
+
+  /* ═════════════ الشاشات المتراكبة ═════════════ */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    text-align: center;
+    background: radial-gradient(circle at 50% 40%, rgba(5, 14, 9, 0.78), rgba(2, 6, 4, 0.92));
+    backdrop-filter: blur(5px);
+    overflow: auto;
+  }
+  .overlay.hidden { display: none; }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    max-width: 430px;
+    animation: rise 0.25s ease-out;
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .panel h1 {
+    margin: 0;
+    font-size: clamp(28px, 7vw, 44px);
+    letter-spacing: 3px;
+    color: #eafff2;
+    text-shadow: 0 0 18px rgba(57, 255, 136, 0.55);
+  }
+  .panel h2 {
+    margin: 0;
+    font-size: clamp(20px, 5vw, 30px);
+    color: #eafff2;
+    text-shadow: 0 0 16px rgba(57, 255, 136, 0.4);
+  }
+  .panel h2.danger {
+    color: #ff6b78;
+    text-shadow: 0 0 16px rgba(255, 77, 94, 0.5);
+  }
+  .en { direction: ltr; unicode-bidi: isolate; font-weight: 600; opacity: 0.9; }
+  .sub { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+  .keys { margin: 0; font-size: 11px; color: var(--muted); opacity: 0.85; line-height: 1.6; }
+  .final { margin: 0; font-size: 17px; }
+  .final strong {
+    color: var(--neon);
+    font-size: 30px;
+    text-shadow: 0 0 14px var(--neon-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ═════════════ الأزرار والألوان ═════════════ */
+  .btn {
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 12px 28px;
+    border-radius: 999px;
+    color: #04120a;
+    background: linear-gradient(180deg, #7dffb0, #39ff88);
+    border: none;
+    box-shadow: 0 0 18px rgba(57, 255, 136, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 0 26px rgba(57, 255, 136, 0.85); }
+  .btn:active { transform: translateY(1px) scale(0.98); }
+  .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+  .skins { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .skin {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    background: hsl(var(--h) 80% 55%);
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+  .skin:hover { transform: scale(1.08); }
+  .skin.selected {
+    border-color: #fff;
+    box-shadow: 0 0 12px hsl(var(--h) 80% 55%);
+  }
+
+  .bots-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    background: rgba(57, 255, 136, 0.06);
+    border: 1px solid rgba(57, 255, 136, 0.18);
+    padding: 7px 14px;
+    border-radius: 999px;
+  }
+  .bots-toggle input { accent-color: var(--neon); width: 16px; height: 16px; }
+
+  /* ═════════════ تحكم اللمس ═════════════ */
+  .touch-controls {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    width: var(--stage);
+    margin-top: 2px;
+  }
+  @media (pointer: coarse) { .touch-controls { display: flex; } }
+
+  .joystick {
+    position: relative;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    border: 1px solid rgba(57, 255, 136, 0.3);
+    background: radial-gradient(circle, rgba(57, 255, 136, 0.08), rgba(9, 22, 15, 0.75));
+    touch-action: none;
+    flex: none;
+  }
+  .knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #8dffb8, #1f9c58);
+    box-shadow: 0 0 14px rgba(57, 255, 136, 0.5);
+    pointer-events: none;
+  }
+  .boost-btn {
+    font: inherit;
+    font-weight: 800;
+    font-size: 15px;
+    color: #2a1a00;
+    background: radial-gradient(circle at 35% 30%, #ffe9a8, #ffb703);
+    border: none;
+    border-radius: 50%;
+    width: 92px;
+    height: 92px;
+    cursor: pointer;
+    touch-action: none;
+    box-shadow: 0 0 18px rgba(255, 209, 102, 0.45);
+    flex: none;
+  }
+  .boost-btn:active { transform: scale(0.95); }
+
+  .hint { margin: 0; font-size: 12px; color: var(--muted); text-align: center; }
+  @media (max-height: 600px) { .hint { display: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel { animation: none; }
+    .btn, .skin { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <main class="app">
+    <header class="hud" aria-label="لوحة النتائج">
+      <div class="stat">
+        <span class="label">الكتلة · Mass</span>
+        <span class="value" id="mass">10</span>
+      </div>
+      <div class="stat">
+        <span class="label">الطول · Length</span>
+        <span class="value" id="length">14</span>
+      </div>
+      <div class="stat">
+        <span class="label">الأفضل · Best</span>
+        <span class="value" id="best">0</span>
+      </div>
+    </header>
+
+    <div class="stage">
+      <canvas id="game" width="600" height="600" role="img" aria-label="ساحة لعبة الثعبان"></canvas>
+      <div id="leaderboard" class="lb" aria-hidden="true"></div>
+      <div id="overlay" class="overlay" aria-live="polite"></div>
+    </div>
+
+    <div class="touch-controls" aria-label="أزرار التحكم باللمس">
+      <div class="joystick" id="joystick" aria-label="عصا التحكم">
+        <div class="knob" id="knob"></div>
+      </div>
+      <button type="button" class="boost-btn" id="boost">Boost ⚡</button>
+    </div>
+
+    <p class="hint">الفأرة للاتجاه · زر الماوس أو مسافة للـ Boost · Esc إيقاف مؤقت</p>
+  </main>
+
+  <noscript>
+    <p style="text-align:center;color:#ff6b78">هذه اللعبة تحتاج إلى JavaScript. / This game requires JavaScript.</p>
+  </noscript>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ═════════════════ 1) الإعدادات والثوابت ═════════════════ */
+  const CONFIG = {
+    worldRadius: 1600,        // نصف قطر الساحة الدائرية
+    startMass: 10,            // الكتلة الابتدائية لكل ثعبان
+    baseSpeed: 230,           // وحدات/ثانية
+    boostMult: 1.7,           // مضاعف السرعة عند Boost
+    turnRate: 4.2,            // أقصى دوران (راديان/ثانية)
+    pathStep: 4,              // مسافة تسجيل نقاط المسار
+    bodySpacing: 6,           // المسافة بين أجزاء الجسم المرسومة
+    maxSegments: 520,         // سقف أجزاء الجسم
+    baseLength: 60,           // طول الجسم عند كتلة صفر
+    lengthPerMass: 2,         // طول إضافي لكل وحدة كتلة
+    baseRadius: 5,            // نصف قطر الجسم الأدنى
+    radiusPerSqrtMass: 0.7,   // نمو السُمك مع جذر الكتلة
+    maxRadius: 18,            // سقف السُمك
+    foodTarget: 800,          // عدد الطعام المستهدف
+    foodRadius: 4,
+    rareChance: 0.05,         // احتمال الطعام النادر
+    rareValue: 5,
+    boostDrain: 12,           // كتلة تُستهلك بالثانية عند Boost
+    boostMinMass: 15,         // أقل كتلة تسمح بالـ Boost
+    boostDropEvery: 0.12,     // كل كم ثانية يُسقط Boost طعامًا
+    botCount: 10,
+    botThinkEvery: 0.15,      // كل كم ثانية يقرر البوت
+    respawnDelay: 2.5,
+    collisionForgive: 0.85    // معامل التسامح في التصادم
+  };
+
+  const TAU = Math.PI * 2;
+  const BEST_KEY = 'snakeio.best.v1';
+
+  const BOT_NAMES = ['Neon', 'Kobra', 'Zorro', 'Pixel', 'Nova', 'Rex', 'Luna', 'Vortex', 'Mango', 'Byte', 'Giza', 'Sahara'];
+  const BOT_HUES = [330, 205, 45, 280, 15, 100, 240, 170, 320, 60];
+  const SKIN_HUES = [140, 190, 275, 330, 25, 55];
+
+  // احترام إعداد تقليل الحركة في النظام
+  const reduceMotion = (() => {
+    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    catch (err) { return false; }
+  })();
+
+  /* ═════════════════ 2) أدوات رياضية ═════════════════ */
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  // إرجاع الزاوية إلى النطاق (-π, π]
+  function wrapAngle(a) {
+    a = (a + Math.PI) % TAU;
+    if (a < 0) a += TAU;
+    return a - Math.PI;
+  }
+
+  // أقصر فرق زاوي من from إلى to
+  function angleDiff(from, to) {
+    return wrapAngle(to - from);
+  }
+
+  // الدوران نحو هدف بحد أقصى للزاوية
+  function turnTowards(angle, target, maxDelta) {
+    const diff = angleDiff(angle, target);
+    if (Math.abs(diff) <= maxDelta) return wrapAngle(target);
+    return wrapAngle(angle + Math.sign(diff) * maxDelta);
+  }
+
+  // تقاطع دائرتين
+  function circleHit(x1, y1, r1, x2, y2, r2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const rr = r1 + r2;
+    return dx * dx + dy * dy <= rr * rr;
+  }
+
+  // هل الرأس خارج الحد الدائري؟
+  function boundaryHit(x, y, r, worldRadius) {
+    return Math.hypot(x, y) + r > worldRadius;
+  }
+
+  /* ═════════════════ 3) دوال النمو والكتلة ═════════════════ */
+  function lengthFromMass(mass) {
+    return CONFIG.baseLength + Math.max(0, mass) * CONFIG.lengthPerMass;
+  }
+
+  function radiusFromMass(mass) {
+    return Math.min(CONFIG.maxRadius, CONFIG.baseRadius + Math.sqrt(Math.max(0, mass)) * CONFIG.radiusPerSqrtMass);
+  }
+
+  function canBoost(mass) {
+    return mass > CONFIG.boostMinMass;
+  }
+
+  function drainMass(mass, dt) {
+    return Math.max(CONFIG.boostMinMass, mass - CONFIG.boostDrain * dt);
+  }
+
+  // أكل الطعام: الكتلة تزيد بقيمة الطعام
+  function feedSnake(snake, food) {
+    snake.mass += food.value;
+    return snake.mass;
+  }
+
+  // تفتيت كتلة الثعبان الميت إلى طعام بحدود معقولة
+  function massToFoodPellets(mass) {
+    const count = clamp(Math.floor(mass / 2), 5, 60);
+    const value = clamp(Math.floor(mass / count), 1, 8);
+    return { count, value };
+  }
+
+  // ترتيب لوحة المتصدرين: الأحياء فقط، الأكبر كتلة أولًا
+  function sortLeaderboard(snakes) {
+    return snakes.filter(s => s.alive).sort((a, b) => b.mass - a.mass);
+  }
+
+  // تكبير الكاميرا: يتصاغر مع الكتلة داخل حدود
+  function zoomForMass(mass) {
+    const raw = Math.pow(CONFIG.startMass / Math.max(1, mass), 0.18);
+    return clamp(raw, 0.45, 1);
+  }
+
+  /* ═════════════════ 4) التخزين الآمن ═════════════════ */
+  const memoryStore = new Map();
+  const storage = {
+    get(key) {
+      try { return window.localStorage.getItem(key); }
+      catch (err) { return memoryStore.has(key) ? memoryStore.get(key) : null; }
+    },
+    set(key, value) {
+      try { window.localStorage.setItem(key, value); }
+      catch (err) { memoryStore.set(key, value); }
+    },
+    remove(key) {
+      try { window.localStorage.removeItem(key); }
+      catch (err) { memoryStore.delete(key); }
+    }
+  };
+
+  function loadBest() {
+    const raw = Number(storage.get(BEST_KEY));
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  }
+  function saveBest(v) {
+    try { storage.set(BEST_KEY, String(Math.floor(v))); } catch (err) { /* تجاهل */ }
+  }
+
+  /* ═════════════════ 5) Spatial Hash (فهرسة مكانية) ═════════════════ */
+  function createSpatialHash(cellSize) {
+    const cells = new Map();
+    const keyOf = (cx, cy) => cx + ':' + cy;
+    return {
+      clear() { cells.clear(); },
+      insert(x, y, item) {
+        const k = keyOf(Math.floor(x / cellSize), Math.floor(y / cellSize));
+        const arr = cells.get(k);
+        if (arr) arr.push(item);
+        else cells.set(k, [item]);
+      },
+      query(x, y, r) {
+        const out = [];
+        const minX = Math.floor((x - r) / cellSize);
+        const maxX = Math.floor((x + r) / cellSize);
+        const minY = Math.floor((y - r) / cellSize);
+        const maxY = Math.floor((y + r) / cellSize);
+        for (let cy = minY; cy <= maxY; cy++) {
+          for (let cx = minX; cx <= maxX; cx++) {
+            const arr = cells.get(keyOf(cx, cy));
+            if (arr) for (let i = 0; i < arr.length; i++) out.push(arr[i]);
+          }
+        }
+        return out;
+      }
+    };
+  }
+
+  /* ═════════════════ 6) المؤثرات الصوتية (WebAudio) ═════════════════ */
+  let audioCtx = null;
+
+  function ensureAudio() {
+    try {
+      if (!audioCtx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return;
+        audioCtx = new AudioCtor();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (err) {
+      audioCtx = null; // الصوت ميزة إضافية، فشله لا يوقف اللعبة
+    }
+  }
+
+  function tone(freq, duration, type = 'sine', volume = 0.05, delay = 0) {
+    if (!audioCtx) return;
+    try {
+      const start = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(volume, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    } catch (err) { /* تجاهل خطأ الصوت */ }
+  }
+
+  function sfx(name) {
+    if (name === 'eat') {
+      tone(620, 0.07, 'square', 0.035);
+      tone(880, 0.05, 'square', 0.025, 0.04);
+    } else if (name === 'die') {
+      tone(240, 0.45, 'sawtooth', 0.05);
+      tone(120, 0.55, 'sawtooth', 0.04, 0.07);
+    } else if (name === 'boost') {
+      tone(160, 0.12, 'triangle', 0.02);
+    }
+  }
+
+  /* ═════════════════ 7) حالة اللعبة العالمية ═════════════════ */
+  let state = 'menu'; // menu | playing | paused | dead
+  let world = null;
+  let bestMass = loadBest();
+  const settings = { bots: true, hue: 140 };
+  const cam = { x: 0, y: 0, scale: 0.6, init: false };
+  const view = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+  const input = { pointer: { x: 0, y: 0 }, hasPointer: false, aim: 'angle', boost: false };
+
+  /* ═════════════════ 8) إنشاء الثعابين والعالم ═════════════════ */
+  function createSnake({ isBot, name, hue }) {
+    return {
+      isBot, name, hue,
+      alive: true,
+      head: { x: 0, y: 0 },
+      angle: 0,
+      targetAngle: 0,
+      mass: CONFIG.startMass,
+      radius: radiusFromMass(CONFIG.startMass),
+      path: [],
+      pathStart: 0,
+      pathLen: 0,
+      body: [],
+      bodyCount: 0,
+      minX: 0, maxX: 0, minY: 0, maxY: 0,
+      boosting: false,
+      boostDrop: 0,
+      thinkTimer: Math.random() * CONFIG.botThinkEvery,
+      deathTimer: 0
+    };
+  }
+
+  // تجهيز مسار ابتدائي مستقيم خلف الرأس ثم بناء الجسم
+  function placeSnake(s, x, y, angle) {
+    s.head.x = x;
+    s.head.y = y;
+    s.angle = angle;
+    s.targetAngle = angle;
+    s.path = [];
+    s.pathStart = 0;
+    s.pathLen = 0;
+    const needed = lengthFromMass(s.mass);
+    const n = Math.ceil(needed / CONFIG.pathStep) + 2;
+    for (let i = n; i >= 0; i--) {
+      s.path.push({
+        x: x - Math.cos(angle) * i * CONFIG.pathStep,
+        y: y - Math.sin(angle) * i * CONFIG.pathStep
+      });
+    }
+    s.pathLen = n * CONFIG.pathStep;
+    buildBody(s);
+  }
+
+  function spawnFood(w, x, y, value, hue, r) {
+    // إبقاء الطعام داخل الساحة
+    const d = Math.hypot(x, y);
+    const maxD = CONFIG.worldRadius - 12;
+    if (d > maxD) { x *= maxD / d; y *= maxD / d; }
+    w.food.push({ x, y, value, hue, r: r || CONFIG.foodRadius, active: true });
+  }
+
+  function randomFood(w) {
+    const a = Math.random() * TAU;
+    const d = Math.sqrt(Math.random()) * CONFIG.worldRadius * 0.97;
+    const rare = Math.random() < CONFIG.rareChance;
+    spawnFood(w, Math.cos(a) * d, Math.sin(a) * d,
+      rare ? CONFIG.rareValue : 1,
+      rare ? 45 : Math.random() * 360,
+      rare ? 6.5 : CONFIG.foodRadius);
+  }
+
+  function createWorld(includeBots) {
+    const w = {
+      snakes: [],
+      food: [],
+      foodHash: createSpatialHash(64),
+      player: null,
+      time: 0
+    };
+    const player = createSnake({ isBot: false, name: 'YOU', hue: settings.hue });
+    const a = Math.random() * TAU;
+    const d = Math.sqrt(Math.random()) * CONFIG.worldRadius * 0.45;
+    placeSnake(player, Math.cos(a) * d, Math.sin(a) * d, a + Math.PI);
+    w.player = player;
+    w.snakes.push(player);
+
+    if (includeBots) {
+      for (let i = 0; i < CONFIG.botCount; i++) {
+        const bot = createSnake({
+          isBot: true,
+          name: BOT_NAMES[i % BOT_NAMES.length],
+          hue: BOT_HUES[i % BOT_HUES.length]
+        });
+        const ba = Math.random() * TAU;
+        const bd = Math.sqrt(Math.random()) * CONFIG.worldRadius * 0.8;
+        placeSnake(bot, Math.cos(ba) * bd, Math.sin(ba) * bd, Math.random() * TAU);
+        w.snakes.push(bot);
+      }
+    }
+
+    for (let i = 0; i < CONFIG.foodTarget; i++) randomFood(w);
+    return w;
+  }
+
+  /* ═════════════════ 9) بناء الجسم من المسار ═════════════════ */
+  function setSegment(s, index, x, y) {
+    let seg = s.body[index];
+    if (!seg) { seg = { x: 0, y: 0 }; s.body[index] = seg; }
+    seg.x = x;
+    seg.y = y;
+  }
+
+  // يمشي من الرأس للخلف على المسار ويضع الأجزاء كل bodySpacing
+  function buildBody(s) {
+    const path = s.path;
+    const last = path.length - 1;
+    const wanted = Math.min(CONFIG.maxSegments, Math.ceil(lengthFromMass(s.mass) / CONFIG.bodySpacing));
+    let count = 0;
+    let ax = path[last].x;
+    let ay = path[last].y;
+    setSegment(s, count++, ax, ay);
+    let i = last;
+    let carry = 0;
+    let minX = ax, maxX = ax, minY = ay, maxY = ay;
+
+    while (i > s.pathStart && count < wanted) {
+      const bx = path[i - 1].x;
+      const by = path[i - 1].y;
+      const d = Math.hypot(ax - bx, ay - by);
+      if (carry + d >= CONFIG.bodySpacing) {
+        const t = (CONFIG.bodySpacing - carry) / d;
+        ax += (bx - ax) * t;
+        ay += (by - ay) * t;
+        setSegment(s, count++, ax, ay);
+        if (ax < minX) minX = ax; if (ax > maxX) maxX = ax;
+        if (ay < minY) minY = ay; if (ay > maxY) maxY = ay;
+        carry = 0;
+      } else {
+        carry += d;
+        ax = bx;
+        ay = by;
+        i--;
+      }
+    }
+
+    s.bodyCount = count;
+    s.minX = minX; s.maxX = maxX; s.minY = minY; s.maxY = maxY;
+  }
+
+  // تقليم المسار الزائد عن حاجة الطول الحالي
+  function trimPath(s) {
+    const needed = lengthFromMass(s.mass) + CONFIG.pathStep * 2;
+    while (s.path.length - s.pathStart > 2) {
+      const a = s.path[s.pathStart];
+      const b = s.path[s.pathStart + 1];
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (s.pathLen - d < needed) break;
+      s.pathLen -= d;
+      s.pathStart++;
+    }
+    if (s.pathStart > 128) {
+      s.path = s.path.slice(s.pathStart);
+      s.pathStart = 0;
+    }
+  }
+
+  /* ═════════════════ 10) حركة الثعبان ═════════════════ */
+  function moveSnake(s, dt) {
+    s.angle = turnTowards(s.angle, s.targetAngle, CONFIG.turnRate * dt);
+    const boosting = s.boosting && canBoost(s.mass);
+    const speed = CONFIG.baseSpeed * (boosting ? CONFIG.boostMult : 1);
+
+    s.head.x += Math.cos(s.angle) * speed * dt;
+    s.head.y += Math.sin(s.angle) * speed * dt;
+
+    const last = s.path[s.path.length - 1];
+    const d = Math.hypot(s.head.x - last.x, s.head.y - last.y);
+    if (d >= CONFIG.pathStep) {
+      s.path.push({ x: s.head.x, y: s.head.y });
+      s.pathLen += d;
+      trimPath(s);
+    }
+
+    s.radius = radiusFromMass(s.mass);
+    buildBody(s);
+  }
+
+  /* ═════════════════ 11) تصادم وموت ═════════════════ */
+  function headHitsSnake(s, o) {
+    const rr = (s.radius + o.radius) * CONFIG.collisionForgive;
+    // رفض سريع عبر الصندوق المحيط
+    if (s.head.x < o.minX - rr || s.head.x > o.maxX + rr ||
+        s.head.y < o.minY - rr || s.head.y > o.maxY + rr) return false;
+    const rr2 = rr * rr;
+    for (let i = 0; i < o.bodyCount; i++) {
+      const b = o.body[i];
+      const dx = b.x - s.head.x;
+      const dy = b.y - s.head.y;
+      if (dx * dx + dy * dy <= rr2) return true;
+    }
+    return false;
+  }
+
+  function killSnake(w, s) {
+    if (!s.alive) return;
+    s.alive = false;
+    s.boosting = false;
+    s.deathTimer = CONFIG.respawnDelay;
+
+    // تحويل الجسم إلى طعام
+    const pellets = massToFoodPellets(s.mass);
+    for (let i = 0; i < pellets.count; i++) {
+      const idx = Math.min(s.bodyCount - 1, Math.floor((i / pellets.count) * s.bodyCount));
+      const seg = s.body[idx] || s.head;
+      spawnFood(w, seg.x + (Math.random() - 0.5) * 14, seg.y + (Math.random() - 0.5) * 14,
+        pellets.value, s.hue, 4);
+    }
+
+    if (s === w.player) onPlayerDeath(w, s);
+  }
+
+  function respawnBot(w, s) {
+    const a = Math.random() * TAU;
+    const d = Math.sqrt(Math.random()) * CONFIG.worldRadius * 0.75;
+    s.mass = CONFIG.startMass;
+    s.radius = radiusFromMass(s.mass);
+    s.alive = true;
+    s.boosting = false;
+    s.deathTimer = 0;
+    placeSnake(s, Math.cos(a) * d, Math.sin(a) * d, Math.random() * TAU);
+  }
+
+  /* ═════════════════ 12) ذكاء البوتات ═════════════════ */
+  function thinkBot(w, bot) {
+    // 1) الابتعاد عن الحد الدائري أولًا
+    const dist = Math.hypot(bot.head.x, bot.head.y);
+    if (dist > CONFIG.worldRadius - 260) {
+      bot.targetAngle = Math.atan2(-bot.head.y, -bot.head.x);
+      bot.boosting = false;
+      return;
+    }
+
+    // 2) تفادي أجسام الثعابين أمامه
+    let escape = null;
+    let escapeDist = Infinity;
+    for (const other of w.snakes) {
+      if (other === bot || !other.alive) continue;
+      for (let i = 0; i < other.bodyCount; i += 4) {
+        const seg = other.body[i];
+        const dx = seg.x - bot.head.x;
+        const dy = seg.y - bot.head.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 170 || d >= escapeDist) continue;
+        if (Math.abs(angleDiff(bot.angle, Math.atan2(dy, dx))) < 1.1) {
+          escape = { dx, dy };
+          escapeDist = d;
+        }
+      }
+    }
+    if (escape) {
+      bot.targetAngle = Math.atan2(-escape.dy, -escape.dx);
+      bot.boosting = bot.mass > 40;
+      return;
+    }
+
+    // 3) التوجه لأقرب طعام
+    const near = w.foodHash.query(bot.head.x, bot.head.y, 560);
+    let target = null;
+    let targetDist = Infinity;
+    for (const f of near) {
+      if (!f.active) continue;
+      const d = Math.hypot(f.x - bot.head.x, f.y - bot.head.y);
+      if (d < targetDist) { targetDist = d; target = f; }
+    }
+    if (target) {
+      bot.targetAngle = Math.atan2(target.y - bot.head.y, target.x - bot.head.x);
+      bot.boosting = false;
+    } else {
+      bot.targetAngle = wrapAngle(bot.targetAngle + (Math.random() - 0.5) * 0.9);
+      bot.boosting = false;
+    }
+  }
+
+  /* ═════════════════ 13) خطوة العالم ═════════════════ */
+  function stepWorld(w, dt) {
+    w.time += dt;
+
+    // 1) حركة وإحياء
+    for (const s of w.snakes) {
+      if (!s.alive) {
+        if (s.isBot) {
+          s.deathTimer -= dt;
+          if (s.deathTimer <= 0) respawnBot(w, s);
+        }
+        continue;
+      }
+      moveSnake(s, dt);
+    }
+
+    // 2) تفكير البوتات
+    for (const s of w.snakes) {
+      if (s.alive && s.isBot) {
+        s.thinkTimer -= dt;
+        if (s.thinkTimer <= 0) {
+          s.thinkTimer = CONFIG.botThinkEvery + Math.random() * 0.1;
+          thinkBot(w, s);
+        }
+      }
+    }
+
+    // 3) Boost: استهلاك كتلة وإسقاط طعام خلف الذيل
+    for (const s of w.snakes) {
+      if (s.alive && s.boosting && canBoost(s.mass)) {
+        s.mass = drainMass(s.mass, dt);
+        s.boostDrop += dt;
+        if (s.boostDrop >= CONFIG.boostDropEvery) {
+          s.boostDrop = 0;
+          const tail = s.body[Math.max(0, s.bodyCount - 1)];
+          spawnFood(w, tail.x + (Math.random() - 0.5) * 10, tail.y + (Math.random() - 0.5) * 10, 1, s.hue, 3.5);
+        }
+      } else {
+        s.boostDrop = 0;
+      }
+    }
+
+    // 4) فهرسة الطعام
+    w.foodHash.clear();
+    for (const f of w.food) if (f.active) w.foodHash.insert(f.x, f.y, f);
+
+    // 5) الأكل
+    for (const s of w.snakes) {
+      if (!s.alive) continue;
+      const near = w.foodHash.query(s.head.x, s.head.y, s.radius + 8);
+      for (const f of near) {
+        if (!f.active) continue;
+        if (circleHit(s.head.x, s.head.y, s.radius, f.x, f.y, f.r)) {
+          f.active = false;
+          feedSnake(s, f);
+          if (s === w.player) sfx('eat');
+        }
+      }
+    }
+
+    // 6) التصادم: الحد الدائري وأجسام الثعابين الأخرى
+    for (const s of w.snakes) {
+      if (!s.alive) continue;
+      if (boundaryHit(s.head.x, s.head.y, s.radius * 0.5, CONFIG.worldRadius)) {
+        killSnake(w, s);
+        continue;
+      }
+      for (const o of w.snakes) {
+        if (o === s || !o.alive) continue;
+        if (headHitsSnake(s, o)) {
+          killSnake(w, s);
+          break;
+        }
+      }
+    }
+
+    // 7) تنظيف الطعام المأكول وإعادة التعبئة
+    let inactive = 0;
+    for (const f of w.food) if (!f.active) inactive++;
+    if (inactive > 80) w.food = w.food.filter(f => f.active);
+
+    let active = 0;
+    for (const f of w.food) if (f.active) active++;
+    let add = Math.min(6, CONFIG.foodTarget - active);
+    while (add-- > 0) randomFood(w);
+  }
+
+  /* ═════════════════ 14.1) عناصر الصفحة ═════════════════ */
+  const canvas = document.getElementById('game');
+  const overlay = document.getElementById('overlay');
+  const leaderboardEl = document.getElementById('leaderboard');
+  const massEl = document.getElementById('mass');
+  const lengthEl = document.getElementById('length');
+  const bestEl = document.getElementById('best');
+  const joystickEl = document.getElementById('joystick');
+  const knobEl = document.getElementById('knob');
+  const boostEl = document.getElementById('boost');
+  const ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+
+  // معالجة خطأ: عدم توفر canvas يعرض رسالة واضحة بدل الانهيار
+  if (!canvas || !ctx || !overlay || !leaderboardEl || !massEl || !lengthEl || !bestEl) {
+    document.body.innerHTML =
+      '<p style="color:#ff6b78;font-family:sans-serif;text-align:center;padding:24px;line-height:1.8">' +
+      'تعذر تشغيل اللعبة: عنصر canvas غير متوفر.<br>Game cannot start: canvas element is missing.</p>';
+    return;
+  }
+
+  /* ═════════════════ 14.2) قياس اللوحة ═════════════════ */
+  let viewW = 0, viewH = 0, dpr = 1;
+
+  function syncCanvasSize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    viewW = w / dpr;
+    viewH = h / dpr;
+  }
+
+  /* ═════════════════ 14.3) الرسم ═════════════════ */
+  const COLORS = {
+    bg: '#040608',
+    arena: '#081016',
+    grid: 'rgba(57, 255, 136, 0.10)',
+    border: 'rgba(57, 255, 136, 0.65)'
+  };
+
+  function drawArena() {
+    // الأرضية الدائرية
+    ctx.beginPath();
+    ctx.arc(0, 0, CONFIG.worldRadius, 0, TAU);
+    ctx.fillStyle = COLORS.arena;
+    ctx.fill();
+
+    // نقاط الشبكة داخل الساحة وفي نطاق الرؤية فقط
+    const spacing = 100;
+    const margin = 60;
+    const halfW = viewW / 2 / cam.scale + spacing;
+    const halfH = viewH / 2 / cam.scale + spacing;
+    const minX = Math.max(-CONFIG.worldRadius, cam.x - halfW);
+    const maxX = Math.min(CONFIG.worldRadius, cam.x + halfW);
+    const minY = Math.max(-CONFIG.worldRadius, cam.y - halfH);
+    const maxY = Math.min(CONFIG.worldRadius, cam.y + halfH);
+    const dotR = 1.3 / cam.scale;
+    ctx.beginPath();
+    for (let x = Math.floor(minX / spacing) * spacing; x <= maxX; x += spacing) {
+      for (let y = Math.floor(minY / spacing) * spacing; y <= maxY; y += spacing) {
+        if (x * x + y * y > (CONFIG.worldRadius - margin) * (CONFIG.worldRadius - margin)) continue;
+        ctx.moveTo(x + dotR, y);
+        ctx.arc(x, y, dotR, 0, TAU);
+      }
+    }
+    ctx.fillStyle = COLORS.grid;
+    ctx.fill();
+
+    // الحد المضيء
+    ctx.beginPath();
+    ctx.arc(0, 0, CONFIG.worldRadius, 0, TAU);
+    ctx.strokeStyle = COLORS.border;
+    ctx.lineWidth = 6;
+    ctx.shadowColor = '#39ff88';
+    ctx.shadowBlur = 24;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  function drawFood() {
+    for (const f of world.food) {
+      if (!f.active) continue;
+      if (f.x < view.minX || f.x > view.maxX || f.y < view.minY || f.y > view.maxY) continue;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, TAU);
+      ctx.fillStyle = `hsl(${f.hue} 85% 62%)`;
+      ctx.fill();
+    }
+  }
+
+  function drawSnake(s) {
+    if (!s.alive || s.bodyCount === 0) return;
+    const r = s.radius;
+    const pad = r + 4;
+    if (s.maxX < view.minX - pad || s.minX > view.maxX + pad ||
+        s.maxY < view.minY - pad || s.minY > view.maxY + pad) return;
+
+    // مسار الجسم كخط عريض واحد (أسرع بكثير من رسم دائرة لكل جزء)
+    ctx.beginPath();
+    const start = s.bodyCount - 1;
+    ctx.moveTo(s.body[start].x, s.body[start].y);
+    for (let i = start - 2; i > 0; i -= 2) ctx.lineTo(s.body[i].x, s.body[i].y);
+    ctx.lineTo(s.body[0].x, s.body[0].y);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // حدود داكنة
+    ctx.lineWidth = r * 2 + Math.max(2, r * 0.35);
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.stroke();
+
+    // الجسم الملوّن
+    ctx.lineWidth = r * 2;
+    ctx.strokeStyle = `hsl(${s.hue} 80% 55%)`;
+    ctx.stroke();
+
+    // الرأس
+    const hx = s.head.x;
+    const hy = s.head.y;
+    ctx.beginPath();
+    ctx.arc(hx, hy, r * 1.04, 0, TAU);
+    if (s === world.player) {
+      ctx.shadowColor = `hsl(${s.hue} 90% 65%)`;
+      ctx.shadowBlur = 18 / cam.scale;
+    }
+    ctx.fillStyle = `hsl(${s.hue} 88% 68%)`;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // العيون
+    const eyeR = Math.max(1.5, r * 0.32);
+    const fwd = r * 0.45;
+    const side = r * 0.42;
+    const ex = Math.cos(s.angle) * fwd;
+    const ey = Math.sin(s.angle) * fwd;
+    const px = -Math.sin(s.angle) * side;
+    const py = Math.cos(s.angle) * side;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(hx + ex + px, hy + ey + py, eyeR, 0, TAU);
+    ctx.arc(hx + ex - px, hy + ey - py, eyeR, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#08120c';
+    const pupil = eyeR * 0.55;
+    const look = eyeR * 0.45;
+    ctx.beginPath();
+    ctx.arc(hx + ex + px + Math.cos(s.angle) * look, hy + ey + py + Math.sin(s.angle) * look, pupil, 0, TAU);
+    ctx.arc(hx + ex - px + Math.cos(s.angle) * look, hy + ey - py + Math.sin(s.angle) * look, pupil, 0, TAU);
+    ctx.fill();
+
+    // اسم البوت فوق رأسه
+    if (s.isBot) {
+      ctx.font = `600 ${12 / cam.scale}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.fillText(s.name, hx, hy - r - 8 / cam.scale);
+    }
+  }
+
+  function drawMinimap() {
+    if (state === 'menu') return;
+    const r = 46;
+    const cx = viewW - r - 14;
+    const cy = viewH - r - 14;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.fillStyle = 'rgba(4,10,7,0.55)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(57,255,136,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const k = r / CONFIG.worldRadius;
+    for (const s of world.snakes) {
+      if (!s.alive) continue;
+      ctx.beginPath();
+      ctx.arc(cx + s.head.x * k, cy + s.head.y * k, s === world.player ? 3 : 2, 0, TAU);
+      ctx.fillStyle = s === world.player ? '#39ff88' : `hsl(${s.hue} 80% 60%)`;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  let renderLast = 0;
+  let lbLast = 0;
+
+  function render(now) {
+    syncCanvasSize();
+    const dt = renderLast ? Math.min(0.1, (now - renderLast) / 1000) : 0.016;
+    renderLast = now;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, viewW, viewH);
+    if (!world) return;
+
+    const p = world.player;
+    const baseScale = Math.min(viewW, viewH) / 760;
+    const targetScale = baseScale * zoomForMass(p.mass);
+    const k = 1 - Math.exp(-8 * dt);
+
+    if (!cam.init) {
+      cam.x = p.head.x;
+      cam.y = p.head.y;
+      cam.scale = targetScale;
+      cam.init = true;
+    } else {
+      cam.x += (p.head.x - cam.x) * k;
+      cam.y += (p.head.y - cam.y) * k;
+      cam.scale += (targetScale - cam.scale) * k;
+    }
+
+    // نطاق الرؤية بالوحدات العالمية
+    const halfW = viewW / 2 / cam.scale;
+    const halfH = viewH / 2 / cam.scale;
+    view.minX = cam.x - halfW;
+    view.maxX = cam.x + halfW;
+    view.minY = cam.y - halfH;
+    view.maxY = cam.y + halfH;
+
+    ctx.save();
+    ctx.translate(viewW / 2, viewH / 2);
+    ctx.scale(cam.scale, cam.scale);
+    ctx.translate(-cam.x, -cam.y);
+
+    drawArena();
+    drawFood();
+    for (const s of world.snakes) {
+      if (s !== world.player) drawSnake(s);
+    }
+    drawSnake(world.player);
+
+    ctx.restore();
+    drawMinimap();
+
+    // تحديث الواجهة
+    massEl.textContent = String(Math.round(p.mass));
+    lengthEl.textContent = String(Math.ceil(lengthFromMass(p.mass) / CONFIG.bodySpacing));
+    bestEl.textContent = String(Math.floor(bestMass));
+
+    if (now - lbLast > 200 && (state === 'playing' || state === 'paused')) {
+      lbLast = now;
+      buildLeaderboard();
+    }
+  }
+
+  function buildLeaderboard() {
+    const list = sortLeaderboard(world.snakes).slice(0, 10);
+    let html = '<div class="lb-title">المتصدرون · Leaders</div>';
+    list.forEach((s, i) => {
+      html += '<div class="lb-row' + (s === world.player ? ' me' : '') + '">' +
+        '<span class="lb-rank">' + (i + 1) + '</span>' +
+        '<span class="lb-name">' + s.name + '</span>' +
+        '<span class="lb-mass">' + Math.round(s.mass) + '</span></div>';
+    });
+    leaderboardEl.innerHTML = html;
+  }
+
+  /* ═════════════════ 15) الشاشات المتراكبة ═════════════════ */
+  function showOverlay(markup) {
+    overlay.innerHTML = markup;
+    overlay.classList.remove('hidden');
+  }
+
+  function hideOverlay() {
+    overlay.classList.add('hidden');
+    overlay.innerHTML = '';
+  }
+
+  function skinButtons() {
+    return SKIN_HUES.map(h =>
+      '<button type="button" class="skin' + (h === settings.hue ? ' selected' : '') + '" data-hue="' + h +
+      '" style="--h:' + h + '" aria-label="لون ' + h + '"></button>').join('');
+  }
+
+  function showStart() {
+    const best = bestMass > 0
+      ? '<p class="sub">أفضل كتلة · Best mass: ' + Math.floor(bestMass) + '</p>'
+      : '';
+    showOverlay(
+      '<div class="panel">' +
+        '<h1><span class="en">SNAKE.IO</span></h1>' +
+        '<p class="sub">كل الطعام لتكبر، وتجنّب الحد وأجسام الثعابين الأخرى.<br>' +
+        '<span class="en">Eat food, grow, and avoid the border and other snakes.</span></p>' +
+        '<div class="skins" role="group" aria-label="اختيار اللون">' + skinButtons() + '</div>' +
+        '<label class="bots-toggle"><input type="checkbox" id="botsToggle"' + (settings.bots ? ' checked' : '') +
+        '> <span>منافسون آليون · Bots</span></label>' +
+        '<button type="button" class="btn" data-action="start">ابدأ اللعب <span class="en">Play</span></button>' +
+        '<p class="keys">فأرة للاتجاه · زر الماوس/مسافة للـ Boost · Esc إيقاف</p>' +
+        best +
+      '</div>'
+    );
+  }
+
+  function showPause() {
+    showOverlay(
+      '<div class="panel">' +
+        '<h2>إيقاف مؤقت <span class="en">PAUSED</span></h2>' +
+        '<p class="sub">اضغط Esc أو الزر للمتابعة<br><span class="en">Press Esc or Resume to continue.</span></p>' +
+        '<button type="button" class="btn" data-action="resume">متابعة <span class="en">Resume</span></button>' +
+      '</div>'
+    );
+  }
+
+  function showGameOver(rank, total) {
+    const m = Math.round(world.player.mass);
+    showOverlay(
+      '<div class="panel">' +
+        '<h2 class="danger">انتهت اللعبة <span class="en">GAME OVER</span></h2>' +
+        '<p class="final">الكتلة · Mass: <strong>' + m + '</strong></p>' +
+        '<p class="sub">المركز · Rank: ' + rank + ' / ' + total + ' &nbsp;·&nbsp; الأفضل · Best: ' + Math.floor(bestMass) + '</p>' +
+        '<button type="button" class="btn" data-action="restart">إعادة اللعب <span class="en">Play again</span></button>' +
+      '</div>'
+    );
+  }
+
+  /* ═════════════════ 16) تدفق اللعبة ═════════════════ */
+  function startGame() {
+    ensureAudio();
+    world = createWorld(settings.bots);
+    cam.init = false;
+    input.boost = false;
+    state = 'playing';
+    hideOverlay();
+    leaderboardEl.classList.add('visible');
+    lbLast = 0;
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      input.boost = false;
+      showPause();
+    } else if (state === 'paused') {
+      state = 'playing';
+      hideOverlay();
+    }
+  }
+
+  function onPlayerDeath(w, s) {
+    const others = w.snakes.filter(o => o.alive && o !== s);
+    const rank = 1 + others.filter(o => o.mass > s.mass).length;
+    const total = others.length + 1;
+    if (s.mass > bestMass) {
+      bestMass = Math.floor(s.mass);
+      saveBest(bestMass);
+    }
+    state = 'dead';
+    input.boost = false;
+    leaderboardEl.classList.remove('visible');
+    sfx('die');
+    showGameOver(rank, total);
+  }
+
+  // تحديث اتجاه اللاعب حسب المدخلات الحالية
+  function updatePlayerInput() {
+    const p = world.player;
+    if (!p.alive) return;
+    if (input.aim === 'pointer' && input.hasPointer) {
+      const sx = viewW / 2 + (p.head.x - cam.x) * cam.scale;
+      const sy = viewH / 2 + (p.head.y - cam.y) * cam.scale;
+      p.targetAngle = Math.atan2(input.pointer.y - sy, input.pointer.x - sx);
+    }
+    p.boosting = input.boost;
+  }
+
+  /* ═════════════════ 17) حلقة اللعب ═════════════════ */
+  const FIXED = 1 / 60;
+  let last = 0;
+  let acc = 0;
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!last) last = now;
+    const dtMs = Math.min(100, Math.max(0, now - last));
+    last = now;
+
+    if (state === 'playing' && world) {
+      updatePlayerInput();
+      acc += dtMs / 1000;
+      let guard = 0;
+      while (acc >= FIXED && guard < 6 && state === 'playing') {
+        stepWorld(world, FIXED);
+        acc -= FIXED;
+        guard++;
+      }
+    } else {
+      acc = 0;
+    }
+
+    render(now);
+  }
+
+  /* ═════════════════ 18) المدخلات ═════════════════ */
+  const KEY_DIRS = {
+    ArrowUp: -Math.PI / 2, KeyW: -Math.PI / 2,
+    ArrowDown: Math.PI / 2, KeyS: Math.PI / 2,
+    ArrowLeft: Math.PI, KeyA: Math.PI,
+    ArrowRight: 0, KeyD: 0
+  };
+
+  window.addEventListener('keydown', (e) => {
+    const dir = KEY_DIRS[e.code];
+    if (dir !== undefined) {
+      e.preventDefault();
+      if (state === 'playing' && world.player.alive) {
+        world.player.targetAngle = dir;
+        input.aim = 'keys';
+      }
+      return;
+    }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      ensureAudio();
+      if (state === 'playing') input.boost = true;
+    } else if (e.code === 'Escape' || e.code === 'KeyP') {
+      e.preventDefault();
+      if (state === 'playing' || state === 'paused') togglePause();
+    } else if (e.code === 'Enter') {
+      e.preventDefault();
+      if (state === 'menu' || state === 'dead') startGame();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') input.boost = false;
+  });
+
+  window.addEventListener('blur', () => { input.boost = false; });
+
+  // الفأرة: الاتجاه نحو المؤشر والضغط للـ Boost
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const rect = canvas.getBoundingClientRect();
+    input.pointer.x = e.clientX - rect.left;
+    input.pointer.y = e.clientY - rect.top;
+    input.hasPointer = true;
+    input.aim = 'pointer';
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    ensureAudio();
+    input.boost = true;
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'mouse') input.boost = false;
+  });
+
+  // عصا التحكم اللمسية
+  const JOY_R = 44;
+  let joyId = null;
+
+  function setJoystick(e) {
+    const rect = joystickEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const d = Math.hypot(dx, dy);
+    const limited = Math.min(d, JOY_R);
+    if (d > 0) { dx = dx / d * limited; dy = dy / d * limited; }
+    knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+    if (d > 8 && world && world.player.alive && state === 'playing') {
+      world.player.targetAngle = Math.atan2(dy, dx);
+      input.aim = 'joystick';
+    }
+  }
+
+  if (joystickEl) {
+    joystickEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      ensureAudio();
+      joyId = e.pointerId;
+      joystickEl.setPointerCapture(e.pointerId);
+      setJoystick(e);
+    });
+    joystickEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId === joyId) setJoystick(e);
+    });
+    const endJoy = (e) => {
+      if (e.pointerId !== joyId) return;
+      joyId = null;
+      knobEl.style.transform = '';
+    };
+    joystickEl.addEventListener('pointerup', endJoy);
+    joystickEl.addEventListener('pointercancel', endJoy);
+  }
+
+  // زر Boost اللمسي
+  if (boostEl) {
+    boostEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      ensureAudio();
+      input.boost = true;
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => {
+      boostEl.addEventListener(ev, () => { input.boost = false; });
+    });
+  }
+
+  // أزرار الشاشات المتراكبة
+  overlay.addEventListener('click', (e) => {
+    const skin = e.target.closest('[data-hue]');
+    if (skin) {
+      settings.hue = Number(skin.dataset.hue);
+      overlay.querySelectorAll('[data-hue]').forEach(b => b.classList.toggle('selected', b === skin));
+      ensureAudio();
+      return;
+    }
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    ensureAudio();
+    if (btn.dataset.action === 'start' || btn.dataset.action === 'restart') startGame();
+    else if (btn.dataset.action === 'resume') togglePause();
+  });
+
+  overlay.addEventListener('change', (e) => {
+    if (e.target.id === 'botsToggle') settings.bots = e.target.checked;
+  });
+
+  // إيقاف تلقائي عند مغادرة التبويب
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state === 'playing') togglePause();
+  });
+
+  /* ═════════════════ 19) الاختبارات — من Console: runTests() ═════════════════ */
+  function runTests() {
+    const results = [];
+    const test = (name, fn) => {
+      try { fn(); results.push({ name, result: 'PASS' }); }
+      catch (err) { results.push({ name, result: 'FAIL', error: err.message }); }
+    };
+    const assert = (cond, msg) => { if (!cond) throw new Error(msg || 'فشل الشرط'); };
+    const eq = (a, b, msg) => {
+      if (a !== b) throw new Error(`${msg || 'قيمة غير متوقعة'}: expected ${b}, got ${a}`);
+    };
+    const round4 = v => Math.round(v * 10000) / 10000;
+
+    test('الدوران لا يتجاوز الحد الأقصى ويصل للهدف', () => {
+      eq(round4(turnTowards(0, Math.PI / 2, 0.1)), 0.1);
+      eq(round4(turnTowards(0, 0.05, 0.1)), 0.05);
+      eq(round4(turnTowards(0, -Math.PI / 2, 0.1)), -0.1);
+    });
+
+    test('الدوران يعبر ±π بشكل صحيح', () => {
+      const from = 3.0;
+      const to = -3.0;
+      const out = turnTowards(from, to, 0.2);
+      assert(Math.abs(angleDiff(out, to)) < Math.abs(angleDiff(from, to)), 'لم يقترب من الهدف');
+      eq(round4(Math.abs(wrapAngle(Math.PI * 3))), round4(Math.PI));
+    });
+
+    test('الطول والسمك يزدادان مع الكتلة', () => {
+      assert(lengthFromMass(50) > lengthFromMass(10), 'الطول');
+      assert(radiusFromMass(50) > radiusFromMass(10), 'السمك');
+      eq(radiusFromMass(100000), CONFIG.maxRadius);
+    });
+
+    test('التصادم الدائري', () => {
+      assert(circleHit(0, 0, 5, 8, 0, 5), 'يجب أن يتقاطعا');
+      assert(!circleHit(0, 0, 5, 11, 0, 5), 'يجب ألا يتقاطعا');
+    });
+
+    test('الحد الدائري', () => {
+      assert(boundaryHit(100, 0, 5, 100), 'خارج الحد');
+      assert(!boundaryHit(90, 0, 5, 100), 'داخل الحد');
+    });
+
+    test('Boost يستهلك الكتلة ويتوقف عند الحد الأدنى', () => {
+      assert(drainMass(100, 1) < 100, 'لم تُستهلك الكتلة');
+      eq(drainMass(CONFIG.boostMinMass + 1, 1), CONFIG.boostMinMass);
+      assert(!canBoost(CONFIG.boostMinMass), 'لا Boost عند الحد');
+      assert(canBoost(CONFIG.boostMinMass + 1), 'Boost متاح فوق الحد');
+    });
+
+    test('أكل الطعام يزيد الكتلة بقيمته', () => {
+      const s = { mass: 10 };
+      feedSnake(s, { value: 5 });
+      eq(s.mass, 15);
+    });
+
+    test('تحويل الموت إلى طعام بحدود معقولة', () => {
+      const big = massToFoodPellets(1000);
+      assert(big.count <= 60 && big.value <= 8 && big.value >= 1, 'حدود الكتلة الكبيرة');
+      const small = massToFoodPellets(12);
+      assert(small.count >= 5 && small.value >= 1, 'حدود الكتلة الصغيرة');
+    });
+
+    test('ترتيب لوحة المتصدرين', () => {
+      const list = sortLeaderboard([
+        { name: 'a', mass: 5, alive: true },
+        { name: 'b', mass: 50, alive: true },
+        { name: 'c', mass: 500, alive: false }
+      ]);
+      eq(list.length, 2);
+      eq(list[0].name, 'b');
+    });
+
+    test('Spatial Hash يسترجع النقاط الصحيحة دون خطأ', () => {
+      const h = createSpatialHash(50);
+      [{ x: 0, y: 0, id: 1 }, { x: 200, y: 0, id: 2 }, { x: 10, y: 10, id: 3 }]
+        .forEach(it => h.insert(it.x, it.y, it));
+      const ids = h.query(5, 5, 40).map(i => i.id).sort((a, b) => a - b);
+      eq(JSON.stringify(ids), JSON.stringify([1, 3]));
+    });
+
+    test('التكبير يتصاغر مع الكتلة داخل الحدود', () => {
+      eq(zoomForMass(CONFIG.startMass), 1);
+      assert(zoomForMass(500) < zoomForMass(50), 'لم يتصاغر');
+      assert(zoomForMass(1e9) >= 0.45, 'تجاوز الحد الأدنى');
+    });
+
+    test('التخزين الآمن يعمل', () => {
+      storage.set('__snakeio_test__', 'ok');
+      eq(storage.get('__snakeio_test__'), 'ok');
+      storage.remove('__snakeio_test__');
+    });
+
+    const passed = results.filter(r => r.result === 'PASS').length;
+    console.group(`%c Snake.io tests: ${passed}/${results.length} passed`, 'color:#39ff88;font-weight:bold');
+    results.forEach(r => {
+      const style = r.result === 'PASS' ? 'color:#39ff88' : 'color:#ff4d5e';
+      console.log(`%c${r.result} %c${r.name}${r.error ? ' → ' + r.error : ''}`, style, 'color:inherit');
+    });
+    console.groupEnd();
+    console.table(results);
+    return results;
+  }
+  window.runTests = runTests;
+
+  /* ═════════════════ 20) التشغيل ═════════════════ */
+  world = createWorld(settings.bots);
+  showStart();
+  requestAnimationFrame(frame);
+
+  // أدوات تصحيح من Console
+  window.SnakeGame = {
+    getState: () => state,
+    getWorld: () => world,
+    config: CONFIG,
+    stepWorld,
+    turnTowards,
+    lengthFromMass,
+    radiusFromMass
+  };
+})();
+</script>
+</body>
+</html>
