@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Gamepad2, Search, X, UserRound, LogIn } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Gamepad2, Search, X, UserRound, LogIn, Shuffle, Clock } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'
 import { db } from '../lib/db'
 import { HERO_IMG, STATUS_META, SITE_ID, mergeSite, gameCover, gameText } from '../site'
@@ -17,7 +17,9 @@ import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
 import { useHiddenGames, useGameLibrary } from '../hooks/useGameStatus'
 
-const CATS = ['all', '3d', 'race', 'build', 'farm', 'fight', 'space']
+const CATS = ['all', '3d', 'race', 'build', 'farm', 'fight', 'space', 'quiz']
+/** الوسوم التي لها اسم في القاموس — تُستخدم لشارة التصنيف على البطاقة */
+const LABELED_TAGS = ['race', 'build', 'farm', 'fight', 'space', 'quiz']
 
 /** كلمات مفتاحية للتصنيف داخل ألعاب المجتمع (وسومها حرة) */
 const CAT_WORDS = {
@@ -27,6 +29,17 @@ const CAT_WORDS = {
   farm: ['farm', 'crop', 'مزرعة', 'زراع'],
   fight: ['fight', 'battle', 'arena', 'brawl', 'قتال', 'ساحة'],
   space: ['space', 'star', 'galaxy', 'rocket', 'فضاء', 'نجوم'],
+  quiz: ['quiz', 'trivia', 'flag', 'flags', 'أعلام', 'معلومات', 'اختبار'],
+}
+
+const RECENT_KEY = 'king:recent'
+function readRecent() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]')
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
 }
 
 function communityMatches(game, cat) {
@@ -79,6 +92,7 @@ function CommunityCard({ game, best, t }) {
 
 export default function HomePage() {
   const { t, lang } = useI18n()
+  const navigate = useNavigate()
   const { data } = useLiveShared('site')
   const { data: lib, loading: libLoading } = useLiveShared('library', { order: '-publishedAt' })
   const { rows: board } = useLeaderboard(null, 200)
@@ -97,6 +111,7 @@ export default function HomePage() {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('all')
   const [sort, setSort] = useState('new')
+  const [recentKeys] = useState(readRecent)
 
   const handleSortChange = useCallback((newSort) => {
     setSort(newSort)
@@ -178,6 +193,53 @@ export default function HomePage() {
     return list
   }, [community, cat, query, sort, globalBest])
 
+  /** إجمالي مرات اللعب لكل الألعاب الظاهرة */
+  const totalPlays = useMemo(() => {
+    let n = 0
+    for (const g of library) if (!hidden.has(g.key)) n += Number(playsMap[g.key]) || 0
+    for (const g of community) n += Number(g.plays) || 0
+    return n
+  }, [library, hidden, playsMap, community])
+
+  /** عدد الألعاب في كل تصنيف — يظهر بجانب اسم التصنيف */
+  const catCounts = useMemo(() => {
+    const counts = { all: 0 }
+    for (const c of CATS) counts[c] = 0
+    for (const g of library) {
+      if (hidden.has(g.key)) continue
+      counts.all++
+      for (const c of CATS) if (c !== 'all' && (g.tags || []).includes(c)) counts[c]++
+    }
+    for (const g of community) {
+      counts.all++
+      for (const c of CATS) if (c !== 'all' && communityMatches(g, c)) counts[c]++
+    }
+    return counts
+  }, [library, community, hidden])
+
+  /** آخر الألعاب التي فتحها اللاعب على هذا الجهاز */
+  const recent = useMemo(() => {
+    const out = []
+    for (const k of recentKeys) {
+      if (k.startsWith('g:')) {
+        const g = community.find((x) => x.id === k.slice(2))
+        if (g) out.push({ to: '/game/' + g.id, title: g.name, cover: g.cover, emoji: '🎮' })
+      } else {
+        if (hidden.has(k)) continue
+        const g = library.find((x) => x.key === k)
+        if (g) out.push({ to: g.to, title: gtext(g, 'title'), cover: gameCover(g.key), emoji: g.emoji })
+      }
+    }
+    return out
+  }, [recentKeys, library, community, hidden, gtext])
+
+  const playRandom = () => {
+    const pool = [...builtins.map((g) => g.to), ...communityList.map((g) => '/game/' + g.id)]
+    if (!pool.length) return
+    navigate(pool[Math.floor(Math.random() * pool.length)])
+  }
+
+  const visibleGames = library.filter((g) => !hidden.has(g.key)).length + community.length
   const filtering = Boolean(query) || cat !== 'all'
   const noResults = builtins.length === 0 && communityList.length === 0
 
@@ -268,6 +330,13 @@ export default function HomePage() {
                   {t('lb.title')}
                 </button>
               )}
+              <button
+                onClick={playRandom}
+                className="inline-flex items-center gap-2 rounded-2xl border border-cyan-300/30 bg-cyan-400/10 px-4 py-3 text-sm text-cyan-100 transition hover:bg-cyan-400/20"
+              >
+                <Shuffle className="h-4 w-4" />
+                {t('home.random')}
+              </button>
               <Link
                 to="/dev"
                 className="inline-flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400 hover:text-[#20160a]"
@@ -277,12 +346,60 @@ export default function HomePage() {
               </Link>
             </div>
 
-            <div className={`mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[11px] ${status.text}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${status.dot} shimmy`} />
-              {t('status.' + (STATUS_META[site.status] ? site.status : 'online'))}
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <div className={`inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[11px] ${status.text}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${status.dot} shimmy`} />
+                {t('status.' + (STATUS_META[site.status] ? site.status : 'online'))}
+              </div>
+              <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[11px] text-white/65">
+                🎮 {t('home.stats.games', { n: visibleGames })}
+              </span>
+              <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[11px] text-white/65">
+                🔥 {t('home.stats.plays', { n: totalPlays })}
+              </span>
+              <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[11px] text-white/65">
+                🚀 {t('home.stats.community', { n: community.length })}
+              </span>
             </div>
           </div>
         </section>
+
+        {/* تابع اللعب: آخر الألعاب المفتوحة على هذا الجهاز */}
+        {recent.length > 0 && (
+          <section className="mt-8">
+            <div className="mb-3 flex items-center gap-2">
+              <Clock className="h-4 w-4 text-amber-300" />
+              <h2 className="font-display text-xl text-white/95 md:text-2xl">{t('home.recent.title')}</h2>
+            </div>
+            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+              {recent.map((g) => (
+                <Link
+                  key={g.to}
+                  to={g.to}
+                  className="panel group flex w-44 shrink-0 flex-col overflow-hidden rounded-2xl transition duration-300 hover:-translate-y-0.5 hover:border-amber-400/40"
+                >
+                  <div className="relative aspect-[16/9] overflow-hidden bg-[#05161d]">
+                    {g.cover && (
+                      <img
+                        src={g.cover}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                    )}
+                    <span className="absolute start-2 top-2 grid h-7 w-7 place-items-center rounded-lg border border-white/15 bg-black/55 text-sm backdrop-blur">
+                      {g.emoji}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 px-3 py-2">
+                    <span className="truncate text-[13px] font-bold text-white/90">{g.title}</span>
+                    <Play className="h-3.5 w-3.5 shrink-0 text-amber-300" fill="currentColor" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* مكتبة الألعاب */}
         <section id="games" className="mt-8 scroll-mt-24">
@@ -293,7 +410,7 @@ export default function HomePage() {
             </div>
             <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-white/55 sm:flex">
               <Layers className="h-3.5 w-3.5" />
-              {t('home.gamesCount', { n: library.filter((g) => !hidden.has(g.key)).length + community.length })}
+              {t('home.gamesCount', { n: visibleGames })}
             </span>
           </div>
 
@@ -350,6 +467,7 @@ export default function HomePage() {
                   }`}
                 >
                   {c === 'all' ? t('lib.all') : t('lib.cat.' + c)}
+                  <span className="ms-1.5 text-[10px] opacity-60">{catCounts[c] || 0}</span>
                 </button>
               ))}
               {filtering && (
@@ -396,7 +514,7 @@ export default function HomePage() {
                         {g.emoji}
                       </span>
                       <span className="absolute end-3 top-3 rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] text-white/80 backdrop-blur">
-                        {t('lib.cat.' + (g.tags.find((x) => x !== '3d') || '3d'))}
+                        {t('lib.cat.' + ((g.tags || []).find((x) => LABELED_TAGS.includes(x)) || '3d'))}
                       </span>
                     </div>
                     <div className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${g.accent} opacity-40`} />

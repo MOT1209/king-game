@@ -70,6 +70,20 @@ function Shell() {
     if (m && hidden.has(m[1])) navigate('/', { replace: true })
   }, [pathname, hidden, navigate])
 
+  // آخر الألعاب المفتوحة — تُعرض في صف «تابع اللعب» بالصفحة الرئيسية
+  useEffect(() => {
+    const m = /^\/(?:play|g)\/([a-z0-9-]+)$/.exec(pathname)
+    if (!m) return
+    const key = pathname.startsWith('/g/') ? 'g:' + m[1] : m[1]
+    try {
+      const prev = JSON.parse(localStorage.getItem('king:recent') || '[]')
+      const list = [key, ...(Array.isArray(prev) ? prev.filter((x) => x !== key) : [])].slice(0, 6)
+      localStorage.setItem('king:recent', JSON.stringify(list))
+    } catch {
+      /* التخزين قد يكون معطلاً */
+    }
+  }, [pathname])
+
   // عدّاد مرات اللعب للألعاب المدمجة — مرة واحدة لكل فتح لصفحة لعبة
   const counted = useRef('')
   useEffect(() => {
