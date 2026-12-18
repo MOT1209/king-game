@@ -4,6 +4,8 @@ import { ArrowRight, Loader2, Maximize2, ExternalLink, RotateCcw } from 'lucide-
 import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { gameTitleIn } from '../site'
+import { db } from '../lib/db'
+import { submitScore, ensurePlayerName, MAX_SCORE } from '../hooks/useLeaderboard'
 
 const MODES = ['survival', 'creative']
 const DIFFICULTIES = ['peaceful', 'easy', 'normal', 'hard']
@@ -23,6 +25,7 @@ export default function GameMine() {
   const [mode, setMode] = useState('survival')
   const [difficulty, setDifficulty] = useState('normal')
   const [nonce, setNonce] = useState(0)
+  const [flash, setFlash] = useState('')
 
   usePageMeta({
     title: `${title} | King Game`,
@@ -49,13 +52,31 @@ export default function GameMine() {
     return () => window.clearTimeout(timer)
   }, [src])
 
-  // جسر King Craft: اللعبة تنادي ready/error داخل الإطار، فنعرف النتيجة فورًا.
+  // جسر King Craft: اللعبة تنادي ready/error داخل الإطار، وترسل النقاط عند الموت.
   useEffect(() => {
     const onMessage = (e) => {
       const frame = frameRef.current
       if (!frame || e.source !== frame.contentWindow) return
       const d = e.data
       if (!d || d.source !== 'kingcraft') return
+      if (d.channel === 'king' && (d.type === 'gameover' || d.type === 'score')) {
+        const n = Math.round(Number(d.score) || 0)
+        if (!Number.isFinite(n) || n <= 0 || n > MAX_SCORE) return
+        void (async () => {
+          try {
+            const prev = await db.get('scores', gkey).catch(() => null)
+            const prevBest = Number(prev && prev.best) || 0
+            if (n <= prevBest) return
+            const name = ensurePlayerName()
+            await db.upsert('scores', { game: gkey, name, best: n }, gkey)
+            await submitScore(gkey, n, name)
+            setFlash(t('play.scoreSaved'))
+          } catch {
+            /* ignore */
+          }
+        })()
+        return
+      }
       if (d.type === 'ready') {
         fatalRef.current = false
         setReady(true)
@@ -68,7 +89,13 @@ export default function GameMine() {
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [])
+  }, [gkey, t])
+
+  useEffect(() => {
+    if (!flash) return
+    const timer = setTimeout(() => setFlash(''), 2600)
+    return () => clearTimeout(timer)
+  }, [flash])
 
   // إعدادات العالم تُقرأ من الرابط أيضًا، والرسالة تُبقي القناة مفتوحة للتوسّع لاحقًا.
   const sendInit = useCallback(() => {
@@ -183,6 +210,12 @@ export default function GameMine() {
           </button>
         </div>
       </header>
+
+      {flash && (
+        <div className="pointer-events-none absolute inset-x-4 bottom-6 z-20 mx-auto max-w-xs rounded-2xl border border-amber-400/30 bg-[#0A2A34]/95 px-4 py-2.5 text-center text-[12px] text-amber-100 shadow-2xl">
+          {flash}
+        </div>
+      )}
 
       {(!ready || failed) && (
         <div className="fixed inset-0 z-10 grid place-items-center bg-[#0b0f14]">
