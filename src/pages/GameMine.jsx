@@ -132,41 +132,24 @@ export default function GameMine() {
   }
 
   return (
-    <div ref={wrapRef} className="fixed inset-0 overflow-hidden bg-[#0b0f14]">
-      <iframe
-        key={src}
-        ref={frameRef}
-        title={title}
-        src={src}
-        onLoad={() => {
-          if (!fatalRef.current) {
-            setReady(true)
-            setFailed(false)
-          }
-          sendInit()
-        }}
-        onError={() => setFailed(true)}
-        allow="fullscreen; pointer-lock; autoplay"
-        allowFullScreen
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
-      />
-
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 pt-[calc(env(safe-area-inset-top,0px)_+_0.5rem)]">
+    <div ref={wrapRef} className="fixed inset-0 flex flex-col overflow-hidden bg-[#0b0f14]">
+      {/* الشريط في مسار الصفحة فوق الإطار، لا يغطي أي زر داخل اللعبة */}
+      <header className="relative z-20 flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#082731] px-2 py-1.5 pt-[calc(env(safe-area-inset-top,0px)_+_0.375rem)]">
         <Link
           to="/"
-          className="pointer-events-auto grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-black/55 text-white/85 backdrop-blur transition hover:bg-black/75"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-black/45 text-white/85 transition hover:bg-black/70"
           aria-label={t('mine.back')}
         >
           <ArrowRight className="h-4 w-4 ltr:rotate-180" />
         </Link>
-        <div className="pointer-events-auto flex flex-col items-center gap-1">
-          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/55 p-1 backdrop-blur">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1">
+          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/40 p-1">
             {MODES.map((m) => (
               <button
                 key={m}
                 onClick={() => switchWorld(m, 'mode')}
                 aria-pressed={mode === m}
-                className={`rounded-lg px-3 py-1.5 text-[12px] font-bold transition ${
+                className={`rounded-lg px-2.5 py-1 text-[12px] font-bold transition ${
                   mode === m ? 'bg-emerald-400/25 text-emerald-100' : 'text-white/55 hover:text-white/85'
                 }`}
               >
@@ -175,7 +158,7 @@ export default function GameMine() {
             ))}
           </div>
           {mode === 'survival' && (
-            <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/55 p-1 backdrop-blur">
+            <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/40 p-1">
               {DIFFICULTIES.map((d) => (
                 <button
                   key={d}
@@ -191,19 +174,19 @@ export default function GameMine() {
             </div>
           )}
         </div>
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <a
             href={src}
             target="_blank"
             rel="noreferrer"
-            className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-black/55 text-white/85 backdrop-blur transition hover:bg-black/75"
+            className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-black/45 text-white/85 transition hover:bg-black/70"
             aria-label={t('mine.openNew')}
           >
             <ExternalLink className="h-4 w-4" />
           </a>
           <button
             onClick={goFull}
-            className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-black/55 text-white/85 backdrop-blur transition hover:bg-black/75"
+            className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-black/45 text-white/85 transition hover:bg-black/70"
             aria-label={t('mine.fullscreen')}
           >
             <Maximize2 className="h-4 w-4" />
@@ -211,14 +194,33 @@ export default function GameMine() {
         </div>
       </header>
 
-      {flash && (
-        <div className="pointer-events-none absolute inset-x-4 bottom-6 z-20 mx-auto max-w-xs rounded-2xl border border-amber-400/30 bg-[#0A2A34]/95 px-4 py-2.5 text-center text-[12px] text-amber-100 shadow-2xl">
-          {flash}
-        </div>
-      )}
+      <div className="relative min-h-0 flex-1">
+        <iframe
+          key={src}
+          ref={frameRef}
+          title={title}
+          src={src}
+          onLoad={() => {
+            if (!fatalRef.current) {
+              setReady(true)
+              setFailed(false)
+            }
+            sendInit()
+          }}
+          onError={() => setFailed(true)}
+          allow="fullscreen; pointer-lock; autoplay"
+          allowFullScreen
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
+        />
 
-      {(!ready || failed) && (
-        <div className="fixed inset-0 z-10 grid place-items-center bg-[#0b0f14]">
+        {flash && (
+          <div className="pointer-events-none absolute inset-x-4 bottom-6 z-20 mx-auto max-w-xs rounded-2xl border border-amber-400/30 bg-[#0A2A34]/95 px-4 py-2.5 text-center text-[12px] text-amber-100 shadow-2xl">
+            {flash}
+          </div>
+        )}
+
+        {(!ready || failed) && (
+          <div className="absolute inset-0 z-10 grid place-items-center bg-[#0b0f14]">
           <div className="flex max-w-xs flex-col items-center gap-3 px-6 text-center text-white/70">
             {!failed ? (
               <>
@@ -240,7 +242,8 @@ export default function GameMine() {
             )}
           </div>
         </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }
