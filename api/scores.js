@@ -17,6 +17,8 @@ const LIMITS = {
   arena: { perSec: 1500, max: 1000000 },
   star: { perSec: 1500, max: 1000000 },
   'moto-daily': { perSec: 1500, max: 1000000 },
+  // كينغ تيريتوري: النقاط = نسبة الأرض × 10 + قتلات × 20 (جولة عادية أقل من 1500).
+  paper2: { perSec: 50, max: 100000 },
 }
 // Developer games score in their own way: a looser rate, the same absolute cap.
 const COMMUNITY_LIMIT = { perSec: 5000, max: 1000000 }
