@@ -1,5 +1,5 @@
 /* Guess the Flag — service worker: app-shell cache + flag image cache */
-const CACHE = 'guess-flag-v1';
+const CACHE = 'guess-flag-v2';
 const SHELL = [
   '.', './index.html', './style.css', './game.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'

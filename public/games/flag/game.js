@@ -578,6 +578,13 @@ function endGame() {
   }
   const msg = $('shareMsg');
   if (msg) msg.textContent = '';
+
+  // إبلاغ صفحة King Game بالنتيجة: النقاط = الإجابات الصحيحة × 10
+  try {
+    if (window.parent && window.parent !== window && gameState.score > 0) {
+      window.parent.postMessage({ channel: 'king', type: 'gameover', score: gameState.score * 10 }, window.location.origin);
+    }
+  } catch (err) { /* ignore */ }
 }
 function restartGame() {
   if (gameState.mode === 'daily') startDaily();

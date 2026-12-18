@@ -1274,6 +1274,13 @@
       bestMass = Math.floor(s.mass);
       saveBest(bestMass);
     }
+    // إبلاغ صفحة King Game بالنتيجة (تعمل فقط داخل إطار الموقع)
+    try {
+      if (window.parent && window.parent !== window) {
+        const score = Math.floor(s.mass);
+        if (score > 0) window.parent.postMessage({ channel: 'king', type: 'gameover', score: score }, window.location.origin);
+      }
+    } catch (err) { /* تجاهل */ }
     state = 'dead';
     input.boost = false;
     leaderboardEl.classList.remove('visible');
