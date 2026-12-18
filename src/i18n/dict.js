@@ -71,6 +71,10 @@ const ar = {
   'game.snake.tag': 'أركيد',
   'game.snake.hint': 'اجمع · كبّر · تفادَ',
 
+  'game.flag.sub': 'يظهر اسم الدولة وتختار علمها الصحيح من بين عدة أعلام، مع ثلاث درجات صعوبة وتلميحات وتحدي يومي.',
+  'game.flag.tag': 'معلومات',
+  'game.flag.hint': 'اعرف الدولة · اختر العلم',
+
   // ── الرئيسية ────────────────────────────────────────────
   'home.start': 'ابدأ اللعب',
   'home.platformSettings': 'إعدادات المنصة',
@@ -1251,6 +1255,10 @@ const de = {
   'game.snake.tag': 'Arcade',
   'game.snake.hint': 'Sammeln · Wachsen · Ausweichen',
 
+  'game.flag.sub': 'Ein Ländername erscheint und du wählst die richtige Flagge aus mehreren aus — mit drei Schwierigkeitsgraden, Hinweisen und täglicher Herausforderung.',
+  'game.flag.tag': 'Wissen',
+  'game.flag.hint': 'Land erkennen · Flagge wählen',
+
   'home.start': 'Spiel starten',
   'home.platformSettings': 'Plattform-Einstellungen',
   'home.library.title': 'Spielbibliothek',
@@ -2413,6 +2421,10 @@ const en = {
   'game.snake.sub': 'A fast snake in a circular arena: eat food to grow, race AI snakes, and boost to escape or cut them off.',
   'game.snake.tag': 'Arcade',
   'game.snake.hint': 'Eat · Grow · Dodge',
+
+  'game.flag.sub': 'A country name appears and you pick its correct flag from several options — with three difficulty levels, hints and a daily challenge.',
+  'game.flag.tag': 'Quiz',
+  'game.flag.hint': 'Spot the country · Pick the flag',
 
   'home.start': 'Start playing',
   'home.platformSettings': 'Platform settings',

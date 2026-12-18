@@ -70,6 +70,15 @@ export const GAME_CATALOG = [
     ensure: true,
     title: { ar: 'ثعبان الساحة', en: 'Snake.io Arena', de: 'Snake.io Arena' },
   },
+  {
+    id: 'flag',
+    to: '/play/flag',
+    tags: ['2d', 'quiz'],
+    emoji: '🚩',
+    // صفّها في public.games يُنشأ عند أول لعب
+    ensure: true,
+    title: { ar: 'تخمين الأعلام', en: 'Guess the Flag', de: 'Flaggen raten' },
+  },
 ]
 
 /** ألعاب قابلة للعب ليست بطاقات في المكتبة (طور داخل لعبة أخرى). */

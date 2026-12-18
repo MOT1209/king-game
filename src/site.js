@@ -21,7 +21,7 @@ export const HERO_IMG = `${import.meta.env.BASE_URL || '/'}games/hero.webp`
 export const MINER_IMG = '/icon-512.png'
 
 /** صور حقيقية من داخل كل لعبة (public/games) — تظهر أعلى بطاقة المكتبة */
-const COVER_FILE = { kingcraft: 'kingcraft.jpg', restaurant: 'restaurant.png', snake: 'snake.svg' }
+const COVER_FILE = { kingcraft: 'kingcraft.jpg', restaurant: 'restaurant.png', snake: 'snake.svg', flag: 'flag.svg' }
 export const gameCover = (key) =>
   `${import.meta.env.BASE_URL || '/'}games/${COVER_FILE[key] || `${key}.webp`}`
 
@@ -38,6 +38,7 @@ const GAME_ART = {
   star: { accent: 'from-sky-500/25 via-cyan-400/12 to-transparent', ring: 'group-hover:border-sky-400/60' },
   restaurant: { accent: 'from-orange-500/25 via-amber-400/12 to-transparent', ring: 'group-hover:border-orange-400/60' },
   snake: { accent: 'from-emerald-500/25 via-lime-400/12 to-transparent', ring: 'group-hover:border-emerald-400/60' },
+  flag: { accent: 'from-rose-500/25 via-amber-400/12 to-transparent', ring: 'group-hover:border-rose-400/60' },
 }
 const DEFAULT_ART = { accent: 'from-amber-400/22 via-cyan-500/10 to-transparent', ring: 'group-hover:border-amber-400/60' }
 export const gameArt = (key) => GAME_ART[key] || DEFAULT_ART
