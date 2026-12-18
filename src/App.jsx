@@ -14,6 +14,7 @@ const GameRestaurant = lazy(() => import('./pages/GameRestaurant'))
 const GameSnake = lazy(() => import('./pages/GameSnake'))
 const GameFlag = lazy(() => import('./pages/GameFlag'))
 const GamePaper2 = lazy(() => import('./pages/GamePaper2'))
+const GameBlockBlast = lazy(() => import('./pages/GameBlockBlast'))
 import Play from './pages/Play'
 import Dev from './pages/Dev'
 import Guide from './pages/Guide'
@@ -196,6 +197,7 @@ function Shell() {
           <Route path="/play/snake" element={<GameSnake />} />
           <Route path="/play/flag" element={<GameFlag />} />
           <Route path="/play/paper2" element={<GamePaper2 />} />
+          <Route path="/play/blockblast" element={<GameBlockBlast />} />
           <Route path="/g/:id" element={<Play />} />
           <Route path="*" element={<HomePage />} />
         </Routes>

@@ -17,9 +17,9 @@ import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
 import { useHiddenGames, useGameLibrary } from '../hooks/useGameStatus'
 
-const CATS = ['all', '3d', 'race', 'build', 'farm', 'fight', 'space', 'quiz']
+const CATS = ['all', '3d', 'race', 'build', 'farm', 'fight', 'space', 'quiz', 'puzzle']
 /** الوسوم التي لها اسم في القاموس — تُستخدم لشارة التصنيف على البطاقة */
-const LABELED_TAGS = ['race', 'build', 'farm', 'fight', 'space', 'quiz']
+const LABELED_TAGS = ['race', 'build', 'farm', 'fight', 'space', 'quiz', 'puzzle']
 
 /** كلمات مفتاحية للتصنيف داخل ألعاب المجتمع (وسومها حرة) */
 const CAT_WORDS = {
@@ -30,6 +30,7 @@ const CAT_WORDS = {
   fight: ['fight', 'battle', 'arena', 'brawl', 'قتال', 'ساحة'],
   space: ['space', 'star', 'galaxy', 'rocket', 'فضاء', 'نجوم'],
   quiz: ['quiz', 'trivia', 'flag', 'flags', 'أعلام', 'معلومات', 'اختبار'],
+  puzzle: ['puzzle', 'match', 'blocks', 'block', 'blast', 'ألغاز', 'بلوك'],
 }
 
 const RECENT_KEY = 'king:recent'

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0d1117">
+    <title>لعبة بلوك بلاست - Block Blast</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+    <link rel="stylesheet" href="assets/fonts/fonts.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <!-- ترويسة اللعبة والنتائج -->
+        <header class="game-header">
+            <div class="title-container">
+                <h1>BLOCK <span class="highlight">BLAST</span></h1>
+            </div>
+            <div class="scores-container">
+                <div class="score-box">
+                    <span class="score-label">النقاط</span>
+                    <span id="current-score" class="score-value" role="status" aria-live="polite" aria-atomic="true">0</span>
+                </div>
+                <div class="score-box high-score">
+                    <span class="score-label">أعلى نتيجة</span>
+                    <span id="high-score" class="score-value">0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- أدوات التحكم والكومبو -->
+        <div class="controls-bar">
+            <button id="sound-btn" class="icon-btn" type="button" aria-label="إيقاف الصوت" aria-pressed="true" title="تشغيل/إيقاف الصوت">
+                <span id="sound-icon" aria-hidden="true">🔊</span>
+            </button>
+            <button id="theme-btn" class="icon-btn" type="button" aria-label="تبديل المظهر: مظلم، فاتح، عالي التباين" title="تغيير الوضع">
+                <span aria-hidden="true">🌓</span>
+            </button>
+            <div id="combo-display" class="combo-badge hidden" role="status" aria-live="polite">
+                كومبو ×<span id="combo-count">1</span>
+            </div>
+            <button id="undo-btn" class="icon-btn" type="button" aria-label="تراجع عن آخر وضع" title="تراجع">
+                <span aria-hidden="true">↩️</span>
+            </button>
+            <button id="hint-btn" class="icon-btn" type="button" aria-label="إظهار تلميح بأفضل حركة" title="تلميح">
+                <span aria-hidden="true">💡</span>
+            </button>
+            <button id="stats-btn" class="icon-btn" type="button" aria-label="الإحصائيات والإعدادات" title="الإحصائيات والإعدادات">
+                <span aria-hidden="true">📊</span>
+            </button>
+            <span id="mode-badge" class="mode-badge hidden" aria-hidden="true"></span>
+            <button id="restart-btn" class="icon-btn" type="button" aria-label="بدء جولة جديدة" title="إعادة اللعب">
+                <span aria-hidden="true">🔄</span>
+            </button>
+        </div>
+
+        <!-- لوحة اللعب 8x8 -->
+        <main class="board-wrapper">
+            <div id="game-board" class="game-board" role="group" aria-label="لوحة اللعب، 8 صفوف و8 أعمدة" tabindex="0"></div>
+        </main>
+
+        <!-- منطقة اختيار القطع المتاحة -->
+        <footer class="pieces-tray-container">
+            <div id="pieces-tray" class="pieces-tray" role="group" aria-label="القطع المتاحة">
+                <div class="piece-slot" data-slot="0"></div>
+                <div class="piece-slot" data-slot="1"></div>
+                <div class="piece-slot" data-slot="2"></div>
+            </div>
+            <div class="tray-actions">
+                <p class="hint-text">اسحب القطعة بالفأرة أو الإصبع، أو اخترها بالأرقام 1-3 ثم حرّك بالأسهم واضغط Enter.</p>
+                <button id="reroll-btn" class="btn-small" type="button" aria-label="إعادة توليد القطع مرة واحدة" title="إعادة توليد القطع">🎲 توليد جديد (1)</button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- منطقة إعلانات قارئ الشاشة -->
+    <p id="a11y-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+
+    <!-- القائمة الرئيسية -->
+    <div id="main-menu" class="main-menu hidden" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+        <div class="menu-deco" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="menu-card">
+            <div class="menu-logo" aria-hidden="true">
+                <span class="logo-block logo-a"></span><span class="logo-block logo-b"></span><span class="logo-block logo-c"></span><span class="logo-block logo-d"></span>
+            </div>
+            <h1 id="menu-title" class="menu-title" tabindex="-1">BLOCK <span class="highlight">BLAST</span></h1>
+            <p class="menu-subtitle">لعبة بلوك بلاست — اسحب القطع، أكمل الخطوط، اصنع الكومبو</p>
+            <p class="menu-best">🏆 أعلى نتيجة: <span id="menu-best-score">0</span></p>
+
+            <div class="menu-actions">
+                <button id="continue-btn" class="btn-primary menu-primary" type="button"><span>▶ متابعة الجولة</span><small>أكمل من حيث توقفت</small></button>
+                <button id="new-game-btn" class="btn-primary menu-primary" type="button"><span>🎮 لعب جديد</span><small>جولة عادية بلا مؤقّت</small></button>
+                <button class="menu-btn mode-daily" type="button" data-menu-mode="daily">
+                    <span class="menu-btn-icon" aria-hidden="true">📅</span>
+                    <span class="menu-btn-text"><strong>تحدي اليوم</strong><small>نفس القطع لكل اللاعبين اليوم</small></span>
+                    <span class="menu-btn-arrow" aria-hidden="true">‹</span>
+                </button>
+                <button class="menu-btn mode-timed" type="button" data-menu-mode="timed">
+                    <span class="menu-btn-icon" aria-hidden="true">⏱</span>
+                    <span class="menu-btn-text"><strong>الوضع الزمني</strong><small>60 ثانية فقط — كم ستحقق؟</small></span>
+                    <span class="menu-btn-arrow" aria-hidden="true">‹</span>
+                </button>
+                <button class="menu-btn mode-pieces" type="button" data-menu-mode="pieces">
+                    <span class="menu-btn-icon" aria-hidden="true">🧩</span>
+                    <span class="menu-btn-text"><strong>تحدي المئة قطعة</strong><small>ضع 100 قطعة للفوز</small></span>
+                    <span class="menu-btn-arrow" aria-hidden="true">‹</span>
+                </button>
+                <button id="menu-stats-btn" class="menu-btn mode-stats" type="button">
+                    <span class="menu-btn-icon" aria-hidden="true">📊</span>
+                    <span class="menu-btn-text"><strong>الإحصائيات والإعدادات</strong><small>أرقامك ومهام اليوم وإنجازاتك</small></span>
+                    <span class="menu-btn-arrow" aria-hidden="true">‹</span>
+                </button>
+            </div>
+
+            <div class="menu-daily-card">
+                <h2>📅 مهام اليوم</h2>
+                <ul id="menu-daily-list" class="menu-daily-list"></ul>
+            </div>
+
+            <details class="menu-help">
+                <summary>كيف تلعب؟</summary>
+                <ul>
+                    <li>اسحب أي قطعة من الصينية إلى اللوحة 8×8، أو اخترها بالأرقام 1-3 ثم حرّك بالأسهم واضغط Enter.</li>
+                    <li>كل مكعب بـ10 نقاط، وكل خط بـ100 نقطة، والخطوط المتزامنة والكومبو المتتالي يضاعفان النقاط.</li>
+                    <li>لديك 3 محاولات تراجع ومرة واحدة لإعادة توليد القطع في كل جولة، وتلميح 💡 متى احترت.</li>
+                    <li>تنتهي الجولة عندما لا تصلح أي قطعة في الصينية للوضع.</li>
+                </ul>
+            </details>
+        </div>
+    </div>
+
+    <!-- حوار الإحصائيات والإعدادات والأوضاع -->
+    <div id="stats-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+        <div class="modal-content stats-content" tabindex="-1">
+            <h2 id="stats-title" class="stats-title">الإحصائيات والإعدادات</h2>
+
+            <h3 class="stats-heading">أرقامك</h3>
+            <ul id="stats-totals" class="stats-list"></ul>
+
+            <h3 class="stats-heading">مهام اليوم</h3>
+            <ul id="stats-missions" class="stats-list"></ul>
+
+            <h3 class="stats-heading">الإنجازات</h3>
+            <ul id="stats-achievements" class="stats-list"></ul>
+
+            <h3 class="stats-heading">وضع اللعب</h3>
+            <div class="mode-buttons">
+                <button class="btn-small" type="button" data-mode="classic">عادي</button>
+                <button class="btn-small" type="button" data-mode="daily">📅 تحدي اليوم</button>
+                <button class="btn-small" type="button" data-mode="timed">⏱ زمني 60ث</button>
+                <button class="btn-small" type="button" data-mode="pieces">🧩 100 قطعة</button>
+                <button id="menu-home-btn" class="btn-small" type="button">🏠 القائمة الرئيسية</button>
+            </div>
+
+            <h3 class="stats-heading">الإعدادات</h3>
+            <div class="mode-buttons">
+                <button id="volume-btn" class="btn-small" type="button">مستوى الصوت: عالٍ</button>
+                <button id="motion-btn" class="btn-small" type="button">تقليل الحركة: تلقائي</button>
+                <button id="haptics-btn" class="btn-small" type="button">الاهتزاز: مفعّل</button>
+            </div>
+
+            <button id="stats-close-btn" class="btn-primary stats-close" type="button">إغلاق</button>
+        </div>
+    </div>
+
+    <div id="particle-layer" class="particle-layer" aria-hidden="true"></div>
+    <div id="achievement-toast" class="achievement-toast hidden" role="status" aria-live="polite">
+        <span id="achievement-toast-text"></span>
+    </div>
+
+    <!-- شاشة انتهاء اللعبة (Game Over Modal) -->
+    <div id="game-over-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+        <div class="modal-content" tabindex="-1">
+            <h2 id="game-over-title" class="game-over-title">انتهت اللعبة!</h2>
+            <div class="final-score-container">
+                <p>النتيجة النهائية</p>
+                <span id="final-score" class="final-score-value">0</span>
+            </div>
+            <div id="new-high-score-msg" class="new-high-score hidden" role="status">
+                🎉 نتيجة قياسية جديدة! 🎉
+            </div>
+            <button id="play-again-btn" class="btn-primary" type="button">لعب مرة أخرى</button>
+            <button id="gameover-menu-btn" class="btn-small gameover-home" type="button">🏠 القائمة الرئيسية</button>
+        </div>
+    </div>
+
+    <!-- وحدات ES لا تعمل عند فتح الملف مباشرة (file://) — نوجّه المستخدم لسيرفر محلي -->
+    <script>
+        if (location.protocol === 'file:') {
+            document.addEventListener('DOMContentLoaded', () => {
+                document.body.innerHTML = '<main style="max-width:34rem;margin:4rem auto;padding:1.5rem;font-family:system-ui,Tajawal,sans-serif;line-height:2;direction:rtl;color:#f0f6fc;background:#0d1117;border-radius:16px">' +
+                    '<h1 style="font-size:1.4rem">تشغيل اللعبة يحتاج سيرفرًا محليًا</h1>' +
+                    '<p>اللعبة مبنية الآن بوحدات ES Modules ولا تعمل عبر <code>file://</code>. من مجلد المشروع نفّذ:</p>' +
+                    '<pre style="background:#161b22;padding:1rem;border-radius:8px;direction:ltr">npm start</pre>' +
+                    '<p>ثم افتح <code>http://localhost:9090</code>.</p>' +
+                    '</main>';
+            });
+        }
+    </script>
+    <script type="module" src="src/main.js"></script>
+</body>
+</html>

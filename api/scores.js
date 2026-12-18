@@ -23,6 +23,8 @@ const LIMITS = {
   snake: { perSec: 20, max: 100000 },
   // تخمين الأعلام: النقاط = الإجابات الصحيحة × 10 (من 0 إلى 100).
   flag: { perSec: 5, max: 100 },
+  // بلوك بلاست: 10 لكل مكعب و100 لكل خط مع الكومبو — جولة عادية أقل من 10 آلاف.
+  blockblast: { perSec: 300, max: 500000 },
 }
 // Developer games score in their own way: a looser rate, the same absolute cap.
 const COMMUNITY_LIMIT = { perSec: 5000, max: 1000000 }

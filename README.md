@@ -51,6 +51,7 @@
 | ⭐ | النجوم | [kinggame.dpdns.org/#/play/star](https://kinggame.dpdns.org/#/play/star) |
 | 🚩 | تخمين الأعلام | [kinggame.dpdns.org/#/play/flag](https://kinggame.dpdns.org/#/play/flag) |
 | 🏰 | كينغ تيريتوري | [kinggame.dpdns.org/#/play/paper2](https://kinggame.dpdns.org/#/play/paper2) |
+| 🧩 | بلوك بلاست | [kinggame.dpdns.org/#/play/blockblast](https://kinggame.dpdns.org/#/play/blockblast) |
 
 ## 🧱 التقنيات
 

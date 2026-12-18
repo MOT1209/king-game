@@ -88,6 +88,15 @@ export const GAME_CATALOG = [
     ensure: true,
     title: { ar: 'كينغ تيريتوري', en: 'King Territory', de: 'King Territory' },
   },
+  {
+    id: 'blockblast',
+    to: '/play/blockblast',
+    tags: ['2d', 'puzzle'],
+    emoji: '🧩',
+    // صفّها في public.games يُنشأ عند أول لعب
+    ensure: true,
+    title: { ar: 'بلوك بلاست', en: 'Block Blast', de: 'Block Blast' },
+  },
 ]
 
 /** ألعاب قابلة للعب ليست بطاقات في المكتبة (طور داخل لعبة أخرى). */

@@ -78,6 +78,9 @@ const ar = {
   'game.paper2.sub': 'لعبة .io بأسلوب Paper.io: احتل المناطق، اقطع خطوط المنافسين، العب ضد بوتات ذكية أو مع أصدقائك، واجمع الجلود والعملات.',
   'game.paper2.tag': 'أونلاين',
   'game.paper2.hint': 'احتلال · منافسة · أونلاين',
+  'game.blockblast.sub': 'لعبة ألغاز شبكية 8×8: اسحب القطع، أكمل الخطوط، واصنع الكومبو. أوضاع عادي وتحدي يومي وزمني وتحدي 100 قطعة.',
+  'game.blockblast.tag': 'ألغاز',
+  'game.blockblast.hint': 'اسحب · أكمل · كومبو',
 
   // ── الرئيسية ────────────────────────────────────────────
   'home.start': 'ابدأ اللعب',
@@ -1118,6 +1121,7 @@ const ar = {
   'lib.cat.fight': 'قتال',
   'lib.cat.space': 'فضاء',
   'lib.cat.quiz': 'اختبار',
+  'lib.cat.puzzle': 'ألغاز',
   'lib.sort': 'الترتيب',
   'lib.sort.new': 'الأحدث',
   'lib.sort.plays': 'الأكثر لعباً',
@@ -1272,6 +1276,9 @@ const de = {
   'game.paper2.sub': 'Ein .io-Spiel im Paper.io-Stil: Erobere Gebiete, schneide Gegnerspuren ab, spiele gegen smarte Bots oder mit Freunden und sammle Skins und Münzen.',
   'game.paper2.tag': 'Online',
   'game.paper2.hint': 'Erobern · Wettkampf · Online',
+  'game.blockblast.sub': 'Ein 8×8-Blockpuzzle: Ziehe Steine, räume Linien ab und baue Combos. Klassisch, Tages-, Zeit- und 100-Steine-Modus.',
+  'game.blockblast.tag': 'Puzzle',
+  'game.blockblast.hint': 'Ziehen · Abräumen · Combo',
 
   'home.start': 'Spiel starten',
   'home.platformSettings': 'Plattform-Einstellungen',
@@ -2300,6 +2307,7 @@ const de = {
   'lib.cat.fight': 'Kampf',
   'lib.cat.space': 'Weltraum',
   'lib.cat.quiz': 'Quiz',
+  'lib.cat.puzzle': 'Puzzle',
   'lib.sort': 'Sortierung',
   'lib.sort.new': 'Neueste',
   'lib.sort.plays': 'Meistgespielt',
@@ -2449,6 +2457,9 @@ const en = {
   'game.paper2.sub': 'A Paper.io-style .io game: capture territory, cut rival trails, play against smart bots or with friends, and collect skins and coins.',
   'game.paper2.tag': 'Online',
   'game.paper2.hint': 'Capture · Compete · Online',
+  'game.blockblast.sub': 'An 8×8 block puzzle: drag pieces, clear lines and build combos. Classic, daily, timed and 100-piece modes.',
+  'game.blockblast.tag': 'Puzzle',
+  'game.blockblast.hint': 'Drag · Clear · Combo',
 
   'home.start': 'Start playing',
   'home.platformSettings': 'Platform settings',
@@ -3476,6 +3487,7 @@ const en = {
   'lib.cat.fight': 'Combat',
   'lib.cat.space': 'Space',
   'lib.cat.quiz': 'Quiz',
+  'lib.cat.puzzle': 'Puzzle',
   'lib.sort': 'Sort',
   'lib.sort.new': 'Newest',
   'lib.sort.plays': 'Most played',
