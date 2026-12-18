@@ -1,8 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="96" fill="#2c3e50"/>
-  <rect x="96" y="128" width="320" height="220" rx="16" fill="#ffffff"/>
-  <rect x="96" y="128" width="320" height="74" fill="#e74c3c"/>
-  <rect x="96" y="202" width="320" height="74" fill="#ffffff"/>
-  <rect x="96" y="276" width="320" height="72" fill="#27ae60"/>
-  <circle cx="256" cy="238" r="34" fill="#f39c12"/>
+  <g>
+    <rect x="56" y="136" width="400" height="80" rx="0" fill="#007A3D"/>
+    <rect x="56" y="216" width="400" height="80" fill="#FFFFFF"/>
+    <rect x="56" y="296" width="400" height="80" fill="#000000"/>
+    <clipPath id="flagClip"><rect x="56" y="136" width="400" height="240" rx="16"/></clipPath>
+    <g clip-path="url(#flagClip)">
+      <rect x="56" y="136" width="400" height="80" fill="#007A3D"/>
+      <rect x="56" y="216" width="400" height="80" fill="#FFFFFF"/>
+      <rect x="56" y="296" width="400" height="80" fill="#000000"/>
+      <g fill="#CE1126">
+        <polygon points="160,230 166.17,247.51 184.73,247.97 169.99,259.24 175.28,277.03 160,266.5 144.72,277.03 150.01,259.24 135.27,247.97 153.83,247.51"/>
+        <polygon points="256,230 262.17,247.51 280.73,247.97 265.99,259.24 271.28,277.03 256,266.5 240.72,277.03 246.01,259.24 231.27,247.97 249.83,247.51"/>
+        <polygon points="352,230 358.17,247.51 376.73,247.97 361.99,259.24 367.28,277.03 352,266.5 336.72,277.03 342.01,259.24 327.27,247.97 345.83,247.51"/>
+      </g>
+    </g>
+  </g>
 </svg>
