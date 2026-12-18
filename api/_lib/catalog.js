@@ -79,6 +79,15 @@ export const GAME_CATALOG = [
     ensure: true,
     title: { ar: 'تخمين الأعلام', en: 'Guess the Flag', de: 'Flaggen raten' },
   },
+  {
+    id: 'paper2',
+    to: '/play/paper2',
+    tags: ['2d', 'fight'],
+    emoji: '🏰',
+    // صفّها في public.games يُنشأ عند أول لعب
+    ensure: true,
+    title: { ar: 'كينغ تيريتوري', en: 'King Territory', de: 'King Territory' },
+  },
 ]
 
 /** ألعاب قابلة للعب ليست بطاقات في المكتبة (طور داخل لعبة أخرى). */

@@ -75,6 +75,10 @@ const ar = {
   'game.flag.tag': 'معلومات',
   'game.flag.hint': 'اعرف الدولة · اختر العلم',
 
+  'game.paper2.sub': 'لعبة .io بأسلوب Paper.io: احتل المناطق، اقطع خطوط المنافسين، العب ضد بوتات ذكية أو مع أصدقائك، واجمع الجلود والعملات.',
+  'game.paper2.tag': 'أونلاين',
+  'game.paper2.hint': 'احتلال · منافسة · أونلاين',
+
   // ── الرئيسية ────────────────────────────────────────────
   'home.start': 'ابدأ اللعب',
   'home.platformSettings': 'إعدادات المنصة',
@@ -1265,6 +1269,10 @@ const de = {
   'game.flag.tag': 'Wissen',
   'game.flag.hint': 'Land erkennen · Flagge wählen',
 
+  'game.paper2.sub': 'Ein .io-Spiel im Paper.io-Stil: Erobere Gebiete, schneide Gegnerspuren ab, spiele gegen smarte Bots oder mit Freunden und sammle Skins und Münzen.',
+  'game.paper2.tag': 'Online',
+  'game.paper2.hint': 'Erobern · Wettkampf · Online',
+
   'home.start': 'Spiel starten',
   'home.platformSettings': 'Plattform-Einstellungen',
   'home.library.title': 'Spielbibliothek',
@@ -2437,6 +2445,10 @@ const en = {
   'game.flag.sub': 'A country name appears and you pick its correct flag from several options — with three difficulty levels, hints and a daily challenge.',
   'game.flag.tag': 'Quiz',
   'game.flag.hint': 'Spot the country · Pick the flag',
+
+  'game.paper2.sub': 'A Paper.io-style .io game: capture territory, cut rival trails, play against smart bots or with friends, and collect skins and coins.',
+  'game.paper2.tag': 'Online',
+  'game.paper2.hint': 'Capture · Compete · Online',
 
   'home.start': 'Start playing',
   'home.platformSettings': 'Platform settings',

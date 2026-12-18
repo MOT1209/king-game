@@ -50,6 +50,7 @@
 | ⚔️ | الأرينا | [kinggame.dpdns.org/#/play/arena](https://kinggame.dpdns.org/#/play/arena) |
 | ⭐ | النجوم | [kinggame.dpdns.org/#/play/star](https://kinggame.dpdns.org/#/play/star) |
 | 🚩 | تخمين الأعلام | [kinggame.dpdns.org/#/play/flag](https://kinggame.dpdns.org/#/play/flag) |
+| 🏰 | كينغ تيريتوري | [kinggame.dpdns.org/#/play/paper2](https://kinggame.dpdns.org/#/play/paper2) |
 
 ## 🧱 التقنيات
 
