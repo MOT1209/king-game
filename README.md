@@ -52,6 +52,7 @@
 | 🚩 | تخمين الأعلام | [kinggame.dpdns.org/#/play/flag](https://kinggame.dpdns.org/#/play/flag) |
 | 🏰 | كينغ تيريتوري | [kinggame.dpdns.org/#/play/paper2](https://kinggame.dpdns.org/#/play/paper2) |
 | 🧩 | بلوك بلاست | [kinggame.dpdns.org/#/play/blockblast](https://kinggame.dpdns.org/#/play/blockblast) |
+| 🏨 | فندق الملك | [kinggame.dpdns.org/#/play/hotel](https://kinggame.dpdns.org/#/play/hotel) |
 
 ## 🧱 التقنيات
 

@@ -81,6 +81,9 @@ const ar = {
   'game.blockblast.sub': 'لعبة ألغاز شبكية 8×8: اسحب القطع، أكمل الخطوط، واصنع الكومبو. أوضاع عادي وتحدي يومي وزمني وتحدي 100 قطعة.',
   'game.blockblast.tag': 'ألغاز',
   'game.blockblast.hint': 'اسحب · أكمل · كومبو',
+  'game.hotel.sub': 'لعبة إدارة فندق ثلاثية الأبعاد: استقبل الضيوف، نظّف الغرف، وافتح مرافق جديدة وطوّر فندقك لتبني إمبراطورية فندقية.',
+  'game.hotel.tag': 'إدارة',
+  'game.hotel.hint': 'استقبل · نظّف · طوّر',
 
   // ── الرئيسية ────────────────────────────────────────────
   'home.start': 'ابدأ اللعب',
@@ -1279,6 +1282,9 @@ const de = {
   'game.blockblast.sub': 'Ein 8×8-Blockpuzzle: Ziehe Steine, räume Linien ab und baue Combos. Klassisch, Tages-, Zeit- und 100-Steine-Modus.',
   'game.blockblast.tag': 'Puzzle',
   'game.blockblast.hint': 'Ziehen · Abräumen · Combo',
+  'game.hotel.sub': 'Ein 3D-Hotelmanager: Empfange Gäste, reinige Zimmer, öffne neue Bereiche und baue dein Hotel zu einem Imperium aus.',
+  'game.hotel.tag': 'Management',
+  'game.hotel.hint': 'Empfangen · Putzen · Ausbauen',
 
   'home.start': 'Spiel starten',
   'home.platformSettings': 'Plattform-Einstellungen',
@@ -2460,6 +2466,9 @@ const en = {
   'game.blockblast.sub': 'An 8×8 block puzzle: drag pieces, clear lines and build combos. Classic, daily, timed and 100-piece modes.',
   'game.blockblast.tag': 'Puzzle',
   'game.blockblast.hint': 'Drag · Clear · Combo',
+  'game.hotel.sub': 'A 3D hotel management game: welcome guests, clean rooms, unlock new facilities and grow your hotel into an empire.',
+  'game.hotel.tag': 'Management',
+  'game.hotel.hint': 'Welcome · Clean · Upgrade',
 
   'home.start': 'Start playing',
   'home.platformSettings': 'Platform settings',

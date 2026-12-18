@@ -97,6 +97,15 @@ export const GAME_CATALOG = [
     ensure: true,
     title: { ar: 'بلوك بلاست', en: 'Block Blast', de: 'Block Blast' },
   },
+  {
+    id: 'hotel',
+    to: '/play/hotel',
+    tags: ['3d', 'farm'],
+    emoji: '🏨',
+    // صفّها في public.games يُنشأ عند أول لعب
+    ensure: true,
+    title: { ar: 'فندق الملك', en: 'The King Hotel', de: 'The King Hotel' },
+  },
 ]
 
 /** ألعاب قابلة للعب ليست بطاقات في المكتبة (طور داخل لعبة أخرى). */

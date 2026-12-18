@@ -5,9 +5,38 @@
 
 let warnedNoKey = false
 
+// Godot's web engine (The King Hotel) is a 39.5 MB wasm file: over the 25 MiB
+// Workers static asset limit. The asset on disk is brotli-compressed
+// (index.wasm.br, ~9 MB); browsers get it decompressed through Content-Encoding.
+async function hotelWasm(request, url, env) {
+  const accept = request.headers.get('accept-encoding') || ''
+  if (!accept.includes('br')) return env.ASSETS.fetch(request)
+  const assetUrl = new URL(url)
+  assetUrl.pathname = '/games/hotel/index.wasm.br'
+  const res = await env.ASSETS.fetch(
+    new Request(assetUrl.toString(), {
+      method: request.method,
+      headers: { 'accept-encoding': 'identity' },
+    }),
+  )
+  if (!res.ok) return res
+  const headers = new Headers(res.headers)
+  headers.set('content-encoding', 'br')
+  headers.set('content-type', 'application/wasm')
+  headers.delete('content-length')
+  headers.set('cache-control', 'public, max-age=31536000, immutable')
+  return new Response(res.body, { status: res.status, headers, encodeBody: 'manual' })
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    if (
+      url.pathname === '/games/hotel/index.wasm' &&
+      (request.method === 'GET' || request.method === 'HEAD')
+    ) {
+      return hotelWasm(request, url, env)
+    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
 
     const origin = String(env.API_ORIGIN || '').replace(/\/$/, '')
