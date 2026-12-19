@@ -122,6 +122,18 @@ export const EXTRA_GAMES = [
       de: 'Motorradrennen — Tagesstrecke',
     },
   },
+  {
+    id: 'arena-daily',
+    to: '/play/arena',
+    tags: ['3d', 'fight'],
+    emoji: '⚔️',
+    ensure: true,
+    title: {
+      ar: 'ساحة الملك — تحدّي اليوم',
+      en: 'Royal Arena — daily challenge',
+      de: 'Königliche Arena — Tagesherausforderung',
+    },
+  },
 ]
 
 export const ALL_GAMES = [...GAME_CATALOG, ...EXTRA_GAMES]
