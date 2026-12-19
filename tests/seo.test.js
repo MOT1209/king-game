@@ -12,7 +12,7 @@ test('a game page carries its own title, description, picture and route', () => 
   assert.match(html, /<title>سباق الدراجات 3D — King Game<\/title>/)
   assert.match(html, /og:image" content="https:\/\/kinggame\.dpdns\.org\/games\/moto\.webp"/)
   assert.match(html, /rel="canonical" href="https:\/\/kinggame\.dpdns\.org\/game\/moto"/)
-  assert.match(html, /replaceState\(null,'',"\/#\/game\/moto"\)/)
+  assert.match(html, /replaceState\(null,'',"\/#\/play\/moto"\)/)
   assert.doesNotMatch(html, /content="old"/)
   assert.doesNotMatch(html, /HOME/)
 })
