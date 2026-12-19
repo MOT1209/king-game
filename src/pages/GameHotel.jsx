@@ -55,7 +55,7 @@ export default function GameHotel() {
       <Link
         to="/"
         aria-label={t('moto.back')}
-        className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-black/45 text-white/70 backdrop-blur transition hover:bg-black/70 hover:text-white"
+        className="absolute left-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-black/45 text-white/70 backdrop-blur transition hover:bg-black/70 hover:text-white"
       >
         <Home className="h-4 w-4" />
       </Link>
