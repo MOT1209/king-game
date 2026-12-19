@@ -120,7 +120,7 @@ function LiveTest({ sub, T, onSdk }) {
   return (
     <div className="grid gap-3 lg:grid-cols-5">
       <div className="lg:col-span-3">
-        <div className="relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black">
+        <div className="relative h-[340px] w-full overflow-hidden rounded-2xl border border-white/10 bg-black">
           {mode === 'loading' && <div className="absolute inset-0 grid place-items-center"><Loader2 className="h-6 w-6 animate-spin text-amber-300" /></div>}
           {mode === 'none' && <div className="absolute inset-0 grid place-items-center p-4 text-center text-[12px] text-white/50">{T('dv.test.none')}</div>}
           {(mode === 'doc' || mode === 'src') && (
