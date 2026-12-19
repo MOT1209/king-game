@@ -15,6 +15,7 @@ import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { storage } from '../lib/storage'
 import { download } from '../lib/download'
+import EngineGuide from '../components/EngineGuide'
 
 /* قالب البداية: ملف HTML واحد يعمل وحده، ويستخدم King SDK إن كان داخل المنصة. */
 const STARTER = [
@@ -300,6 +301,9 @@ export default function Guide() {
             </ul>
           </div>
         </section>
+
+        {/* كل المحركات واللغات */}
+        <EngineGuide />
 
         {/* القالب */}
         <section className="panel mt-4 rounded-3xl p-5">

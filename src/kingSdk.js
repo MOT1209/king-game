@@ -7,7 +7,7 @@
 
 import SDK_SOURCE from './sdk/king-sdk.js?raw'
 
-export const SDK_VERSION = '1.2'
+export const SDK_VERSION = '1.3'
 
 export const STUDIO_GROUP = 'key:king-studio'
 
@@ -94,6 +94,55 @@ export const ENGINES = [
     emoji: '🎮',
     mode: 'url',
     note: 'تصدير Unity WebGL يحتاج ضغط gzip/brotli وترويسات صحيحة — ارفعه على استضافتك وضع الرابط.',
+  },
+  {
+    id: 'construct',
+    label: 'Construct 3',
+    emoji: '🧱',
+    mode: 'both',
+    note: 'صدّر Web (HTML5): ملف واحد مضغوط أو ارفعه على استضافتك وضع الرابط. استدعِ KingGame من «Execute JavaScript».',
+  },
+  {
+    id: 'gdevelop',
+    label: 'GDevelop',
+    emoji: '🟣',
+    mode: 'url',
+    note: 'صدّر HTML5 وارفعه على استضافة (itch.io أو GitHub Pages) وضع الرابط. استدعِ KingGame من حدث JavaScript.',
+  },
+  {
+    id: 'cocos',
+    label: 'Cocos Creator',
+    emoji: '🥥',
+    mode: 'url',
+    note: 'ابنِ Web Mobile وارفعه على استضافتك وضع الرابط.',
+  },
+  {
+    id: 'defold',
+    label: 'Defold',
+    emoji: '🦊',
+    mode: 'url',
+    note: 'صدّر HTML5 bundle وارفعه على استضافتك. ملف king_game.lua في دليل المطور.',
+  },
+  {
+    id: 'gamemaker',
+    label: 'GameMaker',
+    emoji: '🕹️',
+    mode: 'url',
+    note: 'صدّر HTML5 وارفعه على استضافتك. الإضافة KingGame.js وسكربتات GML في دليل المطور.',
+  },
+  {
+    id: 'wasm',
+    label: 'C++ / Rust / WebAssembly',
+    emoji: '⚙️',
+    mode: 'url',
+    note: 'Emscripten (raylib, SDL) أو wasm-bindgen (Bevy, macroquad): ارفع ملفات البناء على استضافتك وضع الرابط.',
+  },
+  {
+    id: 'python',
+    label: 'Python (pygbag)',
+    emoji: '🐍',
+    mode: 'url',
+    note: 'ابنِ لعبة pygame بـ pygbag وارفع مجلد build/web على استضافتك وضع الرابط.',
   },
   {
     id: 'other',

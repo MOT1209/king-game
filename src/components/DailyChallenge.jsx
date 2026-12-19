@@ -46,7 +46,7 @@ export default function DailyChallenge({ library }) {
   const myIndex = board.findIndex((r) => isMyRow(r, me.key, myName))
 
   return (
-    <section className="panel mt-8 overflow-hidden rounded-3xl">
+    <section id="daily" className="panel mt-8 scroll-mt-24 overflow-hidden rounded-3xl">
       <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center">
         <div className="min-w-0 flex-1">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-2.5 py-1 text-[11px] font-bold text-amber-200">

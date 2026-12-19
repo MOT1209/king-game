@@ -26,9 +26,9 @@ function boot() {
   return { KG: win.KingGame, sent, fromPlatform, document, docListeners }
 }
 
-test('announces ready with version 1.2', () => {
+test('announces ready with version 1.3', () => {
   const { KG, sent } = boot()
-  assert.equal(KG.version, '1.2')
+  assert.equal(KG.version, '1.3')
   assert.equal(sent[0].type, 'ready')
 })
 
@@ -63,4 +63,31 @@ test('messages from other windows are ignored', () => {
   const { KG } = boot()
   // a message whose source is not the parent never changes the player
   assert.equal(KG.player, null)
+})
+
+test('string bridge: request/poll, events, state, call', () => {
+  const { KG, sent, fromPlatform } = boot()
+  const id = KG.request('leaderboard', '{"limit":2}')
+  assert.equal(KG.poll(id), '')
+  const ask = sent.find((m) => m.type === 'leaderboard')
+  assert.equal(ask.payload.limit, 2)
+  fromPlatform({ channel: 'king', type: 'leaderboard:ok', id: ask.id, rows: [{ rank: 1, name: 'a', score: 9, you: false }] })
+  assert.deepEqual(JSON.parse(KG.poll(id)), { rows: [{ rank: 1, name: 'a', score: 9, you: false }] })
+  assert.equal(KG.poll(id), '') // answered once
+
+  const lid = KG.request('loadText')
+  const la = sent.filter((m) => m.type === 'load').pop()
+  fromPlatform({ channel: 'king', type: 'load:ok', id: la.id, payload: { best: 3 } })
+  assert.deepEqual(JSON.parse(KG.poll(lid)), { text: '{"best":3}' })
+
+  fromPlatform({ channel: 'king', type: 'mute', muted: true })
+  const ev = JSON.parse(KG.nextEvent())
+  assert.equal(ev.type, 'mute')
+  assert.equal(ev.muted, true)
+  assert.equal(KG.nextEvent(), '')
+
+  assert.equal(JSON.parse(KG.state()).version, '1.3')
+  assert.equal(KG.call('score', '42'), true)
+  assert.equal(sent.pop().score, 42)
+  assert.equal(KG.call('eval', '"x"'), false)
 })
