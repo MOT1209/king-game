@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Gamepad2, Search, X, UserRound, LogIn, Shuffle, Clock } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'
 import { db } from '../lib/db'
@@ -9,7 +9,6 @@ import { useI18n, siteText } from '../i18n'
 import { usePlays } from '../hooks/useGamePlays'
 import LangSwitch from '../components/LangSwitch'
 import NotificationsBell from '../components/NotificationsBell'
-import Leaderboard from '../components/Leaderboard'
 import { useLeaderboard } from '../hooks/useLeaderboard'
 import Logo from '../components/Logo'
 import Avatar from '../components/Avatar'
@@ -128,18 +127,6 @@ export default function HomePage() {
   const handleCatChange = useCallback((newCat) => {
     setCat(newCat)
   }, [])
-
-  // لعبة أرسلت فيها نتيجة — تُفتح لوحة الصدارة على تبويبها بدل ترك اللاعب يبحث
-  const location = useLocation()
-  const focusTab = location.state?.lbTab || null
-
-  useEffect(() => {
-    if (!focusTab) return
-    const id = window.setTimeout(() => {
-      document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }, 120)
-    return () => window.clearTimeout(id)
-  }, [focusTab])
 
   useEffect(() => {
     let alive = true
@@ -329,12 +316,12 @@ export default function HomePage() {
               ) : (
                 <button
                   onClick={() =>
-                    document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    document.getElementById('daily')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                   }
                   className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/80 transition hover:bg-white/10"
                 >
                   <Trophy className="h-4 w-4 text-amber-300" />
-                  {t('lb.title')}
+                  {t('daily.badge')}
                 </button>
               )}
               <button
@@ -557,14 +544,6 @@ export default function HomePage() {
               })}
             </div>
           )}
-        </section>
-
-        {/* لوحة الصدارة */}
-        <section id="leaderboard" className="mt-8 scroll-mt-24">
-          <div className="mb-4">
-            <h2 className="font-display text-2xl text-white/95 md:text-3xl">{t('lb.leaderboard')}</h2>
-          </div>
-          <Leaderboard focusGame={focusTab} title={t('lb.byGame')} />
         </section>
 
         {/* ألعاب المطورين */}

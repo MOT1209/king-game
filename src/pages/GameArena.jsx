@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Pause, RotateCcw, Trophy, Play, Swords, Heart, Flag, ListOrdered, Settings, X, Home } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Pause, RotateCcw, Trophy, Play, Swords, Heart, Flag, Settings, X, Home } from 'lucide-react'
 import GameCanvas3D from '../components/GameCanvas3D'
 import ArenaTouchPad from '../components/ArenaTouchPad'
 import { useGameTouch } from '../components/GameTouchPad'
@@ -18,7 +18,6 @@ const GAME_ID = 'arena'
 export default function GameArena() {
   const { t, lang } = useI18n()
   const arenaTitle = gameTitleIn('arena', lang)
-  const navigate = useNavigate()
   const gameRef = useRef(null)
   const phaseRef = useRef('menu')
   const bestRef = useRef(0)
@@ -321,13 +320,6 @@ export default function GameArena() {
               >
                 <RotateCcw className="h-4 w-4" />
                 {t('arena.retry')}
-              </button>
-              <button
-                onClick={() => navigate('/', { state: { lbTab: GAME_ID } })}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400/20"
-              >
-                <ListOrdered className="h-4 w-4" />
-                {t('lb.openTab', { tab: t('game.arena.tag') })}
               </button>
               <Link
                 to="/"
