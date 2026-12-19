@@ -120,8 +120,13 @@ export default function Dev({ embedded = false }) {
   const coverInput = useRef(null)
   const draftReady = useRef(false)
 
-  const { data: rows } = useLiveShared('community', { order: '-createdAt' })
-  const { data: libRows } = useLiveShared('library')
+  const { data: rows, refetch: refetchRows } = useLiveShared('community', { order: '-createdAt' })
+  const { data: libRows, refetch: refetchLib } = useLiveShared('library')
+  // الإرسال والقرارات لا تصل دائماً كحدث مباشر لصاحبها؛ نعيد القراءة بعد كل كتابة
+  const reload = () => {
+    refetchRows()
+    refetchLib()
+  }
   const mine = useMemo(() => (rows || []).filter((r) => r && r.id), [rows])
   const queue = useMemo(
     () => (canReview ? mine.filter((r) => r.status === 'pending' || r.status === 'needs_changes') : []),
@@ -318,6 +323,7 @@ export default function Dev({ embedded = false }) {
         { groupId: STUDIO_GROUP, visibleTo: 'creator-and-admin' },
       )
 
+      reload()
       setDone(t('dev.ok.submitted'))
       setForm({ name: '', desc: '', engine: form.engine, tag: '', mode: form.mode, playUrl: '', sdkOk: false })
       setHtml('')
@@ -371,6 +377,7 @@ export default function Dev({ embedded = false }) {
         reviewNote: '',
         reviewedAt: new Date().toISOString(),
       })
+      reload()
     } catch {
       setError(t('dev.err.publish'))
     }
@@ -392,6 +399,7 @@ export default function Dev({ embedded = false }) {
       })
       setReviewing('')
       setNote('')
+      reload()
     } catch {
       setError(t('dev.err.status'))
     }
@@ -404,6 +412,7 @@ export default function Dev({ embedded = false }) {
         reviewNote: '',
         submittedAt: new Date().toISOString(),
       })
+      reload()
       setDone(t('dev.mine.resubmitted'))
     } catch {
       setError(t('dev.err.status'))
