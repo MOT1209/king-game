@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Trophy, Crown, UserRound, Globe2, Pencil, Check, X, Send, LogIn, Share2, TrendingUp, Gamepad2, Sigma } from 'lucide-react'
-import { gameText } from '../site'
+import { gameText, shareLink } from '../site'
 import { useHiddenGames, useGameLibrary } from '../hooks/useGameStatus'
 import { db } from '../lib/db'
 import { auth } from '../lib/auth'
@@ -422,7 +422,7 @@ function GameBoard({ game, me, t, compact, onPick, since, tick }) {
               <span className="ms-2 text-[11px] text-white/35">/ {t('lb.players', { n: rows.length })}</span>
             </div>
           </div>
-          {myRow && <ShareButton t={t} rank={myIndex + 1} game={gameTitle} score={myRow.score} />}
+          {myRow && <ShareButton t={t} rank={myIndex + 1} game={gameTitle} gameKey={game} score={myRow.score} />}
         </div>
       </div>
 
@@ -486,10 +486,11 @@ function GapMeter({ rows, top, myIndex, t }) {
   )
 }
 
-function ShareButton({ t, rank, game, score }) {
+function ShareButton({ t, rank, game, gameKey, score }) {
   const [copied, setCopied] = useState(false)
   const share = useCallback(async () => {
-    const url = typeof location !== 'undefined' ? location.origin + '/' : 'https://kinggame.dpdns.org/'
+    // رابط صفحة اللعبة: يظهر في واتساب وX باسم اللعبة وصورتها
+    const url = shareLink(gameKey)
     const text = t('lb.shareText', { rank, game, score: num(score) })
     try {
       if (navigator.share) {
@@ -506,7 +507,7 @@ function ShareButton({ t, rank, game, score }) {
     } catch {
       /* ignore */
     }
-  }, [t, rank, game, score])
+  }, [t, rank, game, gameKey, score])
   return (
     <span className="relative shrink-0">
       <button

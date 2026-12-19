@@ -14,9 +14,10 @@ import { useLeaderboard } from '../hooks/useLeaderboard'
 import Logo from '../components/Logo'
 import Avatar from '../components/Avatar'
 import DailyChallenge from '../components/DailyChallenge'
+import InstallApp from '../components/InstallApp'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
-import { useHiddenGames, useGameLibrary } from '../hooks/useGameStatus'
+import { useHiddenGames, useGameLibrary, useLibraryReady } from '../hooks/useGameStatus'
 
 const CATS = ['all', '3d', 'race', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
 /** الوسوم التي لها اسم في القاموس — تُستخدم لشارة التصنيف على البطاقة */
@@ -102,7 +103,9 @@ export default function HomePage() {
   const { rows: board } = useLeaderboard(null, 200)
   const playsMap = usePlays()
   const hidden = useHiddenGames()
-  const community = (lib || []).filter((g) => g && g.id && !hidden.has('g:' + g.id))
+  const libReady = useLibraryReady()
+  // حتى تصل قائمة المخفي من الخادم لا نعرض ألعاب المطورين (وإلا ظهرت المخفية للحظة)
+  const community = libReady ? (lib || []).filter((g) => g && g.id && !hidden.has('g:' + g.id)) : []
   const row = data ? data.find((r) => r.id === SITE_ID) : null
   const site = mergeSite(row)
   const text = siteText(t, site, lang)
@@ -245,7 +248,7 @@ export default function HomePage() {
 
   const visibleGames = library.filter((g) => !hidden.has(g.key)).length + community.length
   const filtering = Boolean(query) || cat !== 'all'
-  const noResults = builtins.length === 0 && communityList.length === 0
+  const noResults = libReady && builtins.length === 0 && communityList.length === 0
 
   return (
     <div className="h-full overflow-y-auto pb-28 md:pb-10">
@@ -405,6 +408,8 @@ export default function HomePage() {
           </section>
         )}
 
+        <InstallApp />
+
         {/* تحدّي اليوم */}
         <DailyChallenge library={library.filter((g) => !hidden.has(g.key))} />
 
@@ -499,6 +504,10 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {!libReady &&
+                [0, 1, 2, 3, 4, 5].map((i) => (
+                  <div key={'sk' + i} aria-hidden="true" className="panel h-72 animate-pulse rounded-3xl bg-white/[0.03]" />
+                ))}
               {builtins.map((g, i) => {
                 const score = best[g.key] || 0
                 const plays = playsMap[g.key] || 0
@@ -574,7 +583,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {libLoading && community.length === 0 ? (
+          {(libLoading || !libReady) && community.length === 0 ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="panel animate-pulse overflow-hidden rounded-3xl">

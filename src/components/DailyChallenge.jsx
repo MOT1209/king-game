@@ -4,9 +4,9 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarClock, Play, Trophy } from 'lucide-react'
+import { CalendarClock, Play, Share2, Trophy } from 'lucide-react'
 import { useI18n } from '../i18n'
-import { gameText } from '../site'
+import { gameText, shareLink } from '../site'
 import { useLeaderboard, bestPerPlayer, currentIdentity, getPlayerName, isMyRow, useLiveTick } from '../hooks/useLeaderboard'
 import Avatar from './Avatar'
 
@@ -36,6 +36,7 @@ export default function DailyChallenge({ library }) {
   const tick = useLiveTick(60000)
   const { rows } = useLeaderboard(gameKey, 100, day, tick)
   const [left, setLeft] = useState(untilMidnightUtc)
+  const [copied, setCopied] = useState(false)
   useEffect(() => setLeft(untilMidnightUtc()), [tick])
 
   if (!game) return null
@@ -67,6 +68,29 @@ export default function DailyChallenge({ library }) {
               <Play className="h-4 w-4" fill="currentColor" />
               {t('daily.play')}
             </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                const url = shareLink(game.key)
+                const text = t('daily.shareText', { game: gameText(t, game) })
+                try {
+                  if (navigator.share) return void (await navigator.share({ text, url }))
+                } catch {
+                  return
+                }
+                try {
+                  await navigator.clipboard.writeText(text + '\n' + url)
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 2200)
+                } catch {
+                  /* ignore */
+                }
+              }}
+              className="pad-btn inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 px-3 py-2.5 text-[12.5px] text-white/75"
+            >
+              <Share2 className="h-4 w-4" />
+              {copied ? t('daily.copied') : t('daily.share')}
+            </button>
             <span className="text-[11.5px] text-white/45">
               {myIndex >= 0 ? t('daily.you', { rank: myIndex + 1, n: board.length }) : t('daily.players', { n: board.length })}
             </span>
