@@ -27,7 +27,8 @@ export function gameMeta(id, lang = 'ar') {
     description: `${sub} العب مجانًا في المتصفح على الهاتف والحاسب.`.slice(0, 300),
     image: coverUrl(id),
     url: `${SITE}/game/${id}`,
-    route: `/#/game/${id}`,
+    // the game itself (/#/play/<id>), not the developer-game page
+    route: `/#${g.to}`,
   }
 }
 
