@@ -39,7 +39,8 @@ export default function Avatar({ user, role = 'guest', size = 'md', className = 
   // نتذكّر الرابط الذي فشل تحديداً، فلا تبقى الحالة عالقة بعد تغيّر الصورة
   const [failedUrl, setFailedUrl] = useState('')
   const showPhoto = !!url && failedUrl !== url
-  const initials = initialsOf(user)
+  // A guest has no account: always the 👤 icon, never letters cut from "لاعب-1408"
+  const initials = role === 'guest' ? '' : initialsOf(user)
   const tone = RING[role] || RING.guest
 
   return (

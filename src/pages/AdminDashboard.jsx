@@ -270,9 +270,9 @@ function Overview({ T, fmt, gameName }) {
           {data.plays.length === 0 ? <Empty T={T} /> : (
             <ul className="flex flex-col gap-3">
               {data.plays.map((p) => (
-                <li key={p.game_id}>
+                <li key={p.game_id} className={p.hidden ? 'opacity-45' : ''}>
                   <div className="mb-1 flex justify-between text-[13px]">
-                    <span className="text-white/85"><span aria-hidden="true" className="me-1.5">{emojiOf(p.game_id)}</span>{gameName(p.game_id)}</span>
+                    <span className="text-white/85"><span aria-hidden="true" className="me-1.5">{emojiOf(p.game_id)}</span>{gameName(p.game_id)}{p.hidden && <span className="ms-2 rounded-full border border-white/15 px-1.5 py-0.5 text-[10px] text-white/50">{T('ov.hiddenGame')}</span>}</span>
                     <span className="tabular-nums text-white/55">{fmt.num(p.plays)}</span>
                   </div>
                   <div className="h-2.5 overflow-hidden rounded-full bg-white/5">

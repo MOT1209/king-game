@@ -110,19 +110,22 @@ const actions = {
       d.req('/rest/v1/game_results?select=id,game_id,score,player_name,user_id,duration_seconds,created_at&order=created_at.desc&limit=8').then((x) => withPlayers(d, x.rows)),
       d.req('/rest/v1/game_results?select=metadata&game_id=in.(moto,moto-daily)&order=created_at.desc&limit=500').then((x) => x.rows || []).catch(() => []),
       d.req('/rest/v1/games?select=id,status&order=created_at.asc').then((x) => x.rows || []).catch(() => []),
-      d.req('/rest/v1/game_results?select=id,game_id,score,player_name,user_id,created_at&order=score.desc&limit=500').then((x) => x.rows || []).catch(() => []),
+      d.req('/rest/v1/game_results?select=id,game_id,score,player_name,user_id,created_at&order=score.desc,created_at.asc&limit=500').then((x) => x.rows || []).catch(() => []),
     ])
     // Every game appears in "plays by game", also the ones nobody has played yet
     const byGame = Object.fromEntries(playRows.map((p) => [p.game_id, Number(p.plays || 0)]))
+    // A game hidden or archived in the "Games" tab stays in the list (marked), but is
+    // not counted in the total, so the total matches the public home page.
+    const statusOf = Object.fromEntries(gameRows.map((g) => [g.id, g.status || 'published']))
     const plays = [...new Set([...gameRows.map((g) => g.id), ...playRows.map((p) => p.game_id)])]
-      .map((id) => ({ game_id: id, plays: byGame[id] || 0 }))
-      .sort((a, b) => b.plays - a.plays)
-    const totalPlays = plays.reduce((s, p) => s + p.plays, 0)
+      .map((id) => ({ game_id: id, plays: byGame[id] || 0, hidden: (statusOf[id] || 'published') !== 'published' }))
+      .sort((a, b) => Number(a.hidden) - Number(b.hidden) || b.plays - a.plays)
+    const totalPlays = plays.reduce((s, p) => s + (p.hidden ? 0 : p.plays), 0)
     // The leader of each game (highest score) with the account photo
     const leaders = []
     const seen = new Set()
     for (const r of topRows) {
-      if (seen.has(r.game_id)) continue
+      if (seen.has(r.game_id) || (statusOf[r.game_id] || 'published') !== 'published') continue
       seen.add(r.game_id)
       leaders.push(r)
     }
