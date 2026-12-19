@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Pause, RotateCcw, Trophy, Play, Swords, Heart, Flag, Settings, X, Home } from 'lucide-react'
+import { Pause, RotateCcw, Trophy, Play, Swords, Heart, Flag, Settings, X, Home, Coins } from 'lucide-react'
 import GameCanvas3D from '../components/GameCanvas3D'
 import ArenaTouchPad from '../components/ArenaTouchPad'
 import { useGameTouch } from '../components/GameTouchPad'
@@ -12,8 +12,13 @@ import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { submitScore, ensurePlayerName } from '../hooks/useLeaderboard'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { bumpPlayCount } from '../lib/backend'
+import { runParams, finishRun, buyItem, buyUpgrade, lookOf, todayKey } from '../game/arenaLogic'
+import { loadLocal, loadProfile, saveProfile } from '../game/arenaProfile'
+import ArenaMenu from './arena/ArenaMenu'
 
 const GAME_ID = 'arena'
+const DAILY_ID = 'arena-daily'
 
 export default function GameArena() {
   const { t, lang } = useI18n()
@@ -29,6 +34,13 @@ export default function GameArena() {
   const touch = useGameTouch()
   const settingsRef = useRef(settings)
   const [savedName, setSavedName] = useState('')
+  // الملف الدائم: المحفظة والمخزن وسجل تحدّي اليوم
+  const [profile, setProfile] = useState(loadLocal)
+  const profileRef = useRef(profile)
+  const runRef = useRef({ mode: 'normal', day: '', rule: null })
+  const [runMode, setRunMode] = useState('normal')
+  const [earned, setEarned] = useState(0)
+  const [dailyNew, setDailyNew] = useState(false)
 
   usePageMeta({
     title: `${arenaTitle} | King Game`,
@@ -41,7 +53,7 @@ export default function GameArena() {
   const [waited, setWaited] = useState(false)
   const [best, setBest] = useState(0)
   const [finalScore, setFinalScore] = useState(0)
-  const HUD0 = { score: 0, health: 100, wave: 1, kills: 0, hurt: false, dashCd: 0, charge: 0, block: 1, blockBroken: false, offscreen: [], offer: null, combo: 0, mult: 1, coins: 0, waveId: 0, boss: null }
+  const HUD0 = { score: 0, health: 100, maxHealth: 100, bossEvery: 5, wave: 1, kills: 0, hurt: false, dashCd: 0, charge: 0, block: 1, blockBroken: false, offscreen: [], offer: null, combo: 0, mult: 1, coins: 0, waveId: 0, boss: null }
   const [hud, setHud] = useState(HUD0)
   const [paused, setPaused] = useState(false)
   const [banner, setBanner] = useState(null)
@@ -62,6 +74,28 @@ export default function GameArena() {
       .catch(() => {})
   }, [])
 
+  useEffect(() => {
+    let alive = true
+    loadProfile().then((p) => {
+      if (alive) setProfile(p)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const updateProfile = (next) => {
+    profileRef.current = next
+    setProfile(next)
+    saveProfile(next)
+  }
+
+  // الفارس في القائمة يلبس ما اختاره اللاعب
+  useEffect(() => {
+    profileRef.current = profile
+    if (gameRef.current && gameRef.current.setLook) gameRef.current.setLook(lookOf(profile))
+  }, [profile, ready])
+
   // لا تبقَ شاشة التحضير أبدية إن تعذّر تشغيل الرسوم ثلاثية الأبعاد
   useEffect(() => {
     const id = window.setTimeout(() => setWaited(true), 9000)
@@ -73,6 +107,8 @@ export default function GameArena() {
     setHud({
       score: s.score || 0,
       health: s.health ?? 100,
+      maxHealth: s.maxHealth || 100,
+      bossEvery: s.bossEvery || 5,
       wave: s.wave || 1,
       kills: s.kills || 0,
       hurt: !!s.hurt,
@@ -92,17 +128,34 @@ export default function GameArena() {
       const sc = Number(s.score) || 0
       setFinalScore(sc)
       goPhase('over')
-      if (sc > bestRef.current) {
-        bestRef.current = sc
-        setBest(sc)
-        db.upsert('scores', { best: sc, game: GAME_ID }, GAME_ID).catch(() => {})
+      const run = runRef.current
+      if (run.mode === 'daily') {
+        // تحدّي اليوم: لوحته الخاصة، ولا يغيّر أفضل نتيجة اللعب العادي
+        submitScore(DAILY_ID, sc, undefined, { rule: run.rule, wave: s.wave || 1 })
+      } else {
+        if (sc > bestRef.current) {
+          bestRef.current = sc
+          setBest(sc)
+          db.upsert('scores', { best: sc, game: GAME_ID }, GAME_ID).catch(() => {})
+        }
+        submitScore(GAME_ID, sc)
       }
       setSavedName(ensurePlayerName())
-      submitScore(GAME_ID, sc)
+      const res = finishRun(profileRef.current, { coins: s.coins || 0, wave: s.wave || 1, score: sc, mode: run.mode, day: run.day, rule: run.rule })
+      updateProfile(res.profile)
+      setEarned(res.earned)
+      setDailyNew(res.dailyBest)
     }
   }
 
-  const start = () => {
+  const start = (mode = runRef.current.mode) => {
+    const day = todayKey()
+    const params = runParams(profileRef.current, mode, day)
+    runRef.current = { mode, day, rule: params.rule }
+    setRunMode(mode)
+    if (mode === 'daily') bumpPlayCount(DAILY_ID).catch(() => {})
+    setEarned(0)
+    setDailyNew(false)
     setFinalScore(0)
     setSavedName('')
     setHud(HUD0)
@@ -110,7 +163,7 @@ export default function GameArena() {
     setBanner(null)
     setPaused(false)
     goPhase('playing')
-    if (gameRef.current) gameRef.current.start()
+    if (gameRef.current) gameRef.current.start(params)
   }
 
   useEffect(() => {
@@ -186,18 +239,18 @@ export default function GameArena() {
     if (phase !== 'playing') return undefined
     if (hud.waveId > lastWaveId.current) {
       lastWaveId.current = hud.waveId
-      setBanner(hud.wave % 5 === 0 ? t('arena.boss') : t('arena.wave', { n: hud.wave }))
+      setBanner(hud.wave % hud.bossEvery === 0 ? t('arena.boss') : t('arena.wave', { n: hud.wave }))
       const id = window.setTimeout(() => setBanner(null), 1700)
       return () => window.clearTimeout(id)
     }
     return undefined
-  }, [hud.waveId, hud.wave, phase, t])
+  }, [hud.waveId, hud.wave, hud.bossEvery, phase, t])
 
   const pickUp = (id) => {
     if (gameRef.current) gameRef.current.pickUpgrade(id)
   }
 
-  const hpPct = Math.max(0, Math.min(100, hud.health))
+  const hpPct = Math.max(0, Math.min(100, Math.round((hud.health / (hud.maxHealth || 100)) * 100)))
 
   return (
     <div className="fixed inset-0 bg-[#04141a]">
@@ -225,7 +278,7 @@ export default function GameArena() {
             <div className="min-w-[132px] rounded-xl border border-white/12 bg-black/55 px-3 py-2 backdrop-blur">
               <div className="flex items-center gap-1.5 text-[10px] text-rose-200/80">
                 <Heart className={`h-3 w-3 ${hud.hurt ? 'animate-ping' : ''}`} fill="currentColor" />
-                {hpPct}
+                {Math.max(0, hud.health)}
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/15">
                 <div
@@ -257,42 +310,26 @@ export default function GameArena() {
 
         {ready && phase === 'menu' && (
           <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#04141a]/70 p-6 backdrop-blur-sm">
-            <div className="panel reveal w-full max-w-sm rounded-3xl p-6 text-center">
-              <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-2xl border border-amber-300/30 bg-amber-400/10 text-3xl">
-                ⚔️
-              </div>
-              <h1 className="font-display text-2xl gold-leaf">{arenaTitle}</h1>
-              <p className="mt-2 text-[13px] leading-relaxed text-white/60">{t('arena.menu.desc')}</p>
-              <div className="mt-4 grid grid-cols-3 gap-2 text-[11px] text-white/55">
-                <div className="rounded-xl border border-white/10 bg-black/30 p-2">
-                  <div className="text-base">🕹️</div>
-                  {t('arena.move')}
-                </div>
-                <div className="rounded-xl border border-white/10 bg-black/30 p-2">
-                  <div className="text-base">⚔️</div>
-                  {t('arena.attack')}
-                </div>
-                <div className="rounded-xl border border-white/10 bg-black/30 p-2">
-                  <div className="text-base">🛡️</div>
-                  {t('arena.survive')}
-                </div>
-              </div>
-              <button
-                onClick={start}
-                className="pad-btn mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 py-3.5 text-sm font-extrabold text-[#20160a] shadow-lg shadow-amber-900/40"
-              >
-                <Play className="h-4 w-4" fill="currentColor" />
-                {t('arena.start')}
-              </button>
-              <button
-                onClick={() => setShowSettings(true)}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/[0.12] bg-white/5 py-2.5 text-[13px] text-white/70 transition hover:bg-white/10"
-              >
-                <Settings className="h-4 w-4" />
-                {t('moto.settings.title')}
-              </button>
-              <p className="mt-3 text-[10px] leading-relaxed text-white/35">{t('arena.keys')}</p>
-            </div>
+            <ArenaMenu
+              t={t}
+              title={arenaTitle}
+              profile={profile}
+              best={best}
+              onStart={(mode) => start(mode)}
+              onSettings={() => setShowSettings(true)}
+              onBuy={(kind, id) => {
+                const next = buyItem(profileRef.current, kind, id)
+                if (!next) return false
+                if (next !== profileRef.current) updateProfile(next)
+                return true
+              }}
+              onUpgrade={(id) => {
+                const next = buyUpgrade(profileRef.current, id)
+                if (!next) return false
+                if (next !== profileRef.current) updateProfile(next)
+                return true
+              }}
+            />
           </div>
         )}
 
@@ -311,22 +348,33 @@ export default function GameArena() {
                   <div className="font-display text-2xl text-white/85">{hud.wave}</div>
                 </div>
               </div>
+              {earned > 0 && (
+                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-[13px] font-bold text-amber-100">
+                  <Coins className="h-4 w-4 text-amber-300" />
+                  {t('arena.over.earned', { n: earned })}
+                </div>
+              )}
+              {runMode === 'daily' && (
+                <p className="mt-2 text-[12px] text-cyan-100/85">
+                  {t('arena.menu.daily')} · {dailyNew ? t('arena.daily.newBest') : t('arena.daily.myBest', { n: profile.daily.best })}
+                </p>
+              )}
               {savedName && (
-                <p className="mt-3 text-[11px] text-white/45">{t('lb.submittedAs', { name: savedName })}</p>
+                <p className="mt-2 text-[11px] text-white/45">{t('lb.submittedAs', { name: savedName })}</p>
               )}
               <button
-                onClick={start}
+                onClick={() => start()}
                 className="pad-btn mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 py-3.5 text-sm font-extrabold text-[#20160a]"
               >
                 <RotateCcw className="h-4 w-4" />
                 {t('arena.retry')}
               </button>
-              <Link
-                to="/"
-                className="mt-2 block rounded-2xl border border-white/[0.12] bg-white/5 py-3 text-sm text-white/70 transition hover:bg-white/10"
+              <button
+                onClick={() => goPhase('menu')}
+                className="mt-2 block w-full rounded-2xl border border-white/[0.12] bg-white/5 py-3 text-sm text-white/70 transition hover:bg-white/10"
               >
-                {t('moto.back')}
-              </Link>
+                {t('arena.pause.menu')}
+              </button>
             </div>
           </div>
         )}
@@ -409,7 +457,7 @@ export default function GameArena() {
                 {t('arena.pause.resume')}
               </button>
               <button
-                onClick={start}
+                onClick={() => start()}
                 className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400/20"
               >
                 <RotateCcw className="h-4 w-4" />

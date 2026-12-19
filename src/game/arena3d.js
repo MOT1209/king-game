@@ -18,6 +18,9 @@
  *   onEvent(name)  — 'hit' | 'kill' | 'hurt' | 'block' | 'dash' | 'special' | 'wave' | 'over'
  *   onPause()      — زر Start في ذراع التحكم
  *   aimAssist      — توجيه تلقائي للضربة نحو أقرب وحش (لمس / ذراع / لوحة مفاتيح فقط)
+ *
+ * start(run) يأخذ إعدادات الجولة من arenaLogic.runParams (التطويرات وقاعدة اليوم)،
+ * و setLook(look) يلوّن الفارس بما اختاره اللاعب من المخزن (يظهر في مشهد القائمة أيضاً).
  */
 import { clamp, sfx } from '../lib/game3d'
 
@@ -310,6 +313,14 @@ export function createArena3D({ THREE, input, size, canvas }) {
   player.add(body, head, crown, legs, shield, swordPivot)
   scene.add(player)
 
+  /** ألوان الفارس من المخزن: الدرع، والسيف، والزخرفة (التاج والترس والمقبض) */
+  function setLook(look = {}) {
+    const hex = (v) => (Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : null)
+    if (hex(look.armor) !== null) steel.color.setHex(look.armor)
+    if (hex(look.blade) !== null) bladeMat.color.setHex(look.blade)
+    if (hex(look.trim) !== null) gold.color.setHex(look.trim)
+  }
+
   const playerShadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.6, 20),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3 }),
@@ -369,6 +380,18 @@ export function createArena3D({ THREE, input, size, canvas }) {
   let waveId = 0
   let offer = null
   const up = { dmg: 0, speed: 0, reach: 0, lifesteal: 0, dashcd: 0 }
+  // إعدادات الجولة (التطويرات الدائمة وقاعدة تحدّي اليوم) — تُضبط في start()
+  let maxHp = MAX_HEALTH
+  let critChance = 0
+  let dashBase = DASH_CD
+  let enemySpeed = 1
+  let bossEvery = BOSS_EVERY
+  let waveHeal = WAVE_HEAL
+  let enemyMax = ENEMY_MAX
+  let spawnMult = 1
+  let heartMult = 1
+  let scoreMult = 1
+  let rule = null
   const drops = []
   const dropGeo = new THREE.SphereGeometry(0.22, 10, 10)
   const heartMat = new THREE.MeshBasicMaterial({ color: 0xff5a8a })
@@ -418,7 +441,7 @@ export function createArena3D({ THREE, input, size, canvas }) {
       slamCd: 2.5,
       slamWind: 0,
       ring: null,
-      speed: speedBase * tp.speedMult,
+      speed: speedBase * tp.speedMult * enemySpeed,
       touchCd: 0,
       phase: Math.random() * 6,
       type: typeKey,
@@ -463,9 +486,22 @@ export function createArena3D({ THREE, input, size, canvas }) {
     shots.length = 0
   }
 
-  function start() {
+  const num = (v, d, lo, hi) => (Number.isFinite(Number(v)) ? clamp(Number(v), lo, hi) : d)
+  function start(run = {}) {
     clearAll()
-    Object.assign(state, { x: 0, z: 0, health: MAX_HEALTH, kills: 0, wave: 1, score: 0 })
+    maxHp = Math.round(num(run.maxHealth, MAX_HEALTH, 10, 300))
+    critChance = num(run.critChance, 0, 0, 1)
+    dashBase = DASH_CD * num(run.dashMult, 1, 0.3, 2)
+    enemySpeed = num(run.enemySpeed, 1, 0.5, 2)
+    bossEvery = Math.round(num(run.bossEvery, BOSS_EVERY, 2, 20))
+    waveHeal = num(run.waveHeal, WAVE_HEAL, 0, 100)
+    enemyMax = Math.round(num(run.enemyMax, ENEMY_MAX, 4, 24))
+    spawnMult = num(run.spawnMult, 1, 0.3, 3)
+    heartMult = num(run.heartMult, 1, 0, 3)
+    scoreMult = num(run.scoreMult, 1, 0.5, 3)
+    rule = run.rule || null
+    if (run.look) setLook(run.look)
+    Object.assign(state, { x: 0, z: 0, health: maxHp, kills: 0, wave: 1, score: 0 })
     running = true
     gameOver = false
     paused = false
@@ -623,13 +659,13 @@ export function createArena3D({ THREE, input, size, canvas }) {
     comboT > 0 ? (combo += 1) : (combo = 1)
     comboT = 2.5
     const mult = 1 + Math.min(combo - 1, 9) * 0.1
-    state.score += Math.round(tp.score * (1 + (state.wave - 1) * 0.1) * mult)
-    if (up.lifesteal) state.health = Math.min(MAX_HEALTH, state.health + 2 * up.lifesteal)
+    state.score += Math.round(tp.score * (1 + (state.wave - 1) * 0.1) * mult * scoreMult)
+    if (up.lifesteal) state.health = Math.min(maxHp, state.health + 2 * up.lifesteal)
     const roll = Math.random()
     if (e.boss) {
       for (let k = 0; k < 4; k++) spawnDrop(e.x + (Math.random() - 0.5) * 2, e.z + (Math.random() - 0.5) * 2, k < 2 ? 'heart' : 'coin')
-    } else if (roll < 0.12) spawnDrop(e.x, e.z, 'heart')
-    else if (roll < 0.45) spawnDrop(e.x, e.z, 'coin')
+    } else if (roll < 0.12 * heartMult) spawnDrop(e.x, e.z, 'heart')
+    else if (roll < 0.12 * heartMult + 0.33) spawnDrop(e.x, e.z, 'coin')
     charge = Math.min(100, charge + CHARGE_KILL)
     burst(e.x, 0.7, e.z, tp.color, 14, 4.2)
     hitStop = Math.max(hitStop, 0.06)
@@ -639,9 +675,9 @@ export function createArena3D({ THREE, input, size, canvas }) {
     if (nextWave > state.wave) {
       state.wave = nextWave
       // مكافأة الصمود: كل موجة جديدة تعيد بعض الصحة
-      state.health = Math.min(MAX_HEALTH, state.health + WAVE_HEAL)
+      state.health = Math.min(maxHp, state.health + waveHeal)
       waveId += 1
-      if (state.wave % BOSS_EVERY === 0) spawnEnemy(state.wave, 'boss')
+      if (state.wave % bossEvery === 0) spawnEnemy(state.wave, 'boss')
       if (state.wave % 2 === 0 || e.boss) offerUpgrades()
       beep({ freq: 392, dur: 0.18, type: 'triangle', gain: 0.05 })
       setTimeout(() => beep({ freq: 523, dur: 0.18, type: 'triangle', gain: 0.05 }), 140)
@@ -670,7 +706,7 @@ export function createArena3D({ THREE, input, size, canvas }) {
 
   function pickUpgrade(id) {
     if (!offer || !offer.includes(id)) return
-    if (id === 'heal') state.health = Math.min(MAX_HEALTH, state.health + 40)
+    if (id === 'heal') state.health = Math.min(maxHp, state.health + 40)
     else up[id] += 1
     offer = null
     invuln = Math.max(invuln, 1)
@@ -719,7 +755,9 @@ export function createArena3D({ THREE, input, size, canvas }) {
       hit = true
       lastHitType = e.type
       charge = Math.min(100, charge + CHARGE_HIT)
-      damageEnemy(i, 1 + up.dmg, e.boss ? 0.5 : 1.9)
+      // ضربة مضاعفة: فرصة من تطوير «الحدّ» في المخزن
+      const crit = critChance > 0 && Math.random() < critChance
+      damageEnemy(i, 1 + up.dmg + (crit ? 1 : 0), e.boss ? 0.5 : 1.9)
     }
     // السيف يحطّم مقذوفات الرامي أمامه
     for (let i = shots.length - 1; i >= 0; i--) {
@@ -778,7 +816,7 @@ export function createArena3D({ THREE, input, size, canvas }) {
     dashVx = (dx / l) * DASH_SPEED
     dashVz = (dz / l) * DASH_SPEED
     dashT = DASH_TIME
-    dashCd = DASH_CD * (1 - 0.25 * Math.min(up.dashcd, 3))
+    dashCd = dashBase * (1 - 0.25 * Math.min(up.dashcd, 3))
     invuln = Math.max(invuln, DASH_TIME + 0.12)
     noise({ dur: 0.1, gain: 0.02 })
     beep({ freq: 200, dur: 0.12, type: 'sine', gain: 0.03, slide: 260 })
@@ -932,11 +970,11 @@ export function createArena3D({ THREE, input, size, canvas }) {
       specialT = Math.max(0, specialT - dt)
 
       // ── الأعداء ──
-      const cap = Math.min(ENEMY_MAX, 1 + state.wave)
+      const cap = Math.min(enemyMax, 1 + state.wave)
       spawnCd -= dt
       if (spawnCd <= 0 && enemies.length < cap) {
         spawnEnemy(state.wave)
-        spawnCd = Math.max(1.1, 2.8 - state.wave * 0.12)
+        spawnCd = Math.max(1.1, 2.8 - state.wave * 0.12) * spawnMult
       }
 
       invuln = Math.max(0, invuln - dt)
@@ -948,7 +986,7 @@ export function createArena3D({ THREE, input, size, canvas }) {
         d.mesh.position.y = 0.45 + Math.sin(t * 5 + i) * 0.1
         d.mesh.rotation.y += dt * 3
         if (Math.hypot(d.x - state.x, d.z - state.z) < 1.1) {
-          if (d.kind === 'heart') state.health = Math.min(MAX_HEALTH, state.health + 10)
+          if (d.kind === 'heart') state.health = Math.min(maxHp, state.health + 10)
           else { coins += 1; state.score += 5 }
           beep({ freq: d.kind === 'heart' ? 520 : 900, dur: 0.07, type: 'sine', gain: 0.035, slide: 200 })
           d.life = 0
@@ -1221,6 +1259,7 @@ export function createArena3D({ THREE, input, size, canvas }) {
       Object.assign(cfg, next)
     },
     pickUpgrade,
+    setLook,
     setPaused(v) {
       if (!running && !gameOver) return
       paused = !!v
@@ -1236,7 +1275,9 @@ export function createArena3D({ THREE, input, size, canvas }) {
         paused,
         score: state.score,
         health: Math.round(state.health),
-        maxHealth: MAX_HEALTH,
+        maxHealth: maxHp,
+        bossEvery,
+        rule,
         wave: state.wave,
         kills: state.kills,
         enemies: enemies.length,
@@ -1244,7 +1285,7 @@ export function createArena3D({ THREE, input, size, canvas }) {
         invuln: invuln > 0,
         radius: clamp(Math.hypot(state.x, state.z), 0, R),
         // 0 = جاهز، 1 = بدأ للتو
-        dashCd: dashCd / DASH_CD,
+        dashCd: dashCd / dashBase,
         block: blockEnergy,
         blocking,
         blockBroken,
