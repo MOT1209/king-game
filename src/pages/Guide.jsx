@@ -174,6 +174,11 @@ const SDK_DOCS = [
   { code: 'KingGame.requestFullscreen()', key: 'dev.sdk.api.fs' },
   { code: 'KingGame.haptic(ms)', key: 'dev.sdk.api.haptic' },
   { code: 'KingGame.sessionId · gameId · locale', key: 'dev.sdk.api.session' },
+  { code: 'KingGame.getLeaderboard({ limit }, cb)', key: 'dev.sdk.api.leaderboard' },
+  { code: 'KingGame.unlock(key, title, cb)', key: 'dev.sdk.api.unlock' },
+  { code: 'KingGame.getAchievements(cb)', key: 'dev.sdk.api.achievements' },
+  { code: "KingGame.on('pause' | 'resume' | 'mute' | 'player', fn)", key: 'dev.sdk.api.on' },
+  { code: 'KingGame.player · paused · muted', key: 'dev.sdk.api.state' },
 ]
 
 export default function Guide() {

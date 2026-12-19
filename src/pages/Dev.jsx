@@ -25,7 +25,7 @@ import { auth } from '../lib/auth'
 import { db } from '../lib/db'
 import { storage } from '../lib/storage'
 import { useLiveShared } from '../lib/useLive'
-import { KING_SDK_SNIPPET, ENGINES, ENGINE_MAP, injectSdk, withSandboxShims, STUDIO_GROUP } from '../kingSdk'
+import { KING_SDK_SNIPPET, SDK_SCRIPT_TAG, EXAMPLE_GAME_URL, ENGINES, ENGINE_MAP, injectSdk, withSandboxShims, STUDIO_GROUP } from '../kingSdk'
 import { useI18n } from '../i18n'
 import CrownMark from '../components/CrownMark'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -209,9 +209,9 @@ export default function Dev({ embedded = false }) {
     setForm((f) => ({ ...f, engine: id, mode: meta && meta.mode === 'url' ? 'url' : f.mode }))
   }
 
-  async function copySdk() {
+  async function copySdk(text = KING_SDK_SNIPPET) {
     try {
-      await navigator.clipboard.writeText(KING_SDK_SNIPPET)
+      await navigator.clipboard.writeText(text)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -814,21 +814,40 @@ export default function Dev({ embedded = false }) {
             <h2 className="font-display text-lg text-white/95">{t('dev.sdk.title')}</h2>
           </div>
           <button
-            onClick={copySdk}
+            onClick={() => copySdk(SDK_SCRIPT_TAG)}
             className="pad-btn inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[12px] font-bold text-amber-200"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? t('dev.sdk.copied') : t('dev.sdk.copy')}
+            {copied ? t('dev.sdk.copied') : t('dev.sdk.copyLine')}
           </button>
         </div>
         <div className="px-5 py-4">
-          <p className="text-[12px] leading-relaxed text-white/50">{t('dev.sdk.desc')}</p>
-          <pre
-            className="no-scrollbar mt-3 max-h-56 overflow-auto rounded-2xl border border-white/10 bg-black/60 p-3 text-[10.5px] leading-relaxed text-amber-100/80"
-            dir="ltr"
-          >
-            <code>{KING_SDK_SNIPPET}</code>
+          <p className="text-[12px] leading-relaxed text-white/60">{t('dev.sdk.oneLine')}</p>
+          <pre className="no-scrollbar mt-2 overflow-auto rounded-2xl border border-amber-400/25 bg-black/60 p-3 text-[11.5px] text-amber-100" dir="ltr">
+            <code>{SDK_SCRIPT_TAG}</code>
           </pre>
+          <p className="mt-2 text-[11px] leading-relaxed text-white/40">{t('dev.sdk.saveNote')}</p>
+          <a
+            href={EXAMPLE_GAME_URL}
+            download="king-sdk-example.html"
+            className="pad-btn mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[12px] font-bold text-white/80 hover:bg-white/10"
+          >
+            <Rocket className="h-3.5 w-3.5 text-amber-300" />
+            {t('dev.sdk.example')}
+          </a>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-[11.5px] text-white/45 hover:text-white/70">{t('dev.sdk.full')}</summary>
+            <p className="mt-2 text-[11.5px] leading-relaxed text-white/45">{t('dev.sdk.desc')}</p>
+            <button onClick={() => copySdk()} className="pad-btn mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-white/60">
+              <Copy className="h-3 w-3" />{t('dev.sdk.copy')}
+            </button>
+            <pre
+              className="no-scrollbar mt-2 max-h-56 overflow-auto rounded-2xl border border-white/10 bg-black/60 p-3 text-[10.5px] leading-relaxed text-amber-100/80"
+              dir="ltr"
+            >
+              <code>{KING_SDK_SNIPPET}</code>
+            </pre>
+          </details>
           <Link
             to="/guide"
             className="mt-3 inline-flex items-center gap-1.5 text-[11.5px] font-bold text-amber-200 hover:underline"
