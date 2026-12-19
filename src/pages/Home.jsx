@@ -17,6 +17,7 @@ import InstallApp from '../components/InstallApp'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
 import { useHiddenGames, useGameLibrary, useLibraryReady } from '../hooks/useGameStatus'
+import { sortByPlays, cardMetric, totalPlays as sumPlays } from '../lib/libraryMetrics'
 
 const CATS = ['all', '3d', 'race', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
 /** الوسوم التي لها اسم في القاموس — تُستخدم لشارة التصنيف على البطاقة */
@@ -53,7 +54,7 @@ function communityMatches(game, cat) {
   return words.some((w) => hay.includes(w))
 }
 
-function CommunityCard({ game, best, t }) {
+function CommunityCard({ game, best, sort, t }) {
   const [ok, setOk] = useState(true)
   return (
     <Link
@@ -82,7 +83,12 @@ function CommunityCard({ game, best, t }) {
         <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] text-white/40">
           <span className="flex items-center gap-1.5">
             <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
-            {best > 0 ? t('home.points', { n: best }) : engineLabel(game.engine)}
+            {(() => {
+              const m = cardMetric(sort, best, game.plays)
+              if (m.kind === 'plays') return t('lib.plays', { n: m.value })
+              if (m.kind === 'points') return t('home.points', { n: m.value })
+              return engineLabel(game.engine)
+            })()}
           </span>
           <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
             {t('home.play')}
@@ -169,7 +175,7 @@ export default function HomePage() {
       const hay = `${gtext(g, 'title')} ${gtext(g, 'sub')} ${gtext(g, 'tag')} ${gtext(g, 'hint')}`.toLowerCase()
       return hay.includes(query)
     })
-    if (sort === 'plays') return [...list].sort((a, b) => (playsMap[b.key] || 0) - (playsMap[a.key] || 0))
+    if (sort === 'plays') return sortByPlays(list, (g) => playsMap[g.key])
     if (sort === 'best') return [...list].sort((a, b) => (globalBest[b.key] || 0) - (globalBest[a.key] || 0))
     return list
   }, [library, cat, query, sort, playsMap, globalBest, gtext, hidden])
@@ -181,19 +187,17 @@ export default function HomePage() {
       const hay = `${g.name || ''} ${g.desc || ''} ${g.tag || ''}`.toLowerCase()
       return hay.includes(query)
     })
-    if (sort === 'plays') return [...list].sort((a, b) => (Number(b.plays) || 0) - (Number(a.plays) || 0))
+    if (sort === 'plays') return sortByPlays(list, (g) => g.plays)
     if (sort === 'best')
       return [...list].sort((a, b) => (globalBest['g:' + b.id] || 0) - (globalBest['g:' + a.id] || 0))
     return list
   }, [community, cat, query, sort, globalBest])
 
   /** إجمالي مرات اللعب لكل الألعاب الظاهرة */
-  const totalPlays = useMemo(() => {
-    let n = 0
-    for (const g of library) if (!hidden.has(g.key)) n += Number(playsMap[g.key]) || 0
-    for (const g of community) n += Number(g.plays) || 0
-    return n
-  }, [library, hidden, playsMap, community])
+  const totalPlays = useMemo(
+    () => sumPlays(library, playsMap, hidden, community),
+    [library, hidden, playsMap, community],
+  )
 
   /** عدد الألعاب في كل تصنيف — يظهر بجانب اسم التصنيف */
   const catCounts = useMemo(() => {
@@ -527,11 +531,12 @@ export default function HomePage() {
                       <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3">
                         <span className="flex items-center gap-1.5 text-[12px] text-white/60">
                           <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
-                          {score > 0
-                            ? t('home.points', { n: score })
-                            : plays > 0
-                              ? t('lib.plays', { n: plays })
-                              : gtext(g, 'hint')}
+                          {(() => {
+                            const m = cardMetric(sort, score, plays)
+                            if (m.kind === 'plays') return t('lib.plays', { n: m.value })
+                            if (m.kind === 'points') return t('home.points', { n: m.value })
+                            return gtext(g, 'hint')
+                          })()}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
                           {t('home.play')}
@@ -596,7 +601,7 @@ export default function HomePage() {
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {communityList.map((g) => (
-                <CommunityCard key={g.id} game={g} best={best['g:' + g.id] || 0} t={t} />
+                <CommunityCard key={g.id} game={g} best={best['g:' + g.id] || 0} sort={sort} t={t} />
               ))}
             </div>
           )}

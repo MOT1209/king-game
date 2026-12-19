@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Code2, Gamepad2, Layers, Rocket, Sparkles, Trophy } from 'lucide-react'
 import { useI18n, siteText } from '../i18n'
-import { SITE_DEFAULTS, gameTitleIn } from '../site'
+import { SITE_DEFAULTS, gameText } from '../site'
+import { useGameLibrary } from '../hooks/useGameStatus'
 import LangSwitch from '../components/LangSwitch'
 import Logo from '../components/Logo'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -16,15 +17,15 @@ export default function About() {
     text: t('about.roadmap.' + n + '.d'),
   }))
 
-  // الأسماء من كتالوج الخادم، والوصف من قاموس اللغات
-  const games = [
-    { key: 'moto', label: gameTitleIn('moto', lang), desc: t('about.games.moto') },
-    { key: 'minecraft', label: gameTitleIn('minecraft', lang), desc: t('about.games.minecraft') },
-    { key: 'kingcraft', label: gameTitleIn('kingcraft', lang), desc: t('about.games.kingcraft') },
-    { key: 'farm', label: gameTitleIn('farm', lang), desc: t('about.games.farm') },
-    { key: 'arena', label: gameTitleIn('arena', lang), desc: t('about.games.arena') },
-    { key: 'star', label: gameTitleIn('star', lang), desc: t('about.games.star') },
-  ]
+  // القائمة من مكتبة الخادم نفسها (الكتالوج + الحالة): لعبة مخفية لا تظهر،
+  // ولعبة جديدة تظهر دون تعديل هذه الصفحة. الوصف من قاموس اللغات الثلاث،
+  // وإن غاب وصف لعبة جديدة يُعرض اسمها فقط بدل مفتاح خام.
+  const library = useGameLibrary()
+  const games = library.map((g) => {
+    const descKey = `game.${g.key}.sub`
+    const desc = t(descKey)
+    return { key: g.key, label: gameText(t, g), desc: desc === descKey ? '' : desc }
+  })
 
   return (
     <div className="h-full overflow-y-auto pb-28 md:pb-10">
@@ -101,7 +102,8 @@ export default function About() {
               <li key={g.key} className="flex items-start gap-2">
                 <span className="mt-0.5 text-amber-300">◆</span>
                 <span>
-                  <b className="text-white/85">{g.label}</b> — {g.desc}
+                  <b className="text-white/85">{g.label}</b>
+                  {g.desc ? <> — {g.desc}</> : null}
                 </span>
               </li>
             ))}
