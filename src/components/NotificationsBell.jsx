@@ -3,12 +3,35 @@
  * لا يحتاج جدولاً جديداً: يقرأ حالة ألعاب المستخدم ويقارن وقت المراجعة
  * بآخر لحظة فتح فيها المركز (محفوظة على الجهاز).
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { Bell, Check, CheckCircle2, XCircle, AlertTriangle, X } from 'lucide-react'
+import { Bell, Check, CheckCircle2, XCircle, AlertTriangle, X, Swords } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'
 import { useI18n } from '../i18n'
+import { useMyBoards } from '../hooks/useMyBoards'
+import { useLiveTick } from '../hooks/useLeaderboard'
+import { rankDrops } from '../lib/badges'
+import { gameText } from '../site'
+
+// «كُسر رقمك»: لقطة ترتيبي في كل لعبة على الجهاز، وتنبيه حين ينزل ترتيب كنت فيه ضمن الثلاثة الأوائل.
+const SNAP_KEY = 'king:rankSnap'
+const EVENTS_KEY = 'king:rankEvents'
+function readJson(key, fallback) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null')
+    return v === null ? fallback : v
+  } catch {
+    return fallback
+  }
+}
+function writeJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* التخزين معطّل */
+  }
+}
 
 const SEEN_KEY = 'king:decisionsSeenAt'
 
@@ -41,7 +64,31 @@ export default function NotificationsBell({ className = '' }) {
     [data],
   )
 
-  const unread = decisions.filter((r) => String(r.reviewedAt) > seen).length
+  // كل 3 دقائق والصفحة ظاهرة
+  const tick = useLiveTick(180000)
+  const { boards, loading, isMine, ownerOf, library } = useMyBoards(tick, 30)
+  const [drops, setDrops] = useState(() => readJson(EVENTS_KEY, []))
+  useEffect(() => {
+    if (loading || !boards || !Object.keys(boards).length) return
+    const prev = readJson(SNAP_KEY, null)
+    const { events, snapshot } = rankDrops(prev, boards, isMine, ownerOf)
+    writeJson(SNAP_KEY, snapshot)
+    if (!events.length) return
+    const at = new Date().toISOString()
+    setDrops((old) => {
+      const next = [...events.map((e) => ({ ...e, at })), ...(Array.isArray(old) ? old : [])].slice(0, 15)
+      writeJson(EVENTS_KEY, next)
+      return next
+    })
+  }, [boards, loading, isMine, ownerOf])
+  const gameTitle = (key) => {
+    const g = library.find((x) => x.key === key)
+    return g ? gameText(t, g) : key
+  }
+
+  const unread =
+    decisions.filter((r) => String(r.reviewedAt) > seen).length +
+    (Array.isArray(drops) ? drops.filter((e) => String(e.at) > seen).length : 0)
 
   function markSeen() {
     const now = new Date().toISOString()
@@ -99,7 +146,31 @@ export default function NotificationsBell({ className = '' }) {
                 </button>
               </div>
 
-              {decisions.length === 0 ? (
+              {Array.isArray(drops) && drops.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {drops.map((e, i) => (
+                    <Link
+                      key={e.game + e.at + i}
+                      to={(library.find((x) => x.key === e.game) || {}).to || '/'}
+                      onClick={() => setOpen(false)}
+                      className="flex items-start gap-2.5 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3 text-amber-100"
+                    >
+                      <Swords className="mt-0.5 h-4 w-4 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[12.5px] font-bold">
+                          {e.by ? t('notif.passedBy', { name: e.by }) : t('notif.passed')}
+                        </div>
+                        <div className="truncate text-[11.5px] opacity-80">
+                          {t('notif.rankDrop', { game: gameTitle(e.game), from: e.from, to: e.to })}
+                        </div>
+                        <div className="mt-1 text-[10px] opacity-55">{String(e.at).slice(0, 10)} · {t('notif.reclaim')}</div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+
+              {decisions.length === 0 && !(Array.isArray(drops) && drops.length) ? (
                 <p className="mt-6 text-center text-[12.5px] leading-relaxed text-white/45">{t('notif.empty')}</p>
               ) : (
                 <div className="mt-3 space-y-2">
