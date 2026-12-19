@@ -100,7 +100,8 @@ export default function HomePage() {
   const { data: lib, loading: libLoading } = useLiveShared('library', { order: '-publishedAt' })
   const { rows: board } = useLeaderboard(null, 200)
   const playsMap = usePlays()
-  const community = (lib || []).filter((g) => g && g.id)
+  const hidden = useHiddenGames()
+  const community = (lib || []).filter((g) => g && g.id && !hidden.has('g:' + g.id))
   const row = data ? data.find((r) => r.id === SITE_ID) : null
   const site = mergeSite(row)
   const text = siteText(t, site, lang)
@@ -164,7 +165,6 @@ export default function HomePage() {
 
   const query = q.trim().toLowerCase()
   // الألعاب التي أخفاها المالك من لوحة الإدارة — لا تظهر في المكتبة
-  const hidden = useHiddenGames()
   // المكتبة من الخادم (ترتيب + حالة)، والزخرفة من site.js
   const library = useGameLibrary()
   // نص اللعبة من القاموس، وإلا عنوانها من الخادم: لعبة جديدة بلا ترجمة تُقرأ باسمها

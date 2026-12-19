@@ -51,8 +51,12 @@ export default async function handler(req, res) {
       if (gameById(id) || id.startsWith('g:')) continue
       games.push(card(id, String(row.status || 'published'), row))
     }
+    // Community games the owner hid: the home page drops them from "developer games".
+    const hiddenCommunity = rows
+      .filter((g) => String(g.id).startsWith('g:') && String(g.status || 'published') !== 'published')
+      .map((g) => String(g.id))
     res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30')
-    return res.status(200).json({ games })
+    return res.status(200).json({ games, hiddenCommunity })
   } catch {
     return res.status(200).json({ games: fallback() })
   }
