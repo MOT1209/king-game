@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import {
-  Activity, AlertCircle, Ban, Check, ClipboardList, Crown, ExternalLink, Gamepad2, LayoutDashboard,
+  Activity, AlertCircle, AlertTriangle, Ban, Check, ClipboardList, Crown, Download, ExternalLink, Gamepad2, LayoutDashboard,
   Loader2, RefreshCw, Search, ShieldCheck, ShieldOff, SlidersHorizontal, Trash2, Trophy, UserRound, Users, X,
 } from 'lucide-react'
 import { useI18n } from '../i18n'
@@ -15,6 +15,7 @@ import { adminText } from './admin/strings'
 import { gameEmoji, gameTitleIn, SITE_GAME_IDS } from '../site'
 import { refreshHiddenGames } from '../hooks/useGameStatus'
 import Avatar from '../components/Avatar'
+import { downloadCsv, today } from './admin/csv'
 
 const emojiOf = (id) => gameEmoji(id)
 
@@ -212,6 +213,15 @@ function RefreshButton({ T, onClick, busy }) {
   )
 }
 
+function CsvButton({ T, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="admin-focus inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-[12.5px] text-white/65 hover:text-white">
+      <Download className="h-3.5 w-3.5" />
+      {T('csv.export')}
+    </button>
+  )
+}
+
 function Confirm({ T, text, danger, onConfirm, onCancel, busy }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onCancel() }
@@ -263,6 +273,8 @@ function Overview({ T, fmt, gameName }) {
         <Stat icon={Trophy} label={T('ov.scoresWeek')} value={fmt.num(data.resultsWeek)} note={T('ov.scoresTotal', { n: fmt.num(data.results) })} />
         <Stat icon={Activity} label={T('ov.plays')} value={fmt.num(data.totalPlays)} />
       </div>
+
+      {Array.isArray(data.daily) && data.daily.length > 0 && <DailyChart T={T} fmt={fmt} days={data.daily} />}
 
       <div className="grid gap-5 lg:grid-cols-5">
         <section className="admin-card rounded-3xl p-5 lg:col-span-3">
@@ -355,6 +367,52 @@ function Overview({ T, fmt, gameName }) {
   )
 }
 
+/** نشاط آخر 14 يومًا: النتائج المسجّلة (أعمدة) واللاعبون النشطون والحسابات الجديدة. */
+function DailyChart({ T, fmt, days }) {
+  const [hover, setHover] = useState(null)
+  const max = Math.max(1, ...days.map((d) => d.scores))
+  const total = days.reduce((a, d) => ({ scores: a.scores + d.scores, newUsers: a.newUsers + d.newUsers }), { scores: 0, newUsers: 0 })
+  const shown = hover === null ? null : days[hover]
+  const label = (day) => fmt.date(day + 'T12:00:00Z').replace(/\s*\d{4}$/, '')
+  return (
+    <section className="admin-card rounded-3xl p-5">
+      <SectionTitle>{T('ov.daily.title')}</SectionTitle>
+      <p className="-mt-1 mb-4 text-[12px] text-white/50">
+        {shown
+          ? T('ov.daily.day', { d: label(shown.day), s: fmt.num(shown.scores), p: fmt.num(shown.players), u: fmt.num(shown.newUsers) })
+          : T('ov.daily.sub', { s: fmt.num(total.scores), u: fmt.num(total.newUsers) })}
+      </p>
+      <div dir="ltr" className="flex h-36 items-end gap-1.5" onMouseLeave={() => setHover(null)}>
+        {days.map((d, i) => (
+          <button
+            key={d.day}
+            type="button"
+            onMouseEnter={() => setHover(i)}
+            onFocus={() => setHover(i)}
+            onClick={() => setHover(i)}
+            aria-label={T('ov.daily.day', { d: label(d.day), s: d.scores, p: d.players, u: d.newUsers })}
+            className="admin-focus group relative flex h-full flex-1 flex-col justify-end"
+          >
+            {d.newUsers > 0 && <span className="mx-auto mb-1 h-1.5 w-1.5 rounded-full bg-sky-300" aria-hidden="true" />}
+            <span
+              className={`block w-full rounded-t-md transition ${hover === i ? 'bg-amber-300' : 'bg-amber-400/55 group-hover:bg-amber-300/80'}`}
+              style={{ height: `${Math.max(d.scores ? 6 : 2, (d.scores / max) * 100)}%`, opacity: d.scores ? 1 : 0.35 }}
+            />
+          </button>
+        ))}
+      </div>
+      <div dir="ltr" className="mt-1.5 flex justify-between text-[10.5px] text-white/35">
+        <span>{label(days[0].day)}</span>
+        <span>{label(days[days.length - 1].day)}</span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-4 text-[11.5px] text-white/50">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-amber-400/70" />{T('ov.daily.scores')}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-sky-300" />{T('ov.daily.newUsers')}</span>
+      </div>
+    </section>
+  )
+}
+
 function Stat({ icon: Icon, label, value, note }) {
   return (
     <div className="admin-card rounded-3xl p-4 md:p-5">
@@ -378,6 +436,7 @@ function ScoreList({ rows, T, fmt, gameName, onDelete }) {
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-[13.5px] font-bold text-white/90">{name}</span>
                   {!s.user_id && <span className="shrink-0 rounded-full border border-white/10 px-1.5 py-0.5 text-[10px] text-white/40">{T('s.guest')}</span>}
+                  {s.suspicious && <span title={T('s.oddHint')} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-300/40 bg-rose-400/10 px-1.5 py-0.5 text-[10px] text-rose-200"><AlertTriangle className="h-3 w-3" />{T('s.oddBadge')}</span>}
                 </div>
                 {s.account_name && s.player_name && s.player_name !== s.account_name && (
                   <div className="truncate text-[11px] text-white/35">{T('s.typed', { name: s.player_name })}</div>
@@ -462,7 +521,12 @@ function UsersTab({ T, fmt, acct }) {
       </div>
       <div className="mt-3 flex items-center justify-between text-[12px] text-white/45">
         <span>{T('u.count', { n: fmt.num(list.length) })}</span>
-        <RefreshButton T={T} onClick={reload} busy={loading} />
+        <div className="flex items-center gap-2">
+          <CsvButton T={T} onClick={() => downloadCsv(`king-game-accounts-${today()}.csv`,
+            [T('csv.name'), T('csv.email'), T('csv.role'), T('csv.suspended'), T('csv.joined'), T('csv.lastSeen')],
+            list.map((u) => [u.display_name || u.username || '', u.email || '', u.role, u.suspended ? '1' : '0', (u.created_at || '').slice(0, 10), (u.last_seen_at || '').slice(0, 10)]))} />
+          <RefreshButton T={T} onClick={reload} busy={loading} />
+        </div>
       </div>
 
       {list.length === 0 ? <Empty T={T} /> : (
@@ -604,12 +668,15 @@ function ScoresTab({ T, fmt, acct, gameName }) {
   const closeToast = useCallback(() => setToast({ msg: '', error: '' }), [])
   const games = SITE_GAME_IDS
   const [q, setQ] = useState('')
+  const [onlyOdd, setOnlyOdd] = useState(false)
+  const oddCount = (data?.scores || []).filter((s) => s.suspicious).length
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase()
-    const list = data?.scores || []
+    let list = data?.scores || []
+    if (onlyOdd) list = list.filter((s) => s.suspicious)
     if (!term) return list
     return list.filter((s) => [s.account_name, s.player_name].some((v) => String(v || '').toLowerCase().includes(term)))
-  }, [data, q])
+  }, [data, q, onlyOdd])
 
   async function remove(s) {
     setBusy(true)
@@ -642,6 +709,13 @@ function ScoresTab({ T, fmt, acct, gameName }) {
           <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={T('s.search')} className="admin-input admin-input-icon w-full" />
         </label>
+        <button type="button" onClick={() => setOnlyOdd((v) => !v)} aria-pressed={onlyOdd} className={`admin-focus inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12.5px] ${onlyOdd ? 'border-rose-300/50 bg-rose-400/15 text-rose-100' : 'border-white/10 text-white/60'}`}>
+          <AlertTriangle className="h-3.5 w-3.5" />
+          {T('s.odd', { n: fmt.num(oddCount) })}
+        </button>
+        <CsvButton T={T} onClick={() => downloadCsv(`king-game-scores-${today()}.csv`,
+          [T('csv.player'), T('s.guest'), T('s.game'), T('s.score'), T('csv.seconds'), T('s.when'), T('csv.odd')],
+          shown.map((s) => [scoreName(s), s.user_id ? '0' : '1', gameName(s.game_id), s.score, s.duration_seconds || '', (s.created_at || '').replace('T', ' ').slice(0, 16), s.suspicious ? '1' : '0']))} />
         <RefreshButton T={T} onClick={reload} busy={loading} />
       </div>
       <div className="mt-3">
