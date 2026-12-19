@@ -1,11 +1,11 @@
 {
   "name": "King Game",
   "short_name": "King Game",
-  "description": "منصة ألعاب King Game — العب، أضف ألعابك، وتنافس على الصدارة.",
+  "description": "كينغ للألعاب — ألعاب مجانية في المتصفح، أغلبها ثلاثية الأبعاد، مع لوحة صدارة وتحدٍّ يومي.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#07222B",
   "theme_color": "#07222B",
   "lang": "ar",
@@ -28,6 +28,33 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "id": "/",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "shortcuts": [
+    {
+      "name": "تحدّي اليوم",
+      "url": "./#/",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "حسابي",
+      "url": "./#/profile",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

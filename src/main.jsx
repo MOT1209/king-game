@@ -18,6 +18,7 @@ import { resolveFaceLang, onFaceLangChange } from './lib/_lang.js'
 import { onIdentityChange, identityAccountEpoch } from './lib/_identity-change'
 import { pagePublish, askWorkerPublish, isSamePublish } from './lib/_update-check'
 import GateLock from './components/GateLock'
+import './lib/install' // يلتقط حدث التثبيت مبكرًا
 
 // Error capture is now in index.html (regular <script>) so it runs
 // BEFORE ESM module linking — catching import/export errors that would

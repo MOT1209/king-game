@@ -18,6 +18,12 @@ export const LOGO_IMG = '/logo.svg'
 /** خلفية البطاقة الرئيسية: لقطات حقيقية من الألعاب */
 export const HERO_IMG = `${import.meta.env.BASE_URL || '/'}games/hero.webp`
 
+/** رابط مشاركة لعبة: صفحة لها عنوان وصورة معاينة خاصة (يخدمها worker/seo.js) */
+export const SHARE_ORIGIN = 'https://kinggame.dpdns.org'
+export function shareLink(key) {
+  return isSiteGame(key) && !String(key).includes('daily') ? `${SHARE_ORIGIN}/game/${key}` : SHARE_ORIGIN + '/'
+}
+
 export const MINER_IMG = '/icon-512.png'
 
 /** صور حقيقية من داخل كل لعبة (public/games) — تظهر أعلى بطاقة المكتبة */
