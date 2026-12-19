@@ -13,6 +13,7 @@ import Leaderboard from '../components/Leaderboard'
 import { useLeaderboard } from '../hooks/useLeaderboard'
 import Logo from '../components/Logo'
 import Avatar from '../components/Avatar'
+import DailyChallenge from '../components/DailyChallenge'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
 import { useHiddenGames, useGameLibrary } from '../hooks/useGameStatus'
@@ -403,6 +404,9 @@ export default function HomePage() {
             </div>
           </section>
         )}
+
+        {/* تحدّي اليوم */}
+        <DailyChallenge library={library.filter((g) => !hidden.has(g.key))} />
 
         {/* مكتبة الألعاب */}
         <section id="games" className="mt-8 scroll-mt-24">
