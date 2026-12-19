@@ -51,7 +51,7 @@ export const SITE_ID = 'site'
 export const SITE_DEFAULTS = {
   siteName: 'كينغ للألعاب',
   siteNameEn: 'King Game',
-  tagline: 'منصة ألعاب بطابع ملكي: مكتبة بطاقات تفاعلية وست ألعاب قابلة للعب مباشرة، كلها بعالم ثلاثي الأبعاد.',
+  tagline: 'منصة ألعاب بطابع ملكي: مكتبة متنامية من الألعاب القابلة للعب مباشرة في المتصفح، أغلبها بعالم ثلاثي الأبعاد.',
   status: 'online',
   company: 'Alking.ai',
   developer: 'راشد',

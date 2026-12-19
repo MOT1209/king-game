@@ -8,17 +8,17 @@ export function accountName(p) {
   return String(p.display_name || p.username || '').trim().slice(0, 40)
 }
 
-/** Map user_id -> { name, avatar, role } for the ids in `rows`. Never throws. */
+/** Map user_id -> { name, avatar, role, suspended } for the ids in `rows`. Never throws. */
 export async function profilesFor(base, headers, rows) {
   const ids = [...new Set((rows || []).map((r) => r && r.user_id).filter((id) => UUID.test(String(id || ''))))]
   if (!ids.length) return {}
   try {
-    const r = await fetch(`${base}/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,display_name,username,avatar_url,role`, { headers })
+    const r = await fetch(`${base}/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,display_name,username,avatar_url,role,suspended`, { headers })
     if (!r.ok) return {}
     const list = await r.json()
     const map = {}
     for (const p of Array.isArray(list) ? list : []) {
-      map[p.id] = { name: accountName(p), avatar: p.avatar_url || '', role: p.role || 'user' }
+      map[p.id] = { name: accountName(p), avatar: p.avatar_url || '', role: p.role || 'user', suspended: p.suspended === true }
     }
     // Like the site itself (src/lib/auth.js): when the profile has no photo or name,
     // use the sign-in account's (Google/GitHub picture, full name).

@@ -83,6 +83,7 @@ const ar = {
   's.confirmDelete': 'حذف نتيجة {score} للاعب {name} نهائيًا؟',
   's.seconds': '{n} ث',
   's.guest': 'زائر',
+  'ov.hiddenGame': 'مخفية · لا تُحسب',
   's.typed': 'الاسم المكتوب: {name}',
   's.search': 'ابحث باسم اللاعب',
   'ov.champions': 'متصدّرو الألعاب',
@@ -188,6 +189,7 @@ const en = {
   's.confirmDelete': 'Delete {name}’s score of {score} for good?',
   's.seconds': '{n}s',
   's.guest': 'Guest',
+  'ov.hiddenGame': 'Hidden · not counted',
   's.typed': 'Typed name: {name}',
   's.search': 'Search by player name',
   'ov.champions': 'Game leaders',
@@ -211,6 +213,7 @@ const en = {
 
 const de = {
   's.guest': 'Gast',
+  'ov.hiddenGame': 'Ausgeblendet · nicht gezählt',
   's.typed': 'Eingegebener Name: {name}',
   's.search': 'Nach Spielername suchen',
   'ov.champions': 'Spitzenreiter der Spiele',

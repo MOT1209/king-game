@@ -31,7 +31,7 @@ const ar = {
   // ── الموقع ──────────────────────────────────────────────
   'site.name': 'كينغ للألعاب',
   'site.tagline':
-    'منصة ألعاب بطابع ملكي: مكتبة بطاقات تفاعلية وست ألعاب قابلة للعب مباشرة، كلها بعالم ثلاثي الأبعاد.',
+    'منصة ألعاب بطابع ملكي: مكتبة متنامية من الألعاب القابلة للعب مباشرة في المتصفح، أغلبها بعالم ثلاثي الأبعاد.',
   'site.developer': 'راشد',
 
   'status.online': 'المنصة متاحة',
@@ -415,7 +415,7 @@ const ar = {
     'مطلق نجوم ثلاثي الأبعاد: ممر ضوئي بين النجوم، سفن معادية، ودروع لا تُلمس.',
   'about.next.title': 'ما تعمل عليه المنصة الآن',
   'about.next.text':
-    'ست ألعاب قابلة للعب فعلياً، ولوحة صدارة عامة تُحدّث لحظياً، ومكتبة مطورين مع King SDK ودليل ومراجعة، وثلاث لغات واجهة — إضافة لعبة أو تحسين الحالية تتم دون إعادة هيكلة المشروع.',
+    'أكثر من عشر ألعاب قابلة للعب فعلياً، ولوحة صدارة عامة تُحدّث لحظياً، ومكتبة مطورين مع King SDK ودليل ومراجعة، وثلاث لغات واجهة — إضافة لعبة أو تحسين الحالية تتم دون إعادة هيكلة المشروع.',
   'about.footer': '© {year} كينغ للألعاب',
 
   // ── الإعدادات ───────────────────────────────────────────
@@ -1125,6 +1125,8 @@ const ar = {
   'lib.cat.space': 'فضاء',
   'lib.cat.quiz': 'اختبار',
   'lib.cat.puzzle': 'ألغاز',
+  'lib.cat.sim': 'إدارة',
+  'lib.cat.arcade': 'أركيد',
   'lib.sort': 'الترتيب',
   'lib.sort.new': 'الأحدث',
   'lib.sort.plays': 'الأكثر لعباً',
@@ -1229,7 +1231,7 @@ const de = {
 
   'site.name': 'King Game',
   'site.tagline':
-    'Eine Spielplattform im königlichen Stil: eine interaktive Spielebibliothek mit fünf sofort spielbaren Spielen, vier davon in 3D.',
+    'Eine Spielplattform im königlichen Stil: eine wachsende Bibliothek mit Spielen, die sofort im Browser laufen, die meisten in 3D.',
   'site.developer': 'Raschid',
 
   'status.online': 'Plattform online',
@@ -2314,6 +2316,8 @@ const de = {
   'lib.cat.space': 'Weltraum',
   'lib.cat.quiz': 'Quiz',
   'lib.cat.puzzle': 'Puzzle',
+  'lib.cat.sim': 'Management',
+  'lib.cat.arcade': 'Arcade',
   'lib.sort': 'Sortierung',
   'lib.sort.new': 'Neueste',
   'lib.sort.plays': 'Meistgespielt',
@@ -2416,7 +2420,7 @@ const en = {
 
   'site.name': 'King Game',
   'site.tagline':
-    'A royal-themed game platform: an interactive library with six games you can play right away, all in 3D.',
+    'A royal-themed game platform: a growing library of games you can play right away in the browser, most of them in 3D.',
   'site.developer': 'Rashed',
 
   'status.online': 'Platform online',
@@ -3497,6 +3501,8 @@ const en = {
   'lib.cat.space': 'Space',
   'lib.cat.quiz': 'Quiz',
   'lib.cat.puzzle': 'Puzzle',
+  'lib.cat.sim': 'Management',
+  'lib.cat.arcade': 'Arcade',
   'lib.sort': 'Sort',
   'lib.sort.new': 'Newest',
   'lib.sort.plays': 'Most played',

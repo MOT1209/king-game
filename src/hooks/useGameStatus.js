@@ -10,7 +10,7 @@ import { useI18n } from '../i18n'
 const TTL = 30_000
 const BASE = import.meta.env.VITE_API_BASE || ''
 
-let memo = { at: 0, games: null }
+let memo = { at: 0, games: null, hiddenCommunity: [] }
 let inflight = null
 
 const titleMap = (title) =>
@@ -27,7 +27,8 @@ function load() {
       const games = list
         .filter((g) => g && g.id)
         .map((g) => ({ id: String(g.id), status: String(g.status || 'published'), title: titleMap(g.title) }))
-      memo = { at: Date.now(), games }
+      const hiddenCommunity = Array.isArray(data?.hiddenCommunity) ? data.hiddenCommunity.map(String) : []
+      memo = { at: Date.now(), games, hiddenCommunity }
       return games
     })
     .catch(() => memo.games)
@@ -39,7 +40,7 @@ function load() {
 
 /** إبطال الكاش بعد تغيير الحالة من لوحة الإدارة، فتصبح النتيجة فورية. */
 export function refreshHiddenGames() {
-  memo = { at: 0, games: memo.games }
+  memo = { ...memo, at: 0 }
   return load()
 }
 
@@ -69,6 +70,8 @@ export function useHiddenGames() {
   return useMemo(() => {
     const hidden = new Set()
     for (const g of games || []) if (g.status && g.status !== 'published') hidden.add(g.id)
+    // مجتمع: 'g:<id>' مخفية من لوحة الإدارة
+    for (const id of memo.hiddenCommunity || []) hidden.add(id)
     return hidden
   }, [games])
 }
