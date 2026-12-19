@@ -12,21 +12,29 @@ let warnedNoKey = false
 // (index.wasm.br, ~9 MB); browsers get it decompressed through Content-Encoding.
 async function hotelWasm(request, url, env) {
   const accept = request.headers.get('accept-encoding') || ''
-  if (!accept.includes('br')) return env.ASSETS.fetch(request)
+  if (!accept.includes('br')) {
+    return new Response('index.wasm is only served brotli-compressed: send "Accept-Encoding: br".', {
+      status: 406,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    })
+  }
   const assetUrl = new URL(url)
   assetUrl.pathname = '/games/hotel/index.wasm.br'
+  const reqHeaders = { 'accept-encoding': 'identity' }
+  // Forward the validator so the asset layer can answer 304 when nothing changed.
+  const inm = request.headers.get('if-none-match')
+  if (inm) reqHeaders['if-none-match'] = inm
   const res = await env.ASSETS.fetch(
-    new Request(assetUrl.toString(), {
-      method: request.method,
-      headers: { 'accept-encoding': 'identity' },
-    }),
+    new Request(assetUrl.toString(), { method: request.method, headers: reqHeaders }),
   )
-  if (!res.ok) return res
-  const headers = new Headers(res.headers)
+  if (!res.ok && res.status !== 304) return res
+  const headers = new Headers(res.headers) // keeps the asset's ETag
   headers.set('content-encoding', 'br')
   headers.set('content-type', 'application/wasm')
   headers.delete('content-length')
-  headers.set('cache-control', 'public, max-age=31536000, immutable')
+  // Fixed file name: browsers must revalidate, or a re-export with another Godot
+  // version would pair a stale engine with the new index.js/index.pck.
+  headers.set('cache-control', 'public, max-age=0, must-revalidate')
   return new Response(res.body, { status: res.status, headers, encodeBody: 'manual' })
 }
 
