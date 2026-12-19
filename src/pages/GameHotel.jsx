@@ -4,6 +4,7 @@ import { Home, Loader2, RotateCcw } from 'lucide-react'
 import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { createHotelBridge } from '../lib/hotelCloud'
 
 const GAME_ID = 'hotel'
 const GAME_URL = `${import.meta.env.BASE_URL || '/'}games/hotel/index.html`
@@ -22,6 +23,13 @@ export default function GameHotel() {
     description: t('game.hotel.sub'),
     full: true,
   })
+
+  // الحفظ السحابي: اللعبة تطلب حفظ الحساب عبر postMessage وترسل تقدّمها (للمسجّلين فقط).
+  useEffect(() => {
+    const onMessage = createHotelBridge(() => frameRef.current?.contentWindow)
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
 
   // الحزمة الأولى (wasm + pck) كبيرة نسبيًا: نعطيها وقتًا كافيًا قبل إظهار رسالة الفشل.
   useEffect(() => {
