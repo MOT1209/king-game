@@ -8129,6 +8129,82 @@ const pb = 300,
     "ShiftLeft",
     "ShiftRight",
   ]);
+const DEFAULT_KEYS = {
+  forward: "KeyW",
+  back: "KeyS",
+  left: "KeyA",
+  right: "KeyD",
+  jump: "Space",
+  sneak: "ShiftLeft",
+  inventory: "KeyE",
+  fly: "KeyF",
+};
+let keyRemap = new Map(),
+  keyBlocked = new Set();
+// Rebinding works by translating the pressed key back to the default key the
+// input code already understands, so the rest of the input code is unchanged.
+function setKeyBindings(keys) {
+  keyRemap = new Map();
+  keyBlocked = new Set();
+  const used = new Set(Object.values(keys));
+  for (const a of Object.keys(DEFAULT_KEYS))
+    if (keys[a] !== DEFAULT_KEYS[a]) {
+      keyRemap.set(keys[a], DEFAULT_KEYS[a]);
+      used.has(DEFAULT_KEYS[a]) || keyBlocked.add(DEFAULT_KEYS[a]);
+    }
+}
+function remapCode(code) {
+  return keyRemap.has(code) ? keyRemap.get(code) : keyBlocked.has(code) ? "Unbound" : code;
+}
+function keyLabel(code) {
+  return code
+    .replace(/^Key/, "")
+    .replace(/^Digit/, "")
+    .replace("Arrow", "")
+    .replace("Left", "L ")
+    .replace("Right", "R ")
+    .replace("Space", "Space")
+    .trim();
+}
+const padState = { prev: [], moving: !1, t: 0 };
+// Gamepad (standard mapping): sticks move and look, A jump, B sneak, RT break,
+// LT place, bumpers change slot, Y inventory, X fly, stick click sprint, Start pause.
+function pollGamepad(i, h, now, enabled, canFly, pause) {
+  const dt = Math.min(0.05, (now - (padState.t || now)) / 1e3);
+  padState.t = now;
+  const pad =
+    enabled && navigator.getGamepads
+      ? [...navigator.getGamepads()].find((g) => g && g.connected)
+      : null;
+  if (!pad) {
+    padState.moving && ((i.analogForward = 0), (i.analogStrafe = 0), (padState.moving = !1));
+    return;
+  }
+  const dz = (v) => (Math.abs(v) < 0.2 ? 0 : v),
+    b = (k) => !!pad.buttons[k]?.pressed,
+    prev = padState.prev,
+    edge = (k) => b(k) && !prev[k],
+    lx = dz(pad.axes[0] ?? 0),
+    ly = dz(pad.axes[1] ?? 0),
+    rx = dz(pad.axes[2] ?? 0),
+    ry = dz(pad.axes[3] ?? 0);
+  if (edge(9) && i.locked) pause();
+  if (i.locked) {
+    if (lx || ly || padState.moving)
+      ((i.analogStrafe = lx), (i.analogForward = -ly), (padState.moving = !!(lx || ly)));
+    (rx || ry) && Xd(i, rx * dt * 650, ry * dt * 650, mb);
+    b(0) !== !!prev[0] && (b(0) ? i.held.add("Space") : i.held.delete("Space"));
+    b(1) !== !!prev[1] && (b(1) ? i.held.add("ShiftLeft") : i.held.delete("ShiftLeft"));
+    b(7) !== !!prev[7] && (i.attack = b(7));
+    edge(6) && i.usePresses++;
+    edge(4) && Yd(i, i.hotbarSlot - 1, h);
+    edge(5) && Yd(i, i.hotbarSlot + 1, h);
+    edge(3) && h.onToggleInventory?.();
+    edge(2) && qd(i, "KeyF", !0, !1, now, h, { canFly });
+    edge(10) && (i.sprintLatched = !i.sprintLatched);
+  }
+  for (let k = 0; k < 17; k++) prev[k] = b(k);
+}
 function _b() {
   return {
     held: new Set(),
@@ -8144,6 +8220,7 @@ function _b() {
     analogForward: 0,
     analogStrafe: 0,
     lookScale: 1,
+    invertY: !1,
   };
 }
 function ph(i, t, e) {
@@ -8172,7 +8249,8 @@ function vb(i) {
 }
 function Xd(i, t, e, n) {
   i.locked &&
-    ((i.lookYaw -= t * n * i.lookScale), (i.lookPitch -= e * n * i.lookScale));
+    ((i.lookYaw -= t * n * i.lookScale),
+      (i.lookPitch -= e * n * i.lookScale * (i.invertY ? -1 : 1)));
 }
 function xb(i) {
   const t = { dyaw: i.lookYaw, dpitch: i.lookPitch };
@@ -8252,7 +8330,7 @@ function yb(i, t, e = {}, n = {}) {
         (m.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(m.tagName))
       )
         return;
-      qd(t, f.code, f.type === "keydown", f.repeat, r(), e, o) &&
+      qd(t, remapCode(f.code), f.type === "keydown", f.repeat, r(), e, o) &&
         f.preventDefault();
     },
     u = () => document.pointerLockElement === i,
@@ -8872,6 +8950,24 @@ E inventory · J encyclopedia · F fly (creative) · F3 debug · Esc pause`,
     "game.sound": "Sound",
     "game.difficulty": "Difficulty",
     "game.mode": "Game mode",
+    "ui.tab_general": "General",
+    "ui.tab_video": "Video",
+    "ui.tab_audio": "Audio",
+    "ui.tab_controls": "Controls",
+    "game.invert_y": "Invert Y axis",
+    "game.gamepad": "Gamepad",
+    "game.keybinds": "Key bindings",
+    "game.press_key": "Press a key…",
+    "game.reset_keys": "Reset keys",
+    "game.gamepad_note": "Click inside the game once, then use the controller.",
+    "act.forward": "Forward",
+    "act.back": "Back",
+    "act.left": "Left",
+    "act.right": "Right",
+    "act.jump": "Jump",
+    "act.sneak": "Sneak",
+    "act.inventory": "Inventory",
+    "act.fly": "Fly (creative)",
     "ui.create_world": "Create New World",
     "ui.create": "Create World",
     "ui.cancel": "Cancel",
@@ -8985,6 +9081,24 @@ E للحقيبة · J للموسوعة · F للطيران (الإبداع) · F
     "game.sound": "الصوت",
     "game.difficulty": "الصعوبة",
     "game.mode": "نمط اللعب",
+    "ui.tab_general": "عام",
+    "ui.tab_video": "الصورة",
+    "ui.tab_audio": "الصوت",
+    "ui.tab_controls": "التحكم",
+    "game.invert_y": "عكس المحور الرأسي",
+    "game.gamepad": "يد الألعاب",
+    "game.keybinds": "مفاتيح التحكم",
+    "game.press_key": "اضغط مفتاحاً…",
+    "game.reset_keys": "إعادة المفاتيح الافتراضية",
+    "game.gamepad_note": "اضغط داخل اللعبة مرة واحدة، ثم استخدم اليد.",
+    "act.forward": "للأمام",
+    "act.back": "للخلف",
+    "act.left": "يسار",
+    "act.right": "يمين",
+    "act.jump": "قفز",
+    "act.sneak": "تسلل",
+    "act.inventory": "الحقيبة",
+    "act.fly": "طيران (إبداعي)",
     "ui.create_world": "إنشاء عالم جديد",
     "ui.create": "إنشاء العالم",
     "ui.cancel": "إلغاء",
@@ -11004,7 +11118,17 @@ function Gl(i) {
     volume: 0.7,
     language: Gb(i.languages ?? []),
     difficulty: "normal",
+    invertY: !1,
+    gamepad: !0,
+    keys: { ...DEFAULT_KEYS },
   };
+}
+function normalizeKeys(k) {
+  const out = { ...DEFAULT_KEYS };
+  if (!k || typeof k != "object") return out;
+  for (const a of Object.keys(DEFAULT_KEYS))
+    typeof k[a] == "string" && /^[A-Za-z0-9]{1,16}$/.test(k[a]) && (out[a] = k[a]);
+  return new Set(Object.values(out)).size === Object.keys(out).length ? out : { ...DEFAULT_KEYS };
 }
 function UE(i, t) {
   const e = Gl(t);
@@ -11022,6 +11146,9 @@ function UE(i, t) {
     difficulty: DE.includes(n.difficulty) ? n.difficulty : e.difficulty,
     volume: Zs(Qr(n.volume, e.volume), 0, 1),
     language: Vb(n.language) ? n.language : e.language,
+    invertY: n.invertY === !0,
+    gamepad: n.gamepad !== !1,
+    keys: normalizeKeys(n.keys),
   };
 }
 function OE(i, t) {
@@ -11083,9 +11210,13 @@ function ja(i, t) {
 }
 const GE = `
 .bw-settings label{display:grid;grid-template-columns:minmax(84px,120px) minmax(90px,1fr) 44px;gap:10px;align-items:center;text-align:left;font-size:14px;min-height:44px}
-.bw-settings input[type=range]{width:100%;min-height:32px}
-.bw-settings select{font:inherit;font-size:16px;padding:6px 8px;border-radius:6px;background:#1c2630;color:#e8eef4;border:1px solid rgba(140,165,190,.4)}
+.bw-settings input[type=range]{width:100%;min-height:32px;accent-color:#6fbf4a}
+.bw-settings select{font:inherit;font-size:16px;padding:6px 8px;background:#3a3a3a;color:#f2f2f2;border:2px solid #111;box-shadow:inset 2px 2px 0 #6b6b6b,inset -2px -2px 0 #232323;border-radius:0}
 .bw-settings small{grid-column:1/-1;opacity:.65;font-size:12px}
+.bw-settings .bw-tabs{display:flex;gap:4px;margin-bottom:8px}
+.bw-settings .bw-tabs .bw-btn{flex:1 1 0;min-width:0;padding:8px 4px;font-size:14px}
+.bw-settings .bw-key{padding:6px 8px;font-size:14px;min-width:0}
+.bw-settings-body{max-height:calc(100vh - 190px);overflow-y:auto;padding-inline-end:4px}
 `;
 // "Create New World": game mode, difficulty and an optional seed.
 class CreateWorldScreen {
@@ -11183,7 +11314,7 @@ class VE {
     const r = rt("div", "bw-panel bw-menu bw-settings", this.root);
     ((this.heading = rt("h1", "", r)),
       (this.heading.textContent = et("ui.settings")),
-      (this.body = rt("div", "", r)));
+      (this.body = rt("div", "bw-settings-body", r)));
     const o = rt("button", "bw-btn primary", r);
     ((o.type = "button"),
       (o.textContent = et("ui.back")),
@@ -11214,10 +11345,19 @@ class VE {
   commit(t) {
     ((this.settings = t), this.onChange(t), this.render());
   }
+  tab = "general";
   render() {
     this.body.replaceChildren();
     const t = this.settings,
-      e = (r, o, a, l) => {
+      tabs = rt("div", "bw-tabs", this.body);
+    for (const id of ["general", "video", "audio", "controls"]) {
+      const b = rt("button", `bw-btn${id === this.tab ? " primary" : ""}`, tabs);
+      ((b.type = "button"),
+        (b.textContent = et(`ui.tab_${id}`)),
+        b.setAttribute("aria-pressed", String(id === this.tab)),
+        b.addEventListener("click", () => ((this.tab = id), this.render())));
+    }
+    const e = (r, o, a, l) => {
         const c = rt("label", "", this.body);
         rt("span", "", c).textContent = r;
         const u = rt("select", "", c);
@@ -11244,14 +11384,46 @@ class VE {
             () => (g.textContent = u(Number(p.value))),
           ),
           p.addEventListener("change", () => this.commit(h(Number(p.value)))));
-      };
-    (e(
-      et("ui.language"),
-      t.language,
-      Fb.map((r) => [r.id, r.label]),
-      (r) => ({ ...t, language: r }),
-    ),
-      e(
+      },
+      onOff = (label, value, set) =>
+        e(
+          label,
+          value ? "on" : "off",
+          [
+            ["on", et("ui.on")],
+            ["off", et("ui.off")],
+          ],
+          (r) => set(r === "on"),
+        );
+    if (this.tab === "general") {
+      (e(
+        et("ui.language"),
+        t.language,
+        Fb.map((r) => [r.id, r.label]),
+        (r) => ({ ...t, language: r }),
+      ),
+        e(
+          et("game.mode"),
+          this.gameMode,
+          [
+            ["survival", et("ui.survival")],
+            ["creative", et("ui.creative")],
+          ],
+          (r) => (this.onModeChange?.(r), t),
+        ),
+        e(
+          et("game.difficulty"),
+          t.difficulty,
+          [
+            ["peaceful", et("game.diff_peaceful")],
+            ["easy", et("game.diff_easy")],
+            ["normal", et("game.diff_normal")],
+            ["hard", et("game.diff_hard")],
+          ],
+          (r) => ({ ...t, difficulty: r }),
+        ));
+    } else if (this.tab === "video") {
+      (e(
         et("ui.quality"),
         t.quality,
         [
@@ -11261,33 +11433,25 @@ class VE {
         ],
         (r) => FE(t, r),
       ),
-      n(
-        et("game.view_distance"),
-        t.renderDistance,
-        Dh,
-        Nh,
-        1,
-        (r) => `${r}`,
-        (r) => ({ ...t, renderDistance: r }),
-      ),
-      n(
-        et("game.look_speed"),
-        t.sensitivity,
-        ef,
-        nf,
-        0.1,
-        (r) => `${r.toFixed(1)}x`,
-        (r) => ({ ...t, sensitivity: r }),
-      ),
-      n(
-        et("game.hud_size"),
-        t.hudScale,
-        sf,
-        mc,
-        0.05,
-        (r) => `${Math.round(r * 100)}%`,
-        (r) => ({ ...t, hudScale: r }),
-      ),
+        n(
+          et("game.view_distance"),
+          t.renderDistance,
+          Dh,
+          Nh,
+          1,
+          (r) => `${r}`,
+          (r) => ({ ...t, renderDistance: r }),
+        ),
+        n(
+          et("game.hud_size"),
+          t.hudScale,
+          sf,
+          mc,
+          0.05,
+          (r) => `${Math.round(r * 100)}%`,
+          (r) => ({ ...t, hudScale: r }),
+        ));
+    } else if (this.tab === "audio") {
       n(
         et("game.sound"),
         t.volume,
@@ -11296,37 +11460,56 @@ class VE {
         0.05,
         (r) => (r <= 0 ? et("ui.off") : `${Math.round(r * 100)}%`),
         (r) => ({ ...t, volume: r }),
+      );
+    } else {
+      (n(
+        et("game.look_speed"),
+        t.sensitivity,
+        ef,
+        nf,
+        0.1,
+        (r) => `${r.toFixed(1)}x`,
+        (r) => ({ ...t, sensitivity: r }),
       ),
-      e(
-        et("game.difficulty"),
-        t.difficulty,
-        [
-          ["peaceful", et("game.diff_peaceful")],
-          ["easy", et("game.diff_easy")],
-          ["normal", et("game.diff_normal")],
-          ["hard", et("game.diff_hard")],
-        ],
-        (r) => ({ ...t, difficulty: r }),
-      ),
-      e(
-        et("game.mode"),
-        this.gameMode,
-        [
-          ["survival", et("ui.survival")],
-          ["creative", et("ui.creative")],
-        ],
-        (r) => (this.onModeChange?.(r), t),
-      ),
-      e(
-        et("game.touch_controls"),
-        t.touch,
-        [
-          ["auto", et("game.auto")],
-          ["on", et("ui.on")],
-          ["off", et("ui.off")],
-        ],
-        (r) => ({ ...t, touch: r }),
-      ));
+        onOff(et("game.invert_y"), t.invertY, (r) => ({ ...t, invertY: r })),
+        e(
+          et("game.touch_controls"),
+          t.touch,
+          [
+            ["auto", et("game.auto")],
+            ["on", et("ui.on")],
+            ["off", et("ui.off")],
+          ],
+          (r) => ({ ...t, touch: r }),
+        ),
+        onOff(et("game.gamepad"), t.gamepad, (r) => ({ ...t, gamepad: r })));
+      rt("div", "bw-create-label", this.body).textContent = et("game.keybinds");
+      for (const act of Object.keys(DEFAULT_KEYS)) {
+        const row = rt("label", "", this.body);
+        rt("span", "", row).textContent = et(`act.${act}`);
+        const kb = rt("button", "bw-btn bw-key", row);
+        ((kb.type = "button"), (kb.textContent = keyLabel(t.keys[act])), rt("span", "", row));
+        kb.addEventListener("click", () => {
+          kb.textContent = et("game.press_key");
+          const onKey = (ev) => {
+            (ev.preventDefault(), ev.stopImmediatePropagation());
+            window.removeEventListener("keydown", onKey, !0);
+            const code = ev.code;
+            if (code === "Escape" || code === "F3" || /^Digit\d$/.test(code) || code === "Unidentified")
+              return this.render();
+            const keys = { ...t.keys },
+              other = Object.keys(keys).find((x) => x !== act && keys[x] === code);
+            (other && (keys[other] = keys[act]), (keys[act] = code), this.commit({ ...t, keys }));
+          };
+          window.addEventListener("keydown", onKey, !0);
+        });
+      }
+      const reset = rt("button", "bw-btn", this.body);
+      ((reset.type = "button"),
+        (reset.textContent = et("game.reset_keys")),
+        reset.addEventListener("click", () => this.commit({ ...t, keys: { ...DEFAULT_KEYS } })));
+      rt("small", "", this.body).textContent = et("game.gamepad_note");
+    }
     const s = rt("small", "", this.body);
     s.textContent = `${et("game.settings_note")} ${et("game.language_note")}`;
   }
@@ -11793,7 +11976,7 @@ async function JE() {
   const S = new hE(t, b),
     E = new CE(t, b),
     N = _b();
-  N.lookScale = g.sensitivity;
+  ((N.lookScale = g.sensitivity), (N.invertY = g.invertY), setKeyBindings(g.keys));
   const C = new Qb();
   (C.setVolume(g.volume), (f.events.onSound = ($, kt, vt) => C.play($, kt, vt)));
   const R = new iE();
@@ -11937,6 +12120,8 @@ ${et("game.controls_desktop")}`}`,
           f.setQuality(g.quality),
           C.setVolume(g.volume),
           (N.lookScale = g.sensitivity),
+          (N.invertY = g.invertY),
+          setKeyBindings(g.keys),
           ja(S.root, g.hudScale),
           (_ = Eh(g, d)),
           syncMobile());
@@ -12073,6 +12258,7 @@ ${et("game.controls_desktop")}`}`,
           V.isVisible &&
           f.player.look(Math.min(0.05, ($ - lastSpin) / 1e3) * 0.08, 0),
           (lastSpin = $));
+        pollGamepad(N, y, $, g.gamepad, f.player.canFly, X);
         const kt = xb(N);
         (f.update({
           move: vb(N),
