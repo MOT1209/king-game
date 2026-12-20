@@ -8968,6 +8968,15 @@ E inventory · J encyclopedia · F fly (creative) · F3 debug · Esc pause`,
     "act.sneak": "Sneak",
     "act.inventory": "Inventory",
     "act.fly": "Fly (creative)",
+    "ui.worlds": "Worlds",
+    "ui.world_word": "World",
+    "ui.world_play": "Play",
+    "ui.world_delete": "Delete",
+    "ui.world_current": "Current",
+    "ui.world_name": "World name (optional)",
+    "ui.world_none": "No saved worlds yet.",
+    "game.world_delete_confirm": "Delete this world forever?",
+    "game.world_switch_confirm": "Save this world and switch to the other one?",
     "ui.create_world": "Create New World",
     "ui.create": "Create World",
     "ui.cancel": "Cancel",
@@ -9099,6 +9108,15 @@ E للحقيبة · J للموسوعة · F للطيران (الإبداع) · F
     "act.sneak": "تسلل",
     "act.inventory": "الحقيبة",
     "act.fly": "طيران (إبداعي)",
+    "ui.worlds": "العوالم",
+    "ui.world_word": "عالم",
+    "ui.world_play": "العب",
+    "ui.world_delete": "احذف",
+    "ui.world_current": "الحالي",
+    "ui.world_name": "اسم العالم (اختياري)",
+    "ui.world_none": "لا توجد عوالم محفوظة بعد.",
+    "game.world_delete_confirm": "حذف هذا العالم نهائياً؟",
+    "game.world_switch_confirm": "حفظ هذا العالم والانتقال إلى الآخر؟",
     "ui.create_world": "إنشاء عالم جديد",
     "ui.create": "إنشاء العالم",
     "ui.cancel": "إلغاء",
@@ -9768,6 +9786,9 @@ class Mh {
   async delete(t) {
     this.data.delete(t);
   }
+  async keys() {
+    return [...this.data.keys()];
+  }
 }
 const rE = "blockworld",
   Jn = "saves";
@@ -9805,6 +9826,9 @@ class fc {
   }
   async delete(t) {
     await Ka(this.db.transaction(Jn, "readwrite").objectStore(Jn).delete(t));
+  }
+  async keys() {
+    return (await Ka(this.db.transaction(Jn, "readonly").objectStore(Jn).getAllKeys())).map(String);
   }
 }
 async function oE(i) {
@@ -9925,6 +9949,14 @@ const yh = "bw-ui-styles",
 .bw-create-row .bw-btn{flex:1 1 0;min-width:0;padding:8px 6px;font-size:14px}
 .bw-create-seed{font:inherit;font-size:15px;padding:9px 10px;background:#000;color:#fff;border:2px solid #a0a0a0;outline:none;direction:ltr}
 .bw-create-seed:focus{border-color:#fff}
+.bw-worlds{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 220px);overflow-y:auto}
+.bw-world-row{display:flex;gap:6px;align-items:center;background:rgba(0,0,0,.25);padding:6px}
+.bw-world-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:start}
+.bw-world-info b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bw-world-info span{font-size:12px;opacity:.7}
+.bw-world-info em{font-size:11px;color:#9be37a;font-style:normal}
+.bw-world-row .bw-btn{padding:6px 10px;font-size:13px;min-width:0}
+.bw-world-row .bw-btn:disabled{opacity:.4;pointer-events:none}
 .bw-death h1{font-size:42px;text-shadow:3px 3px 0 #3f3f3f}
 .bw-menu p{margin:0;font-size:13px;opacity:.8;white-space:pre-line}
 .bw-menu .bw-btn{min-height:44px}
@@ -11218,6 +11250,97 @@ const GE = `
 .bw-settings .bw-key{padding:6px 8px;font-size:14px;min-width:0}
 .bw-settings-body{max-height:calc(100vh - 190px);overflow-y:auto;padding-inline-end:4px}
 `;
+const WORLDS_KEY = "kingcraft:worlds";
+function readWorldMeta() {
+  try {
+    return JSON.parse(window.localStorage.getItem(WORLDS_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+function touchWorld(key, name) {
+  try {
+    const m = readWorldMeta();
+    m[key] = { ...(m[key] || {}), ...(name ? { name } : {}), played: Date.now() };
+    window.localStorage.setItem(WORLDS_KEY, JSON.stringify(m));
+  } catch {
+    /* storage blocked */
+  }
+}
+function forgetWorld(key) {
+  try {
+    const m = readWorldMeta();
+    delete m[key];
+    window.localStorage.setItem(WORLDS_KEY, JSON.stringify(m));
+  } catch {
+    /* storage blocked */
+  }
+}
+// "Worlds": every saved world, newest first, with play and delete.
+class WorldsScreen {
+  constructor(parent, handlers) {
+    (Cs(),
+      (this.root = rt("div", "bw-screen hidden", parent)),
+      (this.panel = rt("div", "bw-panel bw-menu bw-create", this.root)),
+      (this.h = handlers));
+  }
+  get isVisible() {
+    return !this.root.classList.contains("hidden");
+  }
+  async show(currentKey) {
+    this.currentKey = currentKey;
+    this.root.classList.remove("hidden");
+    await this.render();
+  }
+  hide() {
+    this.root.classList.add("hidden");
+  }
+  async render() {
+    const p = this.panel,
+      meta = readWorldMeta();
+    p.replaceChildren();
+    rt("h1", "", p).textContent = et("ui.worlds");
+    let keys = [];
+    try {
+      keys = (await this.h.listKeys()).filter((k) => /^world:\d+:(survival|creative)$/.test(k));
+    } catch {
+      /* no storage */
+    }
+    keys.includes(this.currentKey) || keys.push(this.currentKey);
+    keys.sort((a, b) => (meta[b]?.played ?? 0) - (meta[a]?.played ?? 0));
+    const list = rt("div", "bw-worlds", p);
+    if (!keys.length) rt("small", "", list).textContent = et("ui.world_none");
+    for (const key of keys) {
+      const [, seed, mode] = key.split(":"),
+        row = rt("div", "bw-world-row", list),
+        info = rt("div", "bw-world-info", row),
+        name = meta[key]?.name || `${et("ui.world_word")} ${seed}`;
+      rt("b", "", info).textContent = name;
+      const when = meta[key]?.played ? ` · ${new Date(meta[key].played).toLocaleDateString()}` : "";
+      rt("span", "", info).textContent =
+        `${et(mode === "creative" ? "ui.creative" : "ui.survival")} · ${et("ui.seed")} ${seed}${when}`;
+      const isCur = key === this.currentKey;
+      if (isCur) rt("em", "", info).textContent = et("ui.world_current");
+      const play = rt("button", "bw-btn primary", row);
+      ((play.type = "button"),
+        (play.textContent = et("ui.world_play")),
+        (play.disabled = isCur),
+        play.addEventListener("click", () => this.h.onPlay(Number(seed), mode)));
+      const del = rt("button", "bw-btn danger", row);
+      ((del.type = "button"),
+        (del.textContent = et("ui.world_delete")),
+        (del.disabled = isCur),
+        del.addEventListener("click", async () => {
+          window.confirm(et("game.world_delete_confirm")) &&
+            (await this.h.onDelete(key), forgetWorld(key), this.render());
+        }));
+    }
+    const back = rt("button", "bw-btn", p);
+    ((back.type = "button"),
+      (back.textContent = et("ui.back")),
+      back.addEventListener("click", () => this.h.onBack()));
+  }
+}
 // "Create New World": game mode, difficulty and an optional seed.
 class CreateWorldScreen {
   constructor(parent, onCreate, onCancel) {
@@ -11281,6 +11404,9 @@ class CreateWorldScreen {
     ((seed.type = "text"),
       (seed.inputMode = "numeric"),
       (seed.placeholder = et("ui.seed_placeholder")));
+    rt("div", "bw-create-label", p).textContent = et("ui.world_name");
+    const wname = rt("input", "bw-create-seed", p);
+    ((wname.type = "text"), (wname.maxLength = 32), (wname.style.direction = "auto"));
     const go = rt("button", "bw-btn primary", p);
     ((go.type = "button"),
       (go.textContent = et("ui.create")),
@@ -11290,6 +11416,7 @@ class CreateWorldScreen {
           mode: this.mode,
           difficulty: this.difficulty,
           seed: seed.value.trim() && Number.isSafeInteger(n) && n > 0 ? n >>> 0 : null,
+          name: wname.value.trim().slice(0, 32),
         });
       }));
     const back = rt("button", "bw-btn", p);
@@ -11946,6 +12073,7 @@ async function JE() {
     a = e.has("difficulty"),
     l = await oE(typeof indexedDB > "u" ? void 0 : indexedDB),
     c = AM(n.seedInt, s);
+  touchWorld(c);
   let u = null,
     h = "";
   try {
@@ -12135,17 +12263,30 @@ ${et("game.controls_desktop")}`}`,
   const cw = new CreateWorldScreen(
     t,
     (opt) => {
-      window.confirm(et("game.new_world_confirm")) &&
-        (L.stop(),
-        (g = { ...g, difficulty: opt.difficulty }),
-        kE(p, g),
-        storeMode(opt.mode),
-        // A new world gets a new random seed unless the player typed one.
-        storeSeed(opt.seed ?? randomSeed()),
-        l.delete(c).finally(reloadWorld));
+      // The current world is saved and stays in the Worlds list.
+      L.stop();
+      g = { ...g, difficulty: opt.difficulty };
+      kE(p, g);
+      storeMode(opt.mode);
+      // A new world gets a new random seed unless the player typed one.
+      const newSeed = opt.seed ?? randomSeed();
+      storeSeed(newSeed);
+      touchWorld(AM(newSeed, opt.mode), opt.name);
+      Y.now().catch(() => {}).finally(reloadWorld);
     },
     () => (cw.hide(), V.show()),
   );
+  const ws = new WorldsScreen(t, {
+    listKeys: () => l.keys(),
+    onPlay: (seed, mode) =>
+      window.confirm(et("game.world_switch_confirm")) &&
+      (L.stop(),
+      storeMode(mode),
+      storeSeed(seed),
+      Y.now().catch(() => {}).finally(reloadWorld)),
+    onDelete: (key) => l.delete(key),
+    onBack: () => (ws.hide(), V.show()),
+  });
   ((Zt.gameMode = s),
     (Zt.onModeChange = (m) => {
       m === s ||
@@ -12178,6 +12319,10 @@ ${et("game.controls_desktop")}`}`,
       {
         label: et("ui.new_world"),
         onClick: () => (V.hide(), cw.show(s, g.difficulty)),
+      },
+      {
+        label: et("ui.worlds"),
+        onClick: () => (V.hide(), ws.show(c)),
       },
           ]
         : [
