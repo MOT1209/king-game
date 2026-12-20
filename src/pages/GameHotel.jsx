@@ -5,6 +5,7 @@ import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { createHotelBridge } from '../lib/hotelCloud'
+import HotelBoard from '../components/HotelBoard'
 
 const GAME_ID = 'hotel'
 const GAME_URL = `${import.meta.env.BASE_URL || '/'}games/hotel/index.html`
@@ -67,6 +68,7 @@ export default function GameHotel() {
       >
         <Home className="h-4 w-4" />
       </Link>
+      <HotelBoard />
       {!ready && !failed && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-[#0b0f14]">
           <div className="flex flex-col items-center gap-3 text-center text-white/70">
