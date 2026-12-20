@@ -2514,6 +2514,8 @@ class eS {
     this.rng = t;
   }
   entities = [];
+  // Dead mobs that are still tipping over; drawn only, no collision or AI.
+  corpses = [];
   nextId = 1;
   playerHits = new WeakSet();
   spawnTimer = 0;
@@ -2546,6 +2548,9 @@ class eS {
     return (this.entities.push(r), r);
   }
   tick(t, e, n, s = {}) {
+    for (let a = this.corpses.length - 1; a >= 0; a--)
+      ((this.corpses[a].deadAge += n),
+        this.corpses[a].deadAge > 0.9 && this.corpses.splice(a, 1));
     if (
       ((this.spawnTimer += n), this.spawningEnabled && this.spawnTimer >= Kx)
     ) {
@@ -2635,6 +2640,7 @@ class eS {
   }
   kill(t, e) {
     const [n] = this.entities.splice(t, 1);
+    ((n.deadAge = 0), (n.hurtTime = 1), this.corpses.push(n));
     e.onKill?.(n, this.playerHits.has(n));
     for (const s of tS(n.def, this.rng)) e.dropLoot?.(s, n.x, n.y + 0.5, n.z);
   }
@@ -5760,6 +5766,33 @@ class HeldView {
       this.item.rotation.set(-0.15, -0.7, 0.1),
       (this.item.visible = !1),
       this.root.add(this.item));
+    // Held block: a small cube drawn with the block's own face textures.
+    ((this.cube = new Ke(by, [])),
+      this.cube.scale.setScalar(0.13),
+      this.cube.position.set(0.25, -0.17, -0.5),
+      this.cube.rotation.set(0.3, -0.65, 0),
+      (this.cube.visible = !1),
+      this.root.add(this.cube));
+  }
+  cubeMats = new Map();
+  cubeFor(key) {
+    let m = this.cubeMats.get(key);
+    if (m) return m;
+    // Order of a box's faces: +x, -x, +y, -y, +z, -z. Shades fake the lighting.
+    const faces = [
+      [zo, 0.7],
+      [zo, 0.7],
+      [nr, 1],
+      [oc, 0.5],
+      [ac, 0.85],
+      [zo, 0.7],
+    ];
+    m = faces.map(([face, shade]) => {
+      const tex = new ic(this.icons.tileCanvas(key, face));
+      ((tex.magFilter = we), (tex.minFilter = we), (tex.colorSpace = on));
+      return { mat: new lr({ map: tex }), shade };
+    });
+    return (this.cubeMats.set(key, m), m);
   }
   materials = [];
   textures = new Map();
@@ -5769,10 +5802,19 @@ class HeldView {
   setItem(stack) {
     const key = stack?.item ?? "";
     if (key === this.heldKey) return;
-    if (((this.heldKey = key), !key)) {
+    if (((this.heldKey = key), (this.cube.visible = !1), !key)) {
       ((this.item.visible = !1), (this.arm.visible = !0));
       return;
     }
+    if (Ed(key) && bd(key) > 0 && ce(bd(key))?.render !== "cross") {
+      ((this.curCube = this.cubeFor(key)),
+        (this.cube.material = this.curCube.map((x) => x.mat)),
+        (this.cube.visible = !0),
+        (this.item.visible = !1),
+        (this.arm.visible = !1));
+      return;
+    }
+    this.curCube = null;
     let tex = this.textures.get(key);
     (tex ||
       ((tex = new ic(this.icons.canvasFor(key))),
@@ -5800,6 +5842,8 @@ class HeldView {
       (this.root.rotation.y = sw * 0.25));
     for (const [m, c] of this.materials) m.color.copy(c).multiplyScalar(light);
     this.itemMat.color.setScalar(light);
+    if (this.curCube && this.cube.visible)
+      for (const f of this.curCube) f.mat.color.setScalar(light * f.shade);
   }
   render(renderer, aspect) {
     (this.camera.aspect !== aspect &&
@@ -5832,7 +5876,11 @@ class wy {
         continue;
       const h = a.def.model === "wisp" ? Math.sin(r * 2.5 + a.id) * 0.08 : 0;
       (l.group.position.set(a.x, a.y + h, a.z), (l.group.rotation.y = a.yaw));
-      const d = Math.sin(a.walkPhase) * 0.6;
+      // A dead mob tips onto its side, then shrinks away.
+      const dead = a.deadAge !== void 0;
+      ((l.group.rotation.z = dead ? Math.min(1, a.deadAge / 0.35) * (Math.PI / 2) : 0),
+        l.group.scale.setScalar(dead ? Math.max(0.01, Math.min(1, (0.9 - a.deadAge) / 0.3)) : 1));
+      const d = dead ? 0 : Math.sin(a.walkPhase) * 0.6;
       l.legs.forEach((S, E) => {
         S.rotation.x = E % 2 === 0 ? d : -d;
       });
@@ -7982,7 +8030,7 @@ class fb {
       this.chunkRenderer.rebuildBudgeted(eb),
       this.dropRenderer?.sync(this.drops.drops, this.clock() / 1e3),
       this.entityRenderer.sync(
-        this.entities.entities,
+        this.entities.entities.concat(this.entities.corpses),
         this.camera.position,
         this.camera.far,
         Math.max(this.world.dayFactor, fs),
@@ -10230,6 +10278,32 @@ class xE {
       this.canvases.set(t, n),
       n
     );
+  }
+  // One block face drawn from the atlas (used for the 3D block in the hand).
+  tileCanvas(t, face) {
+    const key = `${t}#${face}`,
+      cached = this.canvases.get(key);
+    if (cached) return cached;
+    const c = document.createElement("canvas");
+    ((c.width = Jr), (c.height = Jr));
+    const g = c.getContext("2d"),
+      id = bd(t);
+    if (g && id > 0) {
+      g.imageSmoothingEnabled = !1;
+      const r = dc(id, face);
+      g.drawImage(
+        this.atlas,
+        (r % We) * wn,
+        (We - 1 - Math.floor(r / We)) * wn,
+        wn,
+        wn,
+        0,
+        0,
+        Jr,
+        Jr,
+      );
+    }
+    return (this.canvases.set(key, c), c);
   }
   urlFor(t) {
     const e = this.urls.get(t);
