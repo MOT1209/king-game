@@ -134,7 +134,8 @@ export default function GameMine() {
   return (
     <div ref={wrapRef} className="fixed inset-0 flex flex-col overflow-hidden bg-[#0b0f14]">
       {/* الشريط في مسار الصفحة فوق الإطار، لا يغطي أي زر داخل اللعبة */}
-      <header className="relative z-20 flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#082731] px-2 py-1.5 pt-[calc(env(safe-area-inset-top,0px)_+_0.375rem)]">
+      {/* على الهاتف بالوضع الأفقي يُخفى الشريط لتأخذ اللعبة الشاشة كلها، ويبقى زر رجوع صغير */}
+      <header className="relative z-20 flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#082731] px-2 py-1.5 pt-[calc(env(safe-area-inset-top,0px)_+_0.375rem)] [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
         <Link
           to="/"
           className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-black/45 text-white/85 transition hover:bg-black/70"
@@ -195,6 +196,13 @@ export default function GameMine() {
       </header>
 
       <div className="relative min-h-0 flex-1">
+        <Link
+          to="/"
+          className="absolute left-[calc(env(safe-area-inset-left,0px)_+_0.5rem)] top-[calc(env(safe-area-inset-top,0px)_+_0.5rem)] z-20 hidden h-9 w-9 place-items-center rounded-md border border-white/40 bg-black/35 text-white/85 [@media(orientation:landscape)_and_(max-height:500px)]:grid"
+          aria-label={t('mine.back')}
+        >
+          <ArrowRight className="h-4 w-4 ltr:rotate-180" />
+        </Link>
         <iframe
           key={src}
           ref={frameRef}
