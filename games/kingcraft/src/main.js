@@ -202,6 +202,11 @@ const st = 16,
     SAPLING_DUNE: 81,
     DEWBERRY_FULL: 82,
     DEWBERRY_EMPTY: 83,
+    ROSESTONE: 84,
+    PALESTONE: 85,
+    STRAW_BALE: 86,
+    WOOL_GREEN: 87,
+    WOOL_BLACK: 88,
   },
   Hn = [];
 function ct(i, t, e, n = {}) {
@@ -1409,6 +1414,36 @@ un("name_tag", "misc", { stackSize: 16 });
 un("ground_bone", "misc", { stackSize: 64, useAction: "bone_meal" });
 un("bucket", "misc", { stackSize: 1 });
 un("water_bucket", "misc", { stackSize: 1, blockId: -99 });
+ct(
+  w.ROSESTONE,
+  "rosestone",
+  { all: "rosestone" },
+  { hardness: 1.6, tool: "pickaxe", tier: 1 },
+);
+ct(
+  w.PALESTONE,
+  "palestone",
+  { all: "palestone" },
+  { hardness: 1.6, tool: "pickaxe", tier: 1 },
+);
+ct(
+  w.STRAW_BALE,
+  "straw_bale",
+  { top: "straw_bale_top", bottom: "straw_bale_top", side: "straw_bale_side" },
+  { hardness: 0.5, tool: null, material: "plant", flammable: !0 },
+);
+ct(
+  w.WOOL_GREEN,
+  "wool_green",
+  { all: "wool_green" },
+  { hardness: 0.8, tool: null, material: "wool", flammable: !0 },
+);
+ct(
+  w.WOOL_BLACK,
+  "wool_black",
+  { all: "wool_black" },
+  { hardness: 0.8, tool: null, material: "wool", flammable: !0 },
+);
 const rx = {
   planks: 15,
   log: 15,
@@ -1424,6 +1459,9 @@ const rx = {
   wool_red: 5,
   wool_blue: 5,
   wool_yellow: 5,
+  wool_green: 5,
+  wool_black: 5,
+  straw_bale: 15,
   crafting_table: 15,
   chest: 15,
   door_closed: 15,
@@ -1594,6 +1632,87 @@ const hr = [
       breedItem: "wheat",
       breedCooldownSeconds: 45,
       fleeRadius: 8,
+    },
+    {
+      id: "mossback",
+      category: "passive",
+      model: "quadruped",
+      health: 14,
+      speed: 1.8,
+      hostileSpeed: 1.8,
+      damage: 0,
+      size: { w: 1.1, h: 1.35 },
+      drops: [
+        { item: "raw_meat", min: 1, max: 3 },
+        { item: "leather", min: 0, max: 2 },
+      ],
+      xpDrop: 3,
+      spawnLightMax: 15,
+      spawnBiome: ["forest", "plains"],
+      spawnSurface: !0,
+      spawnUnderground: !1,
+      minY: 28,
+      maxY: 90,
+      burnsInDaylight: !1,
+      colors: { body: 4885818, head: 6794328, accent: 3828270, legs: 3828270 },
+      babyScale: 0.55,
+      breedItem: "wheat",
+      breedCooldownSeconds: 45,
+      fleeRadius: 7,
+    },
+    {
+      id: "frostfawn",
+      category: "passive",
+      model: "quadruped",
+      health: 10,
+      speed: 2.7,
+      hostileSpeed: 2.7,
+      damage: 0,
+      size: { w: 0.85, h: 1.3 },
+      drops: [
+        { item: "raw_meat", min: 1, max: 2 },
+        { item: "leather", min: 1, max: 1 },
+      ],
+      xpDrop: 2,
+      spawnLightMax: 15,
+      spawnBiome: ["snow_taiga"],
+      spawnSurface: !0,
+      spawnUnderground: !1,
+      minY: 28,
+      maxY: 95,
+      burnsInDaylight: !1,
+      colors: { body: 14214892, head: 15395578, accent: 10669280, legs: 9283528 },
+      babyScale: 0.55,
+      breedItem: "wheat",
+      breedCooldownSeconds: 45,
+      fleeRadius: 10,
+    },
+    {
+      id: "dunepip",
+      category: "passive",
+      model: "bird",
+      health: 4,
+      speed: 2.8,
+      hostileSpeed: 2.8,
+      damage: 0,
+      size: { w: 0.45, h: 0.6 },
+      drops: [
+        { item: "feather", min: 0, max: 2 },
+        { item: "raw_meat", min: 0, max: 1 },
+      ],
+      xpDrop: 1,
+      spawnLightMax: 15,
+      spawnBiome: ["desert"],
+      spawnSurface: !0,
+      spawnUnderground: !1,
+      minY: 28,
+      maxY: 90,
+      burnsInDaylight: !1,
+      colors: { body: 13280600, head: 14335096, accent: 15114040, legs: 10388806 },
+      babyScale: 0.5,
+      breedItem: "seeds",
+      breedCooldownSeconds: 30,
+      fleeRadius: 9,
     },
     {
       id: "cave_crawler",
@@ -2514,6 +2633,8 @@ class eS {
     this.rng = t;
   }
   entities = [];
+  // Dead mobs that are still tipping over; drawn only, no collision or AI.
+  corpses = [];
   nextId = 1;
   playerHits = new WeakSet();
   spawnTimer = 0;
@@ -2546,6 +2667,9 @@ class eS {
     return (this.entities.push(r), r);
   }
   tick(t, e, n, s = {}) {
+    for (let a = this.corpses.length - 1; a >= 0; a--)
+      ((this.corpses[a].deadAge += n),
+        this.corpses[a].deadAge > 0.9 && this.corpses.splice(a, 1));
     if (
       ((this.spawnTimer += n), this.spawningEnabled && this.spawnTimer >= Kx)
     ) {
@@ -2635,6 +2759,7 @@ class eS {
   }
   kill(t, e) {
     const [n] = this.entities.splice(t, 1);
+    ((n.deadAge = 0), (n.hurtTime = 1), this.corpses.push(n));
     e.onKill?.(n, this.playerHits.has(n));
     for (const s of tS(n.def, this.rng)) e.dropLoot?.(s, n.x, n.y + 0.5, n.z);
   }
@@ -2910,6 +3035,12 @@ ae(["WWW"], { W: "wheat" }, "bread", 1, "hand");
 hn(["wool", "flower_red"], "wool_red", 1);
 hn(["wool", "flower_blue"], "wool_blue", 1);
 hn(["wool", "flower_yellow"], "wool_yellow", 1);
+hn(["wool", "cactus"], "wool_green", 1);
+hn(["wool", "coal"], "wool_black", 1);
+hn(["cobblestone", "flower_red"], "rosestone", 2);
+hn(["cobblestone", "sand"], "palestone", 2);
+ae(["WWW", "WWW", "WWW"], { W: "wheat" }, "straw_bale", 1);
+hn(["straw_bale"], "wheat", 9);
 ae(["I I", " I "], { I: "ferrite_ingot" }, "bucket", 1);
 ae(["CCC", "CCC", "CCC"], { C: "coal" }, "coal_block", 1);
 hn(["coal_block"], "coal", 9);
@@ -5298,6 +5429,25 @@ const kl = [
     { name: "sapling_dune", draw: Ha("#a88848", "#7a9a3a", "#6a8a2e", !1) },
     { name: "dewberry_full", draw: rh(!0) },
     { name: "dewberry_empty", draw: rh(!1) },
+    Ge("rosestone", "#a8777a", ["#b88a8c", "#98666a", "#a07074"], 0.35),
+    Ge("palestone", "#bdbdb6", ["#cfcfc8", "#a9a9a2", "#c4c4bc"], 0.35),
+    {
+      name: "straw_bale_top",
+      draw(i, t, e) {
+        (Vt(i, t, e, "#d6b449"), Rs(i, t, e, he("straw_bale_top"), ["#e6c85e", "#c4a23a"], 0.4));
+      },
+    },
+    {
+      name: "straw_bale_side",
+      draw(i, t, e) {
+        Vt(i, t, e, "#cdaa3e");
+        for (let n = 0; n < Z; n += 4) D(i, t, e, 0, n, Z, 1, "#9a7c26");
+        for (let n = 2; n < Z; n += 4) D(i, t, e, 0, n, Z, 1, "#e0c05a");
+        (D(i, t, e, 3, 0, 1, Z, "#8a6a20"), D(i, t, e, Z - 4, 0, 1, Z, "#8a6a20"));
+      },
+    },
+    Kr("wool_green", "#4f9a3a", "#448a30", "#62ae4a"),
+    Kr("wool_black", "#26262a", "#1c1c20", "#38383e"),
   ],
   Hd = py(kl);
 function my(i) {
@@ -5760,6 +5910,33 @@ class HeldView {
       this.item.rotation.set(-0.15, -0.7, 0.1),
       (this.item.visible = !1),
       this.root.add(this.item));
+    // Held block: a small cube drawn with the block's own face textures.
+    ((this.cube = new Ke(by, [])),
+      this.cube.scale.setScalar(0.13),
+      this.cube.position.set(0.25, -0.17, -0.5),
+      this.cube.rotation.set(0.3, -0.65, 0),
+      (this.cube.visible = !1),
+      this.root.add(this.cube));
+  }
+  cubeMats = new Map();
+  cubeFor(key) {
+    let m = this.cubeMats.get(key);
+    if (m) return m;
+    // Order of a box's faces: +x, -x, +y, -y, +z, -z. Shades fake the lighting.
+    const faces = [
+      [zo, 0.7],
+      [zo, 0.7],
+      [nr, 1],
+      [oc, 0.5],
+      [ac, 0.85],
+      [zo, 0.7],
+    ];
+    m = faces.map(([face, shade]) => {
+      const tex = new ic(this.icons.tileCanvas(key, face));
+      ((tex.magFilter = we), (tex.minFilter = we), (tex.colorSpace = on));
+      return { mat: new lr({ map: tex }), shade };
+    });
+    return (this.cubeMats.set(key, m), m);
   }
   materials = [];
   textures = new Map();
@@ -5769,10 +5946,19 @@ class HeldView {
   setItem(stack) {
     const key = stack?.item ?? "";
     if (key === this.heldKey) return;
-    if (((this.heldKey = key), !key)) {
+    if (((this.heldKey = key), (this.cube.visible = !1), !key)) {
       ((this.item.visible = !1), (this.arm.visible = !0));
       return;
     }
+    if (Ed(key) && bd(key) > 0 && ce(bd(key))?.render !== "cross") {
+      ((this.curCube = this.cubeFor(key)),
+        (this.cube.material = this.curCube.map((x) => x.mat)),
+        (this.cube.visible = !0),
+        (this.item.visible = !1),
+        (this.arm.visible = !1));
+      return;
+    }
+    this.curCube = null;
     let tex = this.textures.get(key);
     (tex ||
       ((tex = new ic(this.icons.canvasFor(key))),
@@ -5800,6 +5986,8 @@ class HeldView {
       (this.root.rotation.y = sw * 0.25));
     for (const [m, c] of this.materials) m.color.copy(c).multiplyScalar(light);
     this.itemMat.color.setScalar(light);
+    if (this.curCube && this.cube.visible)
+      for (const f of this.curCube) f.mat.color.setScalar(light * f.shade);
   }
   render(renderer, aspect) {
     (this.camera.aspect !== aspect &&
@@ -5832,7 +6020,11 @@ class wy {
         continue;
       const h = a.def.model === "wisp" ? Math.sin(r * 2.5 + a.id) * 0.08 : 0;
       (l.group.position.set(a.x, a.y + h, a.z), (l.group.rotation.y = a.yaw));
-      const d = Math.sin(a.walkPhase) * 0.6;
+      // A dead mob tips onto its side, then shrinks away.
+      const dead = a.deadAge !== void 0;
+      ((l.group.rotation.z = dead ? Math.min(1, a.deadAge / 0.35) * (Math.PI / 2) : 0),
+        l.group.scale.setScalar(dead ? Math.max(0.01, Math.min(1, (0.9 - a.deadAge) / 0.3)) : 1));
+      const d = dead ? 0 : Math.sin(a.walkPhase) * 0.6;
       l.legs.forEach((S, E) => {
         S.rotation.x = E % 2 === 0 ? d : -d;
       });
@@ -7718,7 +7910,7 @@ class fb {
         },
         dropLoot: (o, a, l, c) => this.drops.spawn(o, a, l, c),
         onKill: (o, a) => {
-          a && !this.creative && this.score.kill();
+          (a && !this.creative && this.score.kill(), a && this.events.onKilled?.());
         },
         shootProjectile: (o, a, l, c) => {
           this.difficulty !== "peaceful" &&
@@ -7948,6 +8140,7 @@ class fb {
       return;
     }
     (this.sound("place", this.materialOf(o.blockId)),
+      this.events.onPlaced?.(),
       this.creative ||
         (this.inventory.removeAt(n, 1), o.give && this.giveOrDrop(o.give)));
   }
@@ -7982,7 +8175,7 @@ class fb {
       this.chunkRenderer.rebuildBudgeted(eb),
       this.dropRenderer?.sync(this.drops.drops, this.clock() / 1e3),
       this.entityRenderer.sync(
-        this.entities.entities,
+        this.entities.entities.concat(this.entities.corpses),
         this.camera.position,
         this.camera.far,
         Math.max(this.world.dayFactor, fs),
@@ -8081,6 +8274,82 @@ const pb = 300,
     "ShiftLeft",
     "ShiftRight",
   ]);
+const DEFAULT_KEYS = {
+  forward: "KeyW",
+  back: "KeyS",
+  left: "KeyA",
+  right: "KeyD",
+  jump: "Space",
+  sneak: "ShiftLeft",
+  inventory: "KeyE",
+  fly: "KeyF",
+};
+let keyRemap = new Map(),
+  keyBlocked = new Set();
+// Rebinding works by translating the pressed key back to the default key the
+// input code already understands, so the rest of the input code is unchanged.
+function setKeyBindings(keys) {
+  keyRemap = new Map();
+  keyBlocked = new Set();
+  const used = new Set(Object.values(keys));
+  for (const a of Object.keys(DEFAULT_KEYS))
+    if (keys[a] !== DEFAULT_KEYS[a]) {
+      keyRemap.set(keys[a], DEFAULT_KEYS[a]);
+      used.has(DEFAULT_KEYS[a]) || keyBlocked.add(DEFAULT_KEYS[a]);
+    }
+}
+function remapCode(code) {
+  return keyRemap.has(code) ? keyRemap.get(code) : keyBlocked.has(code) ? "Unbound" : code;
+}
+function keyLabel(code) {
+  return code
+    .replace(/^Key/, "")
+    .replace(/^Digit/, "")
+    .replace("Arrow", "")
+    .replace("Left", "L ")
+    .replace("Right", "R ")
+    .replace("Space", "Space")
+    .trim();
+}
+const padState = { prev: [], moving: !1, t: 0 };
+// Gamepad (standard mapping): sticks move and look, A jump, B sneak, RT break,
+// LT place, bumpers change slot, Y inventory, X fly, stick click sprint, Start pause.
+function pollGamepad(i, h, now, enabled, canFly, pause) {
+  const dt = Math.min(0.05, (now - (padState.t || now)) / 1e3);
+  padState.t = now;
+  const pad =
+    enabled && navigator.getGamepads
+      ? [...navigator.getGamepads()].find((g) => g && g.connected)
+      : null;
+  if (!pad) {
+    padState.moving && ((i.analogForward = 0), (i.analogStrafe = 0), (padState.moving = !1));
+    return;
+  }
+  const dz = (v) => (Math.abs(v) < 0.2 ? 0 : v),
+    b = (k) => !!pad.buttons[k]?.pressed,
+    prev = padState.prev,
+    edge = (k) => b(k) && !prev[k],
+    lx = dz(pad.axes[0] ?? 0),
+    ly = dz(pad.axes[1] ?? 0),
+    rx = dz(pad.axes[2] ?? 0),
+    ry = dz(pad.axes[3] ?? 0);
+  if (edge(9) && i.locked) pause();
+  if (i.locked) {
+    if (lx || ly || padState.moving)
+      ((i.analogStrafe = lx), (i.analogForward = -ly), (padState.moving = !!(lx || ly)));
+    (rx || ry) && Xd(i, rx * dt * 650, ry * dt * 650, mb);
+    b(0) !== !!prev[0] && (b(0) ? i.held.add("Space") : i.held.delete("Space"));
+    b(1) !== !!prev[1] && (b(1) ? i.held.add("ShiftLeft") : i.held.delete("ShiftLeft"));
+    b(7) !== !!prev[7] && (i.attack = b(7));
+    edge(6) && i.usePresses++;
+    edge(4) && Yd(i, i.hotbarSlot - 1, h);
+    edge(5) && Yd(i, i.hotbarSlot + 1, h);
+    edge(3) && h.onToggleInventory?.();
+    edge(2) && qd(i, "KeyF", !0, !1, now, h, { canFly });
+    edge(10) && (i.sprintLatched = !i.sprintLatched);
+  }
+  for (let k = 0; k < 17; k++) prev[k] = b(k);
+}
 function _b() {
   return {
     held: new Set(),
@@ -8096,6 +8365,7 @@ function _b() {
     analogForward: 0,
     analogStrafe: 0,
     lookScale: 1,
+    invertY: !1,
   };
 }
 function ph(i, t, e) {
@@ -8124,7 +8394,8 @@ function vb(i) {
 }
 function Xd(i, t, e, n) {
   i.locked &&
-    ((i.lookYaw -= t * n * i.lookScale), (i.lookPitch -= e * n * i.lookScale));
+    ((i.lookYaw -= t * n * i.lookScale),
+      (i.lookPitch -= e * n * i.lookScale * (i.invertY ? -1 : 1)));
 }
 function xb(i) {
   const t = { dyaw: i.lookYaw, dpitch: i.lookPitch };
@@ -8204,7 +8475,7 @@ function yb(i, t, e = {}, n = {}) {
         (m.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(m.tagName))
       )
         return;
-      qd(t, f.code, f.type === "keydown", f.repeat, r(), e, o) &&
+      qd(t, remapCode(f.code), f.type === "keydown", f.repeat, r(), e, o) &&
         f.preventDefault();
     },
     u = () => document.pointerLockElement === i,
@@ -8280,6 +8551,11 @@ const Po = {
     farmland_wet: "Wet Farmland",
     dewberry_full: "Dewberry Bush",
     dewberry_empty: "Dewberry Bush (Empty)",
+    rosestone: "Rosestone",
+    palestone: "Palestone",
+    straw_bale: "Straw Bale",
+    wool_green: "Green Wool",
+    wool_black: "Black Wool",
     emberlight: "Emberlight",
     glowshroom: "Glowshroom",
     understone: "Understone",
@@ -8389,6 +8665,11 @@ const Po = {
     sapling_dune: "شتلة صفصاف الدون",
     dewberry_full: "نبتة توت الندى",
     dewberry_empty: "نبتة توت الندى (فارغة)",
+    rosestone: "حجر وردي",
+    palestone: "حجر شاحب",
+    straw_bale: "بالة قش",
+    wool_green: "صوف أخضر",
+    wool_black: "صوف أسود",
   },
   Eb = {
     stick: "عصا",
@@ -8485,6 +8766,9 @@ const Lb = {
     woolback: "Woolback",
     cluckhen: "Cluckhen",
     hornbleat: "Hornbleat",
+    mossback: "Mossback",
+    frostfawn: "Frostfawn",
+    dunepip: "Dunepip",
     cave_crawler: "Cave Crawler",
     shadewisp: "Shadewisp",
     rattler: "Rattler",
@@ -8495,6 +8779,9 @@ const Lb = {
     woolback: "صوفان",
     cluckhen: "دجاجة",
     hornbleat: "قرنان",
+    mossback: "طحلبي",
+    frostfawn: "ظبي الصقيع",
+    dunepip: "عصفور الكثبان",
     cave_crawler: "زاحف الكهوف",
     shadewisp: "وهج الظل",
     rattler: "قعقع",
@@ -8824,6 +9111,48 @@ E inventory · J encyclopedia · F fly (creative) · F3 debug · Esc pause`,
     "game.sound": "Sound",
     "game.difficulty": "Difficulty",
     "game.mode": "Game mode",
+    "ui.tab_general": "General",
+    "ui.tab_video": "Video",
+    "ui.tab_audio": "Audio",
+    "ui.tab_controls": "Controls",
+    "game.invert_y": "Invert Y axis",
+    "game.gamepad": "Gamepad",
+    "game.keybinds": "Key bindings",
+    "game.press_key": "Press a key…",
+    "game.reset_keys": "Reset keys",
+    "game.gamepad_note": "Click inside the game once, then use the controller.",
+    "act.forward": "Forward",
+    "act.back": "Back",
+    "act.left": "Left",
+    "act.right": "Right",
+    "act.jump": "Jump",
+    "act.sneak": "Sneak",
+    "act.inventory": "Inventory",
+    "act.fly": "Fly (creative)",
+    "ui.worlds": "Worlds",
+    "ui.world_word": "World",
+    "ui.world_play": "Play",
+    "ui.world_delete": "Delete",
+    "ui.world_current": "Current",
+    "ui.world_name": "World name (optional)",
+    "ui.world_none": "No saved worlds yet.",
+    "game.world_delete_confirm": "Delete this world forever?",
+    "game.world_switch_confirm": "Save this world and switch to the other one?",
+    "ui.achievements": "Achievements",
+    "ui.achievement": "Achievement",
+    "ach.mine": "First block broken",
+    "ach.place": "First block placed",
+    "ach.wood": "Gathered wood",
+    "ach.craft": "Crafted something",
+    "ach.pickaxe": "Got a pickaxe",
+    "ach.kill": "Defeated a creature",
+    "ach.deep": "Went deep underground",
+    "tut.move": "Move with W A S D and look with the mouse.",
+    "tut.move_touch": "Move with the stick on the left and drag the screen to look.",
+    "tut.break": "Hold the mouse button on a block to break it.",
+    "tut.break_touch": "Press and hold on a block to break it, tap to place.",
+    "tut.bag": "Open the bag (E) and craft planks from wood.",
+    "tut.bag_touch": "Open the bag and craft planks from wood.",
     "ui.create_world": "Create New World",
     "ui.create": "Create World",
     "ui.cancel": "Cancel",
@@ -8937,6 +9266,48 @@ E للحقيبة · J للموسوعة · F للطيران (الإبداع) · F
     "game.sound": "الصوت",
     "game.difficulty": "الصعوبة",
     "game.mode": "نمط اللعب",
+    "ui.tab_general": "عام",
+    "ui.tab_video": "الصورة",
+    "ui.tab_audio": "الصوت",
+    "ui.tab_controls": "التحكم",
+    "game.invert_y": "عكس المحور الرأسي",
+    "game.gamepad": "يد الألعاب",
+    "game.keybinds": "مفاتيح التحكم",
+    "game.press_key": "اضغط مفتاحاً…",
+    "game.reset_keys": "إعادة المفاتيح الافتراضية",
+    "game.gamepad_note": "اضغط داخل اللعبة مرة واحدة، ثم استخدم اليد.",
+    "act.forward": "للأمام",
+    "act.back": "للخلف",
+    "act.left": "يسار",
+    "act.right": "يمين",
+    "act.jump": "قفز",
+    "act.sneak": "تسلل",
+    "act.inventory": "الحقيبة",
+    "act.fly": "طيران (إبداعي)",
+    "ui.worlds": "العوالم",
+    "ui.world_word": "عالم",
+    "ui.world_play": "العب",
+    "ui.world_delete": "احذف",
+    "ui.world_current": "الحالي",
+    "ui.world_name": "اسم العالم (اختياري)",
+    "ui.world_none": "لا توجد عوالم محفوظة بعد.",
+    "game.world_delete_confirm": "حذف هذا العالم نهائياً؟",
+    "game.world_switch_confirm": "حفظ هذا العالم والانتقال إلى الآخر؟",
+    "ui.achievements": "الإنجازات",
+    "ui.achievement": "إنجاز",
+    "ach.mine": "أول كتلة تكسرها",
+    "ach.place": "أول كتلة تضعها",
+    "ach.wood": "جمعت خشباً",
+    "ach.craft": "صنعت شيئاً",
+    "ach.pickaxe": "حصلت على معول",
+    "ach.kill": "هزمت مخلوقاً",
+    "ach.deep": "نزلت عميقاً تحت الأرض",
+    "tut.move": "تحرّك بالأزرار W A S D وانظر بالفأرة.",
+    "tut.move_touch": "تحرّك بالعصا على اليسار واسحب الشاشة للنظر.",
+    "tut.break": "اضغط مطولاً بزر الفأرة على كتلة لكسرها.",
+    "tut.break_touch": "اضغط مطولاً على كتلة لكسرها، واضغط مرة لوضع كتلة.",
+    "tut.bag": "افتح الحقيبة (E) واصنع ألواحاً من الخشب.",
+    "tut.bag_touch": "افتح الحقيبة واصنع ألواحاً من الخشب.",
     "ui.create_world": "إنشاء عالم جديد",
     "ui.create": "إنشاء العالم",
     "ui.cancel": "إلغاء",
@@ -9606,6 +9977,9 @@ class Mh {
   async delete(t) {
     this.data.delete(t);
   }
+  async keys() {
+    return [...this.data.keys()];
+  }
 }
 const rE = "blockworld",
   Jn = "saves";
@@ -9643,6 +10017,9 @@ class fc {
   }
   async delete(t) {
     await Ka(this.db.transaction(Jn, "readwrite").objectStore(Jn).delete(t));
+  }
+  async keys() {
+    return (await Ka(this.db.transaction(Jn, "readonly").objectStore(Jn).getAllKeys())).map(String);
   }
 }
 async function oE(i) {
@@ -9763,6 +10140,15 @@ const yh = "bw-ui-styles",
 .bw-create-row .bw-btn{flex:1 1 0;min-width:0;padding:8px 6px;font-size:14px}
 .bw-create-seed{font:inherit;font-size:15px;padding:9px 10px;background:#000;color:#fff;border:2px solid #a0a0a0;outline:none;direction:ltr}
 .bw-create-seed:focus{border-color:#fff}
+.bw-worlds{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 220px);overflow-y:auto}
+.bw-world-row{display:flex;gap:6px;align-items:center;background:rgba(0,0,0,.25);padding:6px}
+.bw-world-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:start}
+.bw-world-info b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bw-world-info span{font-size:12px;opacity:.7}
+.bw-world-info em{font-size:11px;color:#9be37a;font-style:normal}
+.bw-world-row .bw-btn{padding:6px 10px;font-size:13px;min-width:0}
+.bw-ach-mark{color:#f2c744;font-size:20px;width:24px;text-align:center}
+.bw-world-row .bw-btn:disabled{opacity:.4;pointer-events:none}
 .bw-death h1{font-size:42px;text-shadow:3px 3px 0 #3f3f3f}
 .bw-menu p{margin:0;font-size:13px;opacity:.8;white-space:pre-line}
 .bw-menu .bw-btn{min-height:44px}
@@ -10230,6 +10616,32 @@ class xE {
       this.canvases.set(t, n),
       n
     );
+  }
+  // One block face drawn from the atlas (used for the 3D block in the hand).
+  tileCanvas(t, face) {
+    const key = `${t}#${face}`,
+      cached = this.canvases.get(key);
+    if (cached) return cached;
+    const c = document.createElement("canvas");
+    ((c.width = Jr), (c.height = Jr));
+    const g = c.getContext("2d"),
+      id = bd(t);
+    if (g && id > 0) {
+      g.imageSmoothingEnabled = !1;
+      const r = dc(id, face);
+      g.drawImage(
+        this.atlas,
+        (r % We) * wn,
+        (We - 1 - Math.floor(r / We)) * wn,
+        wn,
+        wn,
+        0,
+        0,
+        Jr,
+        Jr,
+      );
+    }
+    return (this.canvases.set(key, c), c);
   }
   urlFor(t) {
     const e = this.urls.get(t);
@@ -10930,7 +11342,17 @@ function Gl(i) {
     volume: 0.7,
     language: Gb(i.languages ?? []),
     difficulty: "normal",
+    invertY: !1,
+    gamepad: !0,
+    keys: { ...DEFAULT_KEYS },
   };
+}
+function normalizeKeys(k) {
+  const out = { ...DEFAULT_KEYS };
+  if (!k || typeof k != "object") return out;
+  for (const a of Object.keys(DEFAULT_KEYS))
+    typeof k[a] == "string" && /^[A-Za-z0-9]{1,16}$/.test(k[a]) && (out[a] = k[a]);
+  return new Set(Object.values(out)).size === Object.keys(out).length ? out : { ...DEFAULT_KEYS };
 }
 function UE(i, t) {
   const e = Gl(t);
@@ -10948,6 +11370,9 @@ function UE(i, t) {
     difficulty: DE.includes(n.difficulty) ? n.difficulty : e.difficulty,
     volume: Zs(Qr(n.volume, e.volume), 0, 1),
     language: Vb(n.language) ? n.language : e.language,
+    invertY: n.invertY === !0,
+    gamepad: n.gamepad !== !1,
+    keys: normalizeKeys(n.keys),
   };
 }
 function OE(i, t) {
@@ -11009,10 +11434,158 @@ function ja(i, t) {
 }
 const GE = `
 .bw-settings label{display:grid;grid-template-columns:minmax(84px,120px) minmax(90px,1fr) 44px;gap:10px;align-items:center;text-align:left;font-size:14px;min-height:44px}
-.bw-settings input[type=range]{width:100%;min-height:32px}
-.bw-settings select{font:inherit;font-size:16px;padding:6px 8px;border-radius:6px;background:#1c2630;color:#e8eef4;border:1px solid rgba(140,165,190,.4)}
+.bw-settings input[type=range]{width:100%;min-height:32px;accent-color:#6fbf4a}
+.bw-settings select{font:inherit;font-size:16px;padding:6px 8px;background:#3a3a3a;color:#f2f2f2;border:2px solid #111;box-shadow:inset 2px 2px 0 #6b6b6b,inset -2px -2px 0 #232323;border-radius:0}
 .bw-settings small{grid-column:1/-1;opacity:.65;font-size:12px}
+.bw-settings .bw-tabs{display:flex;gap:4px;margin-bottom:8px}
+.bw-settings .bw-tabs .bw-btn{flex:1 1 0;min-width:0;padding:8px 4px;font-size:14px}
+.bw-settings .bw-key{padding:6px 8px;font-size:14px;min-width:0}
+.bw-settings-body{max-height:calc(100vh - 190px);overflow-y:auto;padding-inline-end:4px}
 `;
+const ACH_KEY = "kingcraft:achievements",
+  TUT_KEY = "kingcraft:tutorial",
+  ACH_IDS = ["mine", "place", "wood", "craft", "pickaxe", "kill", "deep"];
+function readAch() {
+  try {
+    return new Set(JSON.parse(window.localStorage.getItem(ACH_KEY) || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+function writeAch(set) {
+  try {
+    window.localStorage.setItem(ACH_KEY, JSON.stringify([...set]));
+  } catch {
+    /* storage blocked */
+  }
+}
+class AchievementsScreen {
+  constructor(parent, done, onBack) {
+    (Cs(),
+      (this.root = rt("div", "bw-screen hidden", parent)),
+      (this.panel = rt("div", "bw-panel bw-menu bw-create", this.root)),
+      (this.done = done),
+      (this.onBack = onBack));
+  }
+  get isVisible() {
+    return !this.root.classList.contains("hidden");
+  }
+  show() {
+    this.render();
+    this.root.classList.remove("hidden");
+  }
+  hide() {
+    this.root.classList.add("hidden");
+  }
+  render() {
+    const p = this.panel;
+    p.replaceChildren();
+    rt("h1", "", p).textContent = `${et("ui.achievements")} ${this.done.size}/${ACH_IDS.length}`;
+    const list = rt("div", "bw-worlds", p);
+    for (const id of ACH_IDS) {
+      const row = rt("div", "bw-world-row", list),
+        got = this.done.has(id);
+      rt("b", "bw-ach-mark", row).textContent = got ? "★" : "☆";
+      rt("div", "bw-world-info", row).textContent = et(`ach.${id}`);
+      row.style.opacity = got ? "1" : "0.55";
+    }
+    const back = rt("button", "bw-btn", p);
+    ((back.type = "button"),
+      (back.textContent = et("ui.back")),
+      back.addEventListener("click", () => this.onBack()));
+  }
+}
+const WORLDS_KEY = "kingcraft:worlds";
+function readWorldMeta() {
+  try {
+    return JSON.parse(window.localStorage.getItem(WORLDS_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+function touchWorld(key, name) {
+  try {
+    const m = readWorldMeta();
+    m[key] = { ...(m[key] || {}), ...(name ? { name } : {}), played: Date.now() };
+    window.localStorage.setItem(WORLDS_KEY, JSON.stringify(m));
+  } catch {
+    /* storage blocked */
+  }
+}
+function forgetWorld(key) {
+  try {
+    const m = readWorldMeta();
+    delete m[key];
+    window.localStorage.setItem(WORLDS_KEY, JSON.stringify(m));
+  } catch {
+    /* storage blocked */
+  }
+}
+// "Worlds": every saved world, newest first, with play and delete.
+class WorldsScreen {
+  constructor(parent, handlers) {
+    (Cs(),
+      (this.root = rt("div", "bw-screen hidden", parent)),
+      (this.panel = rt("div", "bw-panel bw-menu bw-create", this.root)),
+      (this.h = handlers));
+  }
+  get isVisible() {
+    return !this.root.classList.contains("hidden");
+  }
+  async show(currentKey) {
+    this.currentKey = currentKey;
+    this.root.classList.remove("hidden");
+    await this.render();
+  }
+  hide() {
+    this.root.classList.add("hidden");
+  }
+  async render() {
+    const p = this.panel,
+      meta = readWorldMeta();
+    p.replaceChildren();
+    rt("h1", "", p).textContent = et("ui.worlds");
+    let keys = [];
+    try {
+      keys = (await this.h.listKeys()).filter((k) => /^world:\d+:(survival|creative)$/.test(k));
+    } catch {
+      /* no storage */
+    }
+    keys.includes(this.currentKey) || keys.push(this.currentKey);
+    keys.sort((a, b) => (meta[b]?.played ?? 0) - (meta[a]?.played ?? 0));
+    const list = rt("div", "bw-worlds", p);
+    if (!keys.length) rt("small", "", list).textContent = et("ui.world_none");
+    for (const key of keys) {
+      const [, seed, mode] = key.split(":"),
+        row = rt("div", "bw-world-row", list),
+        info = rt("div", "bw-world-info", row),
+        name = meta[key]?.name || `${et("ui.world_word")} ${seed}`;
+      rt("b", "", info).textContent = name;
+      const when = meta[key]?.played ? ` · ${new Date(meta[key].played).toLocaleDateString()}` : "";
+      rt("span", "", info).textContent =
+        `${et(mode === "creative" ? "ui.creative" : "ui.survival")} · ${et("ui.seed")} ${seed}${when}`;
+      const isCur = key === this.currentKey;
+      if (isCur) rt("em", "", info).textContent = et("ui.world_current");
+      const play = rt("button", "bw-btn primary", row);
+      ((play.type = "button"),
+        (play.textContent = et("ui.world_play")),
+        (play.disabled = isCur),
+        play.addEventListener("click", () => this.h.onPlay(Number(seed), mode)));
+      const del = rt("button", "bw-btn danger", row);
+      ((del.type = "button"),
+        (del.textContent = et("ui.world_delete")),
+        (del.disabled = isCur),
+        del.addEventListener("click", async () => {
+          window.confirm(et("game.world_delete_confirm")) &&
+            (await this.h.onDelete(key), forgetWorld(key), this.render());
+        }));
+    }
+    const back = rt("button", "bw-btn", p);
+    ((back.type = "button"),
+      (back.textContent = et("ui.back")),
+      back.addEventListener("click", () => this.h.onBack()));
+  }
+}
 // "Create New World": game mode, difficulty and an optional seed.
 class CreateWorldScreen {
   constructor(parent, onCreate, onCancel) {
@@ -11076,6 +11649,9 @@ class CreateWorldScreen {
     ((seed.type = "text"),
       (seed.inputMode = "numeric"),
       (seed.placeholder = et("ui.seed_placeholder")));
+    rt("div", "bw-create-label", p).textContent = et("ui.world_name");
+    const wname = rt("input", "bw-create-seed", p);
+    ((wname.type = "text"), (wname.maxLength = 32), (wname.style.direction = "auto"));
     const go = rt("button", "bw-btn primary", p);
     ((go.type = "button"),
       (go.textContent = et("ui.create")),
@@ -11085,6 +11661,7 @@ class CreateWorldScreen {
           mode: this.mode,
           difficulty: this.difficulty,
           seed: seed.value.trim() && Number.isSafeInteger(n) && n > 0 ? n >>> 0 : null,
+          name: wname.value.trim().slice(0, 32),
         });
       }));
     const back = rt("button", "bw-btn", p);
@@ -11109,7 +11686,7 @@ class VE {
     const r = rt("div", "bw-panel bw-menu bw-settings", this.root);
     ((this.heading = rt("h1", "", r)),
       (this.heading.textContent = et("ui.settings")),
-      (this.body = rt("div", "", r)));
+      (this.body = rt("div", "bw-settings-body", r)));
     const o = rt("button", "bw-btn primary", r);
     ((o.type = "button"),
       (o.textContent = et("ui.back")),
@@ -11140,10 +11717,19 @@ class VE {
   commit(t) {
     ((this.settings = t), this.onChange(t), this.render());
   }
+  tab = "general";
   render() {
     this.body.replaceChildren();
     const t = this.settings,
-      e = (r, o, a, l) => {
+      tabs = rt("div", "bw-tabs", this.body);
+    for (const id of ["general", "video", "audio", "controls"]) {
+      const b = rt("button", `bw-btn${id === this.tab ? " primary" : ""}`, tabs);
+      ((b.type = "button"),
+        (b.textContent = et(`ui.tab_${id}`)),
+        b.setAttribute("aria-pressed", String(id === this.tab)),
+        b.addEventListener("click", () => ((this.tab = id), this.render())));
+    }
+    const e = (r, o, a, l) => {
         const c = rt("label", "", this.body);
         rt("span", "", c).textContent = r;
         const u = rt("select", "", c);
@@ -11170,14 +11756,46 @@ class VE {
             () => (g.textContent = u(Number(p.value))),
           ),
           p.addEventListener("change", () => this.commit(h(Number(p.value)))));
-      };
-    (e(
-      et("ui.language"),
-      t.language,
-      Fb.map((r) => [r.id, r.label]),
-      (r) => ({ ...t, language: r }),
-    ),
-      e(
+      },
+      onOff = (label, value, set) =>
+        e(
+          label,
+          value ? "on" : "off",
+          [
+            ["on", et("ui.on")],
+            ["off", et("ui.off")],
+          ],
+          (r) => set(r === "on"),
+        );
+    if (this.tab === "general") {
+      (e(
+        et("ui.language"),
+        t.language,
+        Fb.map((r) => [r.id, r.label]),
+        (r) => ({ ...t, language: r }),
+      ),
+        e(
+          et("game.mode"),
+          this.gameMode,
+          [
+            ["survival", et("ui.survival")],
+            ["creative", et("ui.creative")],
+          ],
+          (r) => (this.onModeChange?.(r), t),
+        ),
+        e(
+          et("game.difficulty"),
+          t.difficulty,
+          [
+            ["peaceful", et("game.diff_peaceful")],
+            ["easy", et("game.diff_easy")],
+            ["normal", et("game.diff_normal")],
+            ["hard", et("game.diff_hard")],
+          ],
+          (r) => ({ ...t, difficulty: r }),
+        ));
+    } else if (this.tab === "video") {
+      (e(
         et("ui.quality"),
         t.quality,
         [
@@ -11187,33 +11805,25 @@ class VE {
         ],
         (r) => FE(t, r),
       ),
-      n(
-        et("game.view_distance"),
-        t.renderDistance,
-        Dh,
-        Nh,
-        1,
-        (r) => `${r}`,
-        (r) => ({ ...t, renderDistance: r }),
-      ),
-      n(
-        et("game.look_speed"),
-        t.sensitivity,
-        ef,
-        nf,
-        0.1,
-        (r) => `${r.toFixed(1)}x`,
-        (r) => ({ ...t, sensitivity: r }),
-      ),
-      n(
-        et("game.hud_size"),
-        t.hudScale,
-        sf,
-        mc,
-        0.05,
-        (r) => `${Math.round(r * 100)}%`,
-        (r) => ({ ...t, hudScale: r }),
-      ),
+        n(
+          et("game.view_distance"),
+          t.renderDistance,
+          Dh,
+          Nh,
+          1,
+          (r) => `${r}`,
+          (r) => ({ ...t, renderDistance: r }),
+        ),
+        n(
+          et("game.hud_size"),
+          t.hudScale,
+          sf,
+          mc,
+          0.05,
+          (r) => `${Math.round(r * 100)}%`,
+          (r) => ({ ...t, hudScale: r }),
+        ));
+    } else if (this.tab === "audio") {
       n(
         et("game.sound"),
         t.volume,
@@ -11222,37 +11832,56 @@ class VE {
         0.05,
         (r) => (r <= 0 ? et("ui.off") : `${Math.round(r * 100)}%`),
         (r) => ({ ...t, volume: r }),
+      );
+    } else {
+      (n(
+        et("game.look_speed"),
+        t.sensitivity,
+        ef,
+        nf,
+        0.1,
+        (r) => `${r.toFixed(1)}x`,
+        (r) => ({ ...t, sensitivity: r }),
       ),
-      e(
-        et("game.difficulty"),
-        t.difficulty,
-        [
-          ["peaceful", et("game.diff_peaceful")],
-          ["easy", et("game.diff_easy")],
-          ["normal", et("game.diff_normal")],
-          ["hard", et("game.diff_hard")],
-        ],
-        (r) => ({ ...t, difficulty: r }),
-      ),
-      e(
-        et("game.mode"),
-        this.gameMode,
-        [
-          ["survival", et("ui.survival")],
-          ["creative", et("ui.creative")],
-        ],
-        (r) => (this.onModeChange?.(r), t),
-      ),
-      e(
-        et("game.touch_controls"),
-        t.touch,
-        [
-          ["auto", et("game.auto")],
-          ["on", et("ui.on")],
-          ["off", et("ui.off")],
-        ],
-        (r) => ({ ...t, touch: r }),
-      ));
+        onOff(et("game.invert_y"), t.invertY, (r) => ({ ...t, invertY: r })),
+        e(
+          et("game.touch_controls"),
+          t.touch,
+          [
+            ["auto", et("game.auto")],
+            ["on", et("ui.on")],
+            ["off", et("ui.off")],
+          ],
+          (r) => ({ ...t, touch: r }),
+        ),
+        onOff(et("game.gamepad"), t.gamepad, (r) => ({ ...t, gamepad: r })));
+      rt("div", "bw-create-label", this.body).textContent = et("game.keybinds");
+      for (const act of Object.keys(DEFAULT_KEYS)) {
+        const row = rt("label", "", this.body);
+        rt("span", "", row).textContent = et(`act.${act}`);
+        const kb = rt("button", "bw-btn bw-key", row);
+        ((kb.type = "button"), (kb.textContent = keyLabel(t.keys[act])), rt("span", "", row));
+        kb.addEventListener("click", () => {
+          kb.textContent = et("game.press_key");
+          const onKey = (ev) => {
+            (ev.preventDefault(), ev.stopImmediatePropagation());
+            window.removeEventListener("keydown", onKey, !0);
+            const code = ev.code;
+            if (code === "Escape" || code === "F3" || /^Digit\d$/.test(code) || code === "Unidentified")
+              return this.render();
+            const keys = { ...t.keys },
+              other = Object.keys(keys).find((x) => x !== act && keys[x] === code);
+            (other && (keys[other] = keys[act]), (keys[act] = code), this.commit({ ...t, keys }));
+          };
+          window.addEventListener("keydown", onKey, !0);
+        });
+      }
+      const reset = rt("button", "bw-btn", this.body);
+      ((reset.type = "button"),
+        (reset.textContent = et("game.reset_keys")),
+        reset.addEventListener("click", () => this.commit({ ...t, keys: { ...DEFAULT_KEYS } })));
+      rt("small", "", this.body).textContent = et("game.gamepad_note");
+    }
     const s = rt("small", "", this.body);
     s.textContent = `${et("game.settings_note")} ${et("game.language_note")}`;
   }
@@ -11689,6 +12318,7 @@ async function JE() {
     a = e.has("difficulty"),
     l = await oE(typeof indexedDB > "u" ? void 0 : indexedDB),
     c = AM(n.seedInt, s);
+  touchWorld(c);
   let u = null,
     h = "";
   try {
@@ -11719,7 +12349,7 @@ async function JE() {
   const S = new hE(t, b),
     E = new CE(t, b),
     N = _b();
-  N.lookScale = g.sensitivity;
+  ((N.lookScale = g.sensitivity), (N.invertY = g.invertY), setKeyBindings(g.keys));
   const C = new Qb();
   (C.setVolume(g.volume), (f.events.onSound = ($, kt, vt) => C.play($, kt, vt)));
   const R = new iE();
@@ -11777,8 +12407,11 @@ ${et("game.controls_desktop")}`}`,
       (E.close(), (U = "paused"), B());
     };
   ((f.events.onMining = ($) => {
-    $.kind === "blocked" && S.toast(et("game.toast_stronger_tool"));
+    ($.kind === "broken" && earn("mine"),
+      $.kind === "blocked" && S.toast(et("game.toast_stronger_tool")));
   }),
+    (f.events.onPlaced = () => earn("place")),
+    (f.events.onKilled = () => earn("kill")),
     (f.events.onInteract = ($) => {
       if ($.kind === "crafting") dt(3, et("game.crafting_table"));
       else if ($.kind === "bed")
@@ -11863,6 +12496,8 @@ ${et("game.controls_desktop")}`}`,
           f.setQuality(g.quality),
           C.setVolume(g.volume),
           (N.lookScale = g.sensitivity),
+          (N.invertY = g.invertY),
+          setKeyBindings(g.keys),
           ja(S.root, g.hudScale),
           (_ = Eh(g, d)),
           syncMobile());
@@ -11876,17 +12511,74 @@ ${et("game.controls_desktop")}`}`,
   const cw = new CreateWorldScreen(
     t,
     (opt) => {
-      window.confirm(et("game.new_world_confirm")) &&
-        (L.stop(),
-        (g = { ...g, difficulty: opt.difficulty }),
-        kE(p, g),
-        storeMode(opt.mode),
-        // A new world gets a new random seed unless the player typed one.
-        storeSeed(opt.seed ?? randomSeed()),
-        l.delete(c).finally(reloadWorld));
+      // The current world is saved and stays in the Worlds list.
+      L.stop();
+      g = { ...g, difficulty: opt.difficulty };
+      kE(p, g);
+      storeMode(opt.mode);
+      // A new world gets a new random seed unless the player typed one.
+      const newSeed = opt.seed ?? randomSeed();
+      storeSeed(newSeed);
+      touchWorld(AM(newSeed, opt.mode), opt.name);
+      Y.now().catch(() => {}).finally(reloadWorld);
     },
     () => (cw.hide(), V.show()),
   );
+  const ws = new WorldsScreen(t, {
+    listKeys: () => l.keys(),
+    onPlay: (seed, mode) =>
+      window.confirm(et("game.world_switch_confirm")) &&
+      (L.stop(),
+      storeMode(mode),
+      storeSeed(seed),
+      Y.now().catch(() => {}).finally(reloadWorld)),
+    onDelete: (key) => l.delete(key),
+    onBack: () => (ws.hide(), V.show()),
+  });
+  // Achievements (kept in this browser) and the first-play tutorial hints.
+  const achDone = readAch(),
+    achScreen = new AchievementsScreen(t, achDone, () => (achScreen.hide(), V.show())),
+    earn = (id) => {
+      achDone.has(id) ||
+        (achDone.add(id),
+        writeAch(achDone),
+        S.toast(`★ ${et("ui.achievement")}: ${et(`ach.${id}`)}`));
+    };
+  let tut = 0,
+    tutT = 0,
+    achPoll = 0,
+    playMs = 0;
+  try {
+    window.localStorage.getItem(TUT_KEY) === "done" && (tut = 9);
+  } catch {
+    /* storage blocked */
+  }
+  const pollAch = (now, dt) => {
+    if (U !== "playing" || atTitle) return;
+    playMs += dt * 1e3;
+    if (now - achPoll > 500) {
+      achPoll = now;
+      const slots = f.inventory.slots;
+      for (const sl of slots) {
+        if (!sl) continue;
+        (sl.item === "log" || sl.item === "log_pine" || sl.item === "log_dune") && earn("wood");
+        li(sl.item)?.kind === "pickaxe" && earn("pickaxe");
+      }
+      f.player.state.position.y < 24 && earn("deep");
+    }
+    const hint = (k) => S.toast(et(_ ? `${k}_touch` : k));
+    if (tut === 0 && playMs > 1500) (hint("tut.move"), (tut = 1), (tutT = playMs));
+    else if (tut === 1 && playMs - tutT > 5000) (hint("tut.break"), (tut = 2));
+    else if (tut === 2 && achDone.has("mine")) (hint("tut.bag"), (tut = 3));
+    else if (tut === 3 && achDone.has("craft")) {
+      tut = 9;
+      try {
+        window.localStorage.setItem(TUT_KEY, "done");
+      } catch {
+        /* storage blocked */
+      }
+    }
+  };
   ((Zt.gameMode = s),
     (Zt.onModeChange = (m) => {
       m === s ||
@@ -11920,6 +12612,14 @@ ${et("game.controls_desktop")}`}`,
         label: et("ui.new_world"),
         onClick: () => (V.hide(), cw.show(s, g.difficulty)),
       },
+      {
+        label: et("ui.worlds"),
+        onClick: () => (V.hide(), ws.show(c)),
+      },
+      {
+        label: et("ui.achievements"),
+        onClick: () => (V.hide(), achScreen.show()),
+      },
           ]
         : [
       { label: et("ui.encyclopedia"), onClick: () => vt(!0) },
@@ -11928,6 +12628,10 @@ ${et("game.controls_desktop")}`}`,
         onClick: () => {
           (V.hide(), Zt.show(g));
         },
+      },
+      {
+        label: et("ui.achievements"),
+        onClick: () => (V.hide(), achScreen.show()),
       },
       {
         label: et("ui.save_quit"),
@@ -11954,7 +12658,7 @@ ${et("game.controls_desktop")}`}`,
   (V.setButtons(Ut()),
     h && S.toast(et("game.toast_load_failed")),
     E.setCloseHandler(() => pt()),
-    E.setCraftHandler(() => C.play("craft", "wood")),
+    E.setCraftHandler(() => (C.play("craft", "wood"), earn("craft"))),
     S.enableHotbarTaps(($) => Yd(N, $, y)),
     (y.onToggleDebug = () => S.toggleDebug()),
     (y.onToggleInventory = () => {
@@ -11999,6 +12703,9 @@ ${et("game.controls_desktop")}`}`,
           V.isVisible &&
           f.player.look(Math.min(0.05, ($ - lastSpin) / 1e3) * 0.08, 0),
           (lastSpin = $));
+        pollGamepad(N, y, $, g.gamepad, f.player.canFly, X);
+        pollAch($, Math.min(0.1, ($ - (padState.ach ?? $)) / 1e3));
+        padState.ach = $;
         const kt = xb(N);
         (f.update({
           move: vb(N),
