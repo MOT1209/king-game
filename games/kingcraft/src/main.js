@@ -202,6 +202,11 @@ const st = 16,
     SAPLING_DUNE: 81,
     DEWBERRY_FULL: 82,
     DEWBERRY_EMPTY: 83,
+    ROSESTONE: 84,
+    PALESTONE: 85,
+    STRAW_BALE: 86,
+    WOOL_GREEN: 87,
+    WOOL_BLACK: 88,
   },
   Hn = [];
 function ct(i, t, e, n = {}) {
@@ -1409,6 +1414,36 @@ un("name_tag", "misc", { stackSize: 16 });
 un("ground_bone", "misc", { stackSize: 64, useAction: "bone_meal" });
 un("bucket", "misc", { stackSize: 1 });
 un("water_bucket", "misc", { stackSize: 1, blockId: -99 });
+ct(
+  w.ROSESTONE,
+  "rosestone",
+  { all: "rosestone" },
+  { hardness: 1.6, tool: "pickaxe", tier: 1 },
+);
+ct(
+  w.PALESTONE,
+  "palestone",
+  { all: "palestone" },
+  { hardness: 1.6, tool: "pickaxe", tier: 1 },
+);
+ct(
+  w.STRAW_BALE,
+  "straw_bale",
+  { top: "straw_bale_top", bottom: "straw_bale_top", side: "straw_bale_side" },
+  { hardness: 0.5, tool: null, material: "plant", flammable: !0 },
+);
+ct(
+  w.WOOL_GREEN,
+  "wool_green",
+  { all: "wool_green" },
+  { hardness: 0.8, tool: null, material: "wool", flammable: !0 },
+);
+ct(
+  w.WOOL_BLACK,
+  "wool_black",
+  { all: "wool_black" },
+  { hardness: 0.8, tool: null, material: "wool", flammable: !0 },
+);
 const rx = {
   planks: 15,
   log: 15,
@@ -1424,6 +1459,9 @@ const rx = {
   wool_red: 5,
   wool_blue: 5,
   wool_yellow: 5,
+  wool_green: 5,
+  wool_black: 5,
+  straw_bale: 15,
   crafting_table: 15,
   chest: 15,
   door_closed: 15,
@@ -1594,6 +1632,87 @@ const hr = [
       breedItem: "wheat",
       breedCooldownSeconds: 45,
       fleeRadius: 8,
+    },
+    {
+      id: "mossback",
+      category: "passive",
+      model: "quadruped",
+      health: 14,
+      speed: 1.8,
+      hostileSpeed: 1.8,
+      damage: 0,
+      size: { w: 1.1, h: 1.35 },
+      drops: [
+        { item: "raw_meat", min: 1, max: 3 },
+        { item: "leather", min: 0, max: 2 },
+      ],
+      xpDrop: 3,
+      spawnLightMax: 15,
+      spawnBiome: ["forest", "plains"],
+      spawnSurface: !0,
+      spawnUnderground: !1,
+      minY: 28,
+      maxY: 90,
+      burnsInDaylight: !1,
+      colors: { body: 4885818, head: 6794328, accent: 3828270, legs: 3828270 },
+      babyScale: 0.55,
+      breedItem: "wheat",
+      breedCooldownSeconds: 45,
+      fleeRadius: 7,
+    },
+    {
+      id: "frostfawn",
+      category: "passive",
+      model: "quadruped",
+      health: 10,
+      speed: 2.7,
+      hostileSpeed: 2.7,
+      damage: 0,
+      size: { w: 0.85, h: 1.3 },
+      drops: [
+        { item: "raw_meat", min: 1, max: 2 },
+        { item: "leather", min: 1, max: 1 },
+      ],
+      xpDrop: 2,
+      spawnLightMax: 15,
+      spawnBiome: ["snow_taiga"],
+      spawnSurface: !0,
+      spawnUnderground: !1,
+      minY: 28,
+      maxY: 95,
+      burnsInDaylight: !1,
+      colors: { body: 14214892, head: 15395578, accent: 10669280, legs: 9283528 },
+      babyScale: 0.55,
+      breedItem: "wheat",
+      breedCooldownSeconds: 45,
+      fleeRadius: 10,
+    },
+    {
+      id: "dunepip",
+      category: "passive",
+      model: "bird",
+      health: 4,
+      speed: 2.8,
+      hostileSpeed: 2.8,
+      damage: 0,
+      size: { w: 0.45, h: 0.6 },
+      drops: [
+        { item: "feather", min: 0, max: 2 },
+        { item: "raw_meat", min: 0, max: 1 },
+      ],
+      xpDrop: 1,
+      spawnLightMax: 15,
+      spawnBiome: ["desert"],
+      spawnSurface: !0,
+      spawnUnderground: !1,
+      minY: 28,
+      maxY: 90,
+      burnsInDaylight: !1,
+      colors: { body: 13280600, head: 14335096, accent: 15114040, legs: 10388806 },
+      babyScale: 0.5,
+      breedItem: "seeds",
+      breedCooldownSeconds: 30,
+      fleeRadius: 9,
     },
     {
       id: "cave_crawler",
@@ -2916,6 +3035,12 @@ ae(["WWW"], { W: "wheat" }, "bread", 1, "hand");
 hn(["wool", "flower_red"], "wool_red", 1);
 hn(["wool", "flower_blue"], "wool_blue", 1);
 hn(["wool", "flower_yellow"], "wool_yellow", 1);
+hn(["wool", "cactus"], "wool_green", 1);
+hn(["wool", "coal"], "wool_black", 1);
+hn(["cobblestone", "flower_red"], "rosestone", 2);
+hn(["cobblestone", "sand"], "palestone", 2);
+ae(["WWW", "WWW", "WWW"], { W: "wheat" }, "straw_bale", 1);
+hn(["straw_bale"], "wheat", 9);
 ae(["I I", " I "], { I: "ferrite_ingot" }, "bucket", 1);
 ae(["CCC", "CCC", "CCC"], { C: "coal" }, "coal_block", 1);
 hn(["coal_block"], "coal", 9);
@@ -5304,6 +5429,25 @@ const kl = [
     { name: "sapling_dune", draw: Ha("#a88848", "#7a9a3a", "#6a8a2e", !1) },
     { name: "dewberry_full", draw: rh(!0) },
     { name: "dewberry_empty", draw: rh(!1) },
+    Ge("rosestone", "#a8777a", ["#b88a8c", "#98666a", "#a07074"], 0.35),
+    Ge("palestone", "#bdbdb6", ["#cfcfc8", "#a9a9a2", "#c4c4bc"], 0.35),
+    {
+      name: "straw_bale_top",
+      draw(i, t, e) {
+        (Vt(i, t, e, "#d6b449"), Rs(i, t, e, he("straw_bale_top"), ["#e6c85e", "#c4a23a"], 0.4));
+      },
+    },
+    {
+      name: "straw_bale_side",
+      draw(i, t, e) {
+        Vt(i, t, e, "#cdaa3e");
+        for (let n = 0; n < Z; n += 4) D(i, t, e, 0, n, Z, 1, "#9a7c26");
+        for (let n = 2; n < Z; n += 4) D(i, t, e, 0, n, Z, 1, "#e0c05a");
+        (D(i, t, e, 3, 0, 1, Z, "#8a6a20"), D(i, t, e, Z - 4, 0, 1, Z, "#8a6a20"));
+      },
+    },
+    Kr("wool_green", "#4f9a3a", "#448a30", "#62ae4a"),
+    Kr("wool_black", "#26262a", "#1c1c20", "#38383e"),
   ],
   Hd = py(kl);
 function my(i) {
@@ -8407,6 +8551,11 @@ const Po = {
     farmland_wet: "Wet Farmland",
     dewberry_full: "Dewberry Bush",
     dewberry_empty: "Dewberry Bush (Empty)",
+    rosestone: "Rosestone",
+    palestone: "Palestone",
+    straw_bale: "Straw Bale",
+    wool_green: "Green Wool",
+    wool_black: "Black Wool",
     emberlight: "Emberlight",
     glowshroom: "Glowshroom",
     understone: "Understone",
@@ -8516,6 +8665,11 @@ const Po = {
     sapling_dune: "شتلة صفصاف الدون",
     dewberry_full: "نبتة توت الندى",
     dewberry_empty: "نبتة توت الندى (فارغة)",
+    rosestone: "حجر وردي",
+    palestone: "حجر شاحب",
+    straw_bale: "بالة قش",
+    wool_green: "صوف أخضر",
+    wool_black: "صوف أسود",
   },
   Eb = {
     stick: "عصا",
@@ -8612,6 +8766,9 @@ const Lb = {
     woolback: "Woolback",
     cluckhen: "Cluckhen",
     hornbleat: "Hornbleat",
+    mossback: "Mossback",
+    frostfawn: "Frostfawn",
+    dunepip: "Dunepip",
     cave_crawler: "Cave Crawler",
     shadewisp: "Shadewisp",
     rattler: "Rattler",
@@ -8622,6 +8779,9 @@ const Lb = {
     woolback: "صوفان",
     cluckhen: "دجاجة",
     hornbleat: "قرنان",
+    mossback: "طحلبي",
+    frostfawn: "ظبي الصقيع",
+    dunepip: "عصفور الكثبان",
     cave_crawler: "زاحف الكهوف",
     shadewisp: "وهج الظل",
     rattler: "قعقع",
