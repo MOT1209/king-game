@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#0b0f14" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>Block World</title>
+    <title>King Craft</title>
     <style>
       :root {
         color-scheme: dark;
@@ -51,39 +51,47 @@
       .hidden {
         display: none !important;
       }
+      /* Stone-style panels and buttons (pixel look, sharp corners). */
       .bw-panel {
-        background: rgba(12, 16, 22, 0.88);
-        border: 2px solid rgba(120, 140, 160, 0.35);
-        border-radius: 10px;
-        color: #e8eef4;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+        background: rgba(28, 28, 28, 0.9);
+        border: 2px solid #000;
+        border-radius: 0;
+        color: #f2f2f2;
+        box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.14),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.45), 0 6px 0 rgba(0, 0, 0, 0.35);
       }
       .bw-btn {
         font: inherit;
         font-size: 15px;
+        font-weight: 700;
         padding: 10px 18px;
-        border-radius: 8px;
-        border: 2px solid rgba(140, 165, 190, 0.4);
-        background: linear-gradient(#2a3644, #1c2630);
-        color: #e8eef4;
+        border-radius: 0;
+        border: 2px solid #000;
+        background: #6f6f6f;
+        box-shadow: inset 2px 2px 0 #a9a9a9, inset -2px -3px 0 #464646;
+        color: #f2f2f2;
+        text-shadow: 2px 2px 0 #3a3a3a;
         cursor: pointer;
       }
       .bw-btn:hover {
-        background: linear-gradient(#33424f, #232f3a);
+        background: #7d86b4;
+        box-shadow: inset 2px 2px 0 #b9c3ff, inset -2px -3px 0 #4b537d;
+        color: #ffffa0;
       }
       .bw-btn:active {
         transform: translateY(1px);
       }
       .bw-btn.primary {
-        background: linear-gradient(#2f6d3a, #1e4a27);
-        border-color: rgba(120, 220, 140, 0.5);
+        background: #5f8f4e;
+        box-shadow: inset 2px 2px 0 #9ccd84, inset -2px -3px 0 #3c5e30;
       }
       .bw-btn.primary:hover {
-        background: linear-gradient(#3a8148, #245a2f);
+        background: #6fa35c;
+        color: #ffffa0;
       }
       .bw-btn.danger {
-        background: linear-gradient(#6d2f2f, #4a1e1e);
-        border-color: rgba(220, 120, 120, 0.5);
+        background: #8f4040;
+        box-shadow: inset 2px 2px 0 #c97878, inset -2px -3px 0 #5a2525;
       }
       [dir="rtl"] .bw-panel {
         text-align: right;
@@ -95,6 +103,7 @@
     <div id="app">
       <canvas id="game-canvas"></canvas>
       <div id="ui-root"></div>
-    </div>
+    </div>
+
   </body>
 </html>

@@ -8300,7 +8300,7 @@ const Nb = {
     "ui.level": "Level",
     "ui.day": "Day",
     "ui.time": "Time",
-    "ui.death_title": "You Died",
+    "ui.death_title": "You Died!",
     "ui.respawn": "Respawn",
     "ui.time_survived": "Time survived",
     "ui.drops_lost": "Your items dropped where you died",
@@ -8425,7 +8425,7 @@ const Nb = {
     "ui.level": "المستوى",
     "ui.day": "اليوم",
     "ui.time": "الوقت",
-    "ui.death_title": "لقد مت",
+    "ui.death_title": "لقد متّ!",
     "ui.respawn": "إعادة الظهور",
     "ui.time_survived": "مدة البقاء",
     "ui.drops_lost": "سقطت أدواتك حيث مت",
@@ -8524,7 +8524,9 @@ const Nb = {
 for (const [i, t] of Object.entries(Nb)) Pe.set(i, t);
 for (const [i, t] of Object.entries(Ub)) Ie.set(i, t);
 const Ob = {
-    "game.title": "Block World",
+    "game.title": "King Craft",
+    "ui.game_menu": "Game Menu",
+    "ui.save_quit": "Save and Quit to Title",
     "game.save_now": "Save now",
     "game.new_world_confirm": "Delete this saved world and start again?",
     "game.info_save_loaded": "save loaded",
@@ -8629,7 +8631,9 @@ E inventory · J encyclopedia · F fly (creative) · F3 debug · Esc pause`,
     "game.tool_shears": "Shears",
   },
   kb = {
-    "game.title": "عالم الكتل",
+    "game.title": "كينغ كرافت",
+    "ui.game_menu": "قائمة اللعبة",
+    "ui.save_quit": "احفظ واخرج إلى البداية",
     "game.save_now": "احفظ الآن",
     "game.new_world_confirm": "هل تريد حذف هذا العالم المحفوظ والبدء من جديد؟",
     "game.info_save_loaded": "تم تحميل الحفظ",
@@ -9409,10 +9413,19 @@ const yh = "bw-ui-styles",
 .bw-cursor img{width:32px;height:32px;image-rendering:pixelated}
 .bw-cursor .n{position:absolute;right:-4px;bottom:-4px;font-size:12px;font-weight:600;text-shadow:0 1px 2px #000}
 .bw-menu{display:flex;flex-direction:column;gap:10px;min-width:min(260px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:20px 24px;text-align:center}
-.bw-menu h1{margin:0 0 4px;font-size:22px}
+.bw-menu h1{margin:0 0 4px;font-size:22px;text-shadow:2px 2px 0 #3f3f3f}
+.bw-logo{display:none;width:100%;margin:0 auto 18px;image-rendering:pixelated;filter:drop-shadow(0 4px 0 rgba(0,0,0,.35))}
+.bw-title{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 30%,rgba(0,0,0,.55) 100%)}
+.bw-title .bw-logo{display:block}
+.bw-title h1{display:none}
+.bw-title .bw-panel.bw-menu{background:none;border:0;box-shadow:none;width:min(520px,calc(100vw - 32px));overflow:visible}
+.bw-title .bw-menu .bw-btn{margin:0 40px}
+.bw-title .bw-menu p{position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:calc(6px + env(safe-area-inset-bottom));text-align:left;font-size:12px;opacity:.85;text-shadow:1px 1px 0 #000;max-width:60vw}
+.bw-death .bw-panel.bw-menu{background:none;border:0;box-shadow:none}
+.bw-death h1{font-size:42px;text-shadow:3px 3px 0 #3f3f3f}
 .bw-menu p{margin:0;font-size:13px;opacity:.8;white-space:pre-line}
 .bw-menu .bw-btn{min-height:44px}
-@media (max-height:500px){.bw-menu{padding:12px 18px;gap:6px}.bw-menu h1{font-size:18px}.bw-menu .bw-btn{min-height:36px}}
+@media (max-height:500px){.bw-menu{padding:12px 18px;gap:6px}.bw-menu h1{font-size:18px}.bw-menu .bw-btn{min-height:36px}.bw-title .bw-panel.bw-menu{width:min(400px,calc(100vw - 32px))}.bw-logo{margin-bottom:6px}.bw-death h1{font-size:30px}}
 @media (max-width:520px){
 .bw-window{padding:10px;max-width:calc(100vw - 16px)}
 .bw-window .bw-grid{grid-template-columns:repeat(var(--cols),32px);gap:2px}
@@ -9685,8 +9698,9 @@ class fE {
   respawnBtn;
   constructor(t, e) {
     (Cs(),
-      (this.root = rt("div", "bw-screen hidden", t)),
-      (this.root.style.background = "rgba(90,10,10,.55)"));
+      (this.root = rt("div", "bw-screen bw-death hidden", t)),
+      (this.root.style.background =
+        "linear-gradient(rgba(120,10,10,.35),rgba(80,0,0,.75))"));
     const n = rt("div", "bw-panel bw-menu", this.root);
     ((this.titleEl = rt("h1", "", n)),
       (this.titleEl.textContent = et("ui.death_title")),
@@ -10354,6 +10368,71 @@ class CE {
       (this.cursorEl.style.top = `${t.clientY}px`));
   }
 }
+// "KING CRAFT" logo: original 5x7 pixel letters with a stone face, a dark
+// extruded edge and a small gold crown, drawn once to a canvas.
+const LOGO_FONT = {
+  K: ["X...X", "X..X.", "X.X..", "XX...", "X.X..", "X..X.", "X...X"],
+  I: ["XXX", ".X.", ".X.", ".X.", ".X.", ".X.", "XXX"],
+  N: ["X...X", "XX..X", "X.X.X", "X..XX", "X...X", "X...X", "X...X"],
+  G: [".XXX.", "X...X", "X....", "X.XXX", "X...X", "X...X", ".XXX."],
+  C: [".XXX.", "X...X", "X....", "X....", "X....", "X...X", ".XXX."],
+  R: ["XXXX.", "X...X", "X...X", "XXXX.", "X.X..", "X..X.", "X...X"],
+  A: [".XXX.", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X"],
+  F: ["XXXXX", "X....", "X....", "XXXX.", "X....", "X....", "X...."],
+  T: ["XXXXX", "..X..", "..X..", "..X..", "..X..", "..X..", "..X.."],
+};
+const LOGO_CROWN = ["X..X..X", "XX.X.XX", "XXXXXXX", "XrXbXrX", "XXXXXXX"];
+let logoUrl = null;
+function kingCraftLogo() {
+  if (logoUrl) return logoUrl;
+  const text = "KING CRAFT",
+    P = 6, // canvas pixels per logo pixel
+    gap = 1,
+    widths = [...text].map((ch) => (ch === " " ? 3 : LOGO_FONT[ch][0].length)),
+    cols = widths.reduce((a, w) => a + w + gap, 0) - gap + 2,
+    crownRows = LOGO_CROWN.length + 1,
+    rows = crownRows + 7 + 2,
+    c = document.createElement("canvas");
+  ((c.width = cols * P), (c.height = rows * P));
+  const g = c.getContext("2d");
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647),
+    cell = (x, y, color, shade = !0) => {
+      ((g.fillStyle = color), g.fillRect(x * P, y * P, P, P));
+      if (shade)
+        for (let i = 0; i < 3; i++) {
+          ((g.fillStyle = rnd() < 0.5 ? "rgba(0,0,0,.18)" : "rgba(255,255,255,.12)"),
+            g.fillRect(x * P + Math.floor(rnd() * (P - 2)), y * P + Math.floor(rnd() * (P - 2)), 2, 2));
+        }
+    },
+    faces = ["#d9d9d9", "#cfcfcf", "#c2c2c2", "#b3b3b3", "#a3a3a3", "#949494", "#848484"];
+  // Letters: draw the dark extrusion first, then the stone face on top.
+  for (const pass of ["edge", "face"]) {
+    let x0 = 0;
+    [...text].forEach((ch, i) => {
+      if (ch !== " ")
+        LOGO_FONT[ch].forEach((row, y) =>
+          [...row].forEach((v, x) => {
+            if (v !== "X") return;
+            pass === "edge"
+              ? cell(x0 + x + 1, crownRows + y + 1, "#262626", !1)
+              : cell(x0 + x + 1, crownRows + y, faces[y]);
+          }),
+        );
+      x0 += widths[i] + gap;
+    });
+  }
+  // Crown centred over "KING".
+  const kingW = widths.slice(0, 4).reduce((a, w) => a + w + gap, 0) - gap,
+    cx = 1 + Math.floor((kingW - LOGO_CROWN[0].length) / 2);
+  LOGO_CROWN.forEach((row, y) =>
+    [...row].forEach((v, x) => {
+      v !== "." &&
+        cell(cx + x, y, v === "r" ? "#d23b32" : v === "b" ? "#3f8fe0" : y < 2 ? "#ffd75a" : "#e6b93c", v === "X");
+    }),
+  );
+  return (logoUrl = c.toDataURL());
+}
 class LE {
   root;
   menu;
@@ -10365,6 +10444,10 @@ class LE {
     (Cs(),
       (this.root = rt("div", "bw-screen", t)),
       (this.menu = rt("div", "bw-panel bw-menu", this.root)),
+      (this.logo = rt("img", "bw-logo", this.menu)),
+      (this.logo.src = kingCraftLogo()),
+      (this.logo.alt = e.title),
+      (this.logo.draggable = !1),
       (this.heading = rt("h1", "", this.menu)),
       (this.heading.textContent = e.title),
       (this.resume = rt("button", "bw-btn primary", this.menu)),
@@ -10377,11 +10460,21 @@ class LE {
       (this.infoEl = rt("p", "", this.menu)),
       (this.infoEl.textContent = e.info));
   }
+  logo;
+  titleMode = !0;
+  // Title screen (logo, world turning behind it) or in-game pause menu.
+  setTitleMode(t) {
+    ((this.titleMode = t),
+      this.root.classList.toggle("bw-title", t),
+      this.relabel());
+  }
   get isVisible() {
     return !this.root.classList.contains("hidden");
   }
-  show(t = et("ui.resume")) {
-    ((this.resume.textContent = t), this.root.classList.remove("hidden"));
+  show(t) {
+    ((this.resume.textContent =
+      t ?? et(this.titleMode ? "ui.play" : "ui.resume")),
+      this.root.classList.remove("hidden"));
   }
   hide() {
     this.root.classList.add("hidden");
@@ -10393,8 +10486,9 @@ class LE {
     this.heading.textContent = t;
   }
   relabel() {
-    ((this.resume.textContent = et("ui.resume")),
-      this.setTitle(et("game.title")));
+    ((this.resume.textContent = et(this.titleMode ? "ui.play" : "ui.resume")),
+      (this.logo.alt = et("game.title")),
+      this.setTitle(et(this.titleMode ? "game.title" : "ui.game_menu")));
   }
   setButtons(t) {
     this.extras.replaceChildren();
@@ -11124,7 +11218,10 @@ async function JE() {
   (C.setVolume(g.volume), (f.events.onSound = ($, kt) => C.play($, kt)));
   const R = new iE();
   ja(S.root, g.hudScale);
-  let U = "paused";
+  let U = "paused",
+    atTitle = !0,
+    titleYaw = 0,
+    lastSpin = 0;
   const y = {};
   let v = 0,
     A = performance.now();
@@ -11137,7 +11234,7 @@ async function JE() {
           (V.isVisible || V.show(), S.setPlaying(!1), (U = "paused")));
     },
     B = () => {
-      if ((C.unlock(), _)) {
+      if ((C.unlock(), leaveTitle(), _)) {
         (lockLandscape(), Bl(N, !0, y));
         return;
       }
@@ -11150,7 +11247,7 @@ async function JE() {
         : document.pointerLockElement === i && document.exitPointerLock();
     },
     q =
-      () => `${et(f.mode === "creative" ? "ui.creative" : "ui.survival")} · ${et("ui.seed")} ${n.seedInt} · ${et(l.persistent ? (u ? "game.info_save_loaded" : "game.info_new_world") : "game.info_no_saving")}${_ ? "" : `
+      () => `${et(f.mode === "creative" ? "ui.creative" : "ui.survival")} · ${et("ui.seed")} ${n.seedInt} · ${et(l.persistent ? (u ? "game.info_save_loaded" : "game.info_new_world") : "game.info_no_saving")}${_ || atTitle ? "" : `
 
 ${et("game.controls_desktop")}`}`,
     V = new LE(t, { title: et("game.title"), info: q(), onResume: B });
@@ -11277,28 +11374,16 @@ ${et("game.controls_desktop")}`}`,
     Pt = () => {
       (gt.close(), (U = "paused"), it ? V.show() : B());
     },
-    Ut = () => [
+    // Title screen: play, encyclopedia, settings, new world.
+    // Pause menu: resume, encyclopedia, settings, save and quit to title.
+    Ut = () =>
+      atTitle
+        ? [
       { label: et("ui.encyclopedia"), onClick: () => vt(!0) },
       {
         label: et("ui.settings"),
         onClick: () => {
           (V.hide(), Zt.show(g));
-        },
-      },
-      {
-        label: et("game.save_now"),
-        onClick: () => {
-          Y.now().then(
-            () =>
-              S.toast(
-                et(
-                  l.persistent
-                    ? "game.toast_saved"
-                    : "game.toast_saved_session",
-                ),
-              ),
-            () => S.toast(et("game.toast_save_failed")),
-          );
         },
       },
       {
@@ -11315,7 +11400,36 @@ ${et("game.controls_desktop")}`}`,
             }));
         },
       },
-    ];
+          ]
+        : [
+      { label: et("ui.encyclopedia"), onClick: () => vt(!0) },
+      {
+        label: et("ui.settings"),
+        onClick: () => {
+          (V.hide(), Zt.show(g));
+        },
+      },
+      {
+        label: et("ui.save_quit"),
+        onClick: () => {
+          (Y.now().catch(() => S.toast(et("game.toast_save_failed"))),
+            enterTitle());
+        },
+      },
+          ];
+  const applyMenuMode = () => (
+      V.setTitleMode(atTitle),
+      V.setButtons(Ut()),
+      V.setInfo(q()),
+      S.root.classList.toggle("hidden", atTitle)
+    ),
+    enterTitle = () => {
+      ((atTitle = !0), (titleYaw = f.player.state.yaw), applyMenuMode(), V.show());
+    },
+    leaveTitle = () => {
+      atTitle && ((atTitle = !1), (f.player.state.yaw = titleYaw), applyMenuMode());
+    };
+  ((titleYaw = f.player.state.yaw), applyMenuMode());
   (V.setButtons(Ut()),
     h && S.toast(et("game.toast_load_failed")),
     E.setCloseHandler(() => pt()),
@@ -11359,6 +11473,11 @@ ${et("game.controls_desktop")}`}`,
       render: () => {
         const $ = performance.now();
         (R.add($ - A), N.locked && Y.tick(($ - A) / 1e3), (A = $));
+        // The world slowly turns behind the title screen.
+        (atTitle &&
+          V.isVisible &&
+          f.player.look(Math.min(0.05, ($ - lastSpin) / 1e3) * 0.08, 0),
+          (lastSpin = $));
         const kt = xb(N);
         (f.update({
           move: vb(N),
