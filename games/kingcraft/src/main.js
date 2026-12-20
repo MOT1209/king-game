@@ -7766,7 +7766,7 @@ class fb {
         },
         dropLoot: (o, a, l, c) => this.drops.spawn(o, a, l, c),
         onKill: (o, a) => {
-          a && !this.creative && this.score.kill();
+          (a && !this.creative && this.score.kill(), a && this.events.onKilled?.());
         },
         shootProjectile: (o, a, l, c) => {
           this.difficulty !== "peaceful" &&
@@ -7996,6 +7996,7 @@ class fb {
       return;
     }
     (this.sound("place", this.materialOf(o.blockId)),
+      this.events.onPlaced?.(),
       this.creative ||
         (this.inventory.removeAt(n, 1), o.give && this.giveOrDrop(o.give)));
   }
@@ -8977,6 +8978,21 @@ E inventory · J encyclopedia · F fly (creative) · F3 debug · Esc pause`,
     "ui.world_none": "No saved worlds yet.",
     "game.world_delete_confirm": "Delete this world forever?",
     "game.world_switch_confirm": "Save this world and switch to the other one?",
+    "ui.achievements": "Achievements",
+    "ui.achievement": "Achievement",
+    "ach.mine": "First block broken",
+    "ach.place": "First block placed",
+    "ach.wood": "Gathered wood",
+    "ach.craft": "Crafted something",
+    "ach.pickaxe": "Got a pickaxe",
+    "ach.kill": "Defeated a creature",
+    "ach.deep": "Went deep underground",
+    "tut.move": "Move with W A S D and look with the mouse.",
+    "tut.move_touch": "Move with the stick on the left and drag the screen to look.",
+    "tut.break": "Hold the mouse button on a block to break it.",
+    "tut.break_touch": "Press and hold on a block to break it, tap to place.",
+    "tut.bag": "Open the bag (E) and craft planks from wood.",
+    "tut.bag_touch": "Open the bag and craft planks from wood.",
     "ui.create_world": "Create New World",
     "ui.create": "Create World",
     "ui.cancel": "Cancel",
@@ -9117,6 +9133,21 @@ E للحقيبة · J للموسوعة · F للطيران (الإبداع) · F
     "ui.world_none": "لا توجد عوالم محفوظة بعد.",
     "game.world_delete_confirm": "حذف هذا العالم نهائياً؟",
     "game.world_switch_confirm": "حفظ هذا العالم والانتقال إلى الآخر؟",
+    "ui.achievements": "الإنجازات",
+    "ui.achievement": "إنجاز",
+    "ach.mine": "أول كتلة تكسرها",
+    "ach.place": "أول كتلة تضعها",
+    "ach.wood": "جمعت خشباً",
+    "ach.craft": "صنعت شيئاً",
+    "ach.pickaxe": "حصلت على معول",
+    "ach.kill": "هزمت مخلوقاً",
+    "ach.deep": "نزلت عميقاً تحت الأرض",
+    "tut.move": "تحرّك بالأزرار W A S D وانظر بالفأرة.",
+    "tut.move_touch": "تحرّك بالعصا على اليسار واسحب الشاشة للنظر.",
+    "tut.break": "اضغط مطولاً بزر الفأرة على كتلة لكسرها.",
+    "tut.break_touch": "اضغط مطولاً على كتلة لكسرها، واضغط مرة لوضع كتلة.",
+    "tut.bag": "افتح الحقيبة (E) واصنع ألواحاً من الخشب.",
+    "tut.bag_touch": "افتح الحقيبة واصنع ألواحاً من الخشب.",
     "ui.create_world": "إنشاء عالم جديد",
     "ui.create": "إنشاء العالم",
     "ui.cancel": "إلغاء",
@@ -9956,6 +9987,7 @@ const yh = "bw-ui-styles",
 .bw-world-info span{font-size:12px;opacity:.7}
 .bw-world-info em{font-size:11px;color:#9be37a;font-style:normal}
 .bw-world-row .bw-btn{padding:6px 10px;font-size:13px;min-width:0}
+.bw-ach-mark{color:#f2c744;font-size:20px;width:24px;text-align:center}
 .bw-world-row .bw-btn:disabled{opacity:.4;pointer-events:none}
 .bw-death h1{font-size:42px;text-shadow:3px 3px 0 #3f3f3f}
 .bw-menu p{margin:0;font-size:13px;opacity:.8;white-space:pre-line}
@@ -11250,6 +11282,59 @@ const GE = `
 .bw-settings .bw-key{padding:6px 8px;font-size:14px;min-width:0}
 .bw-settings-body{max-height:calc(100vh - 190px);overflow-y:auto;padding-inline-end:4px}
 `;
+const ACH_KEY = "kingcraft:achievements",
+  TUT_KEY = "kingcraft:tutorial",
+  ACH_IDS = ["mine", "place", "wood", "craft", "pickaxe", "kill", "deep"];
+function readAch() {
+  try {
+    return new Set(JSON.parse(window.localStorage.getItem(ACH_KEY) || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+function writeAch(set) {
+  try {
+    window.localStorage.setItem(ACH_KEY, JSON.stringify([...set]));
+  } catch {
+    /* storage blocked */
+  }
+}
+class AchievementsScreen {
+  constructor(parent, done, onBack) {
+    (Cs(),
+      (this.root = rt("div", "bw-screen hidden", parent)),
+      (this.panel = rt("div", "bw-panel bw-menu bw-create", this.root)),
+      (this.done = done),
+      (this.onBack = onBack));
+  }
+  get isVisible() {
+    return !this.root.classList.contains("hidden");
+  }
+  show() {
+    this.render();
+    this.root.classList.remove("hidden");
+  }
+  hide() {
+    this.root.classList.add("hidden");
+  }
+  render() {
+    const p = this.panel;
+    p.replaceChildren();
+    rt("h1", "", p).textContent = `${et("ui.achievements")} ${this.done.size}/${ACH_IDS.length}`;
+    const list = rt("div", "bw-worlds", p);
+    for (const id of ACH_IDS) {
+      const row = rt("div", "bw-world-row", list),
+        got = this.done.has(id);
+      rt("b", "bw-ach-mark", row).textContent = got ? "★" : "☆";
+      rt("div", "bw-world-info", row).textContent = et(`ach.${id}`);
+      row.style.opacity = got ? "1" : "0.55";
+    }
+    const back = rt("button", "bw-btn", p);
+    ((back.type = "button"),
+      (back.textContent = et("ui.back")),
+      back.addEventListener("click", () => this.onBack()));
+  }
+}
 const WORLDS_KEY = "kingcraft:worlds";
 function readWorldMeta() {
   try {
@@ -12162,8 +12247,11 @@ ${et("game.controls_desktop")}`}`,
       (E.close(), (U = "paused"), B());
     };
   ((f.events.onMining = ($) => {
-    $.kind === "blocked" && S.toast(et("game.toast_stronger_tool"));
+    ($.kind === "broken" && earn("mine"),
+      $.kind === "blocked" && S.toast(et("game.toast_stronger_tool")));
   }),
+    (f.events.onPlaced = () => earn("place")),
+    (f.events.onKilled = () => earn("kill")),
     (f.events.onInteract = ($) => {
       if ($.kind === "crafting") dt(3, et("game.crafting_table"));
       else if ($.kind === "bed")
@@ -12287,6 +12375,50 @@ ${et("game.controls_desktop")}`}`,
     onDelete: (key) => l.delete(key),
     onBack: () => (ws.hide(), V.show()),
   });
+  // Achievements (kept in this browser) and the first-play tutorial hints.
+  const achDone = readAch(),
+    achScreen = new AchievementsScreen(t, achDone, () => (achScreen.hide(), V.show())),
+    earn = (id) => {
+      achDone.has(id) ||
+        (achDone.add(id),
+        writeAch(achDone),
+        S.toast(`★ ${et("ui.achievement")}: ${et(`ach.${id}`)}`));
+    };
+  let tut = 0,
+    tutT = 0,
+    achPoll = 0,
+    playMs = 0;
+  try {
+    window.localStorage.getItem(TUT_KEY) === "done" && (tut = 9);
+  } catch {
+    /* storage blocked */
+  }
+  const pollAch = (now, dt) => {
+    if (U !== "playing" || atTitle) return;
+    playMs += dt * 1e3;
+    if (now - achPoll > 500) {
+      achPoll = now;
+      const slots = f.inventory.slots;
+      for (const sl of slots) {
+        if (!sl) continue;
+        (sl.item === "log" || sl.item === "log_pine" || sl.item === "log_dune") && earn("wood");
+        li(sl.item)?.kind === "pickaxe" && earn("pickaxe");
+      }
+      f.player.state.position.y < 24 && earn("deep");
+    }
+    const hint = (k) => S.toast(et(_ ? `${k}_touch` : k));
+    if (tut === 0 && playMs > 1500) (hint("tut.move"), (tut = 1), (tutT = playMs));
+    else if (tut === 1 && playMs - tutT > 5000) (hint("tut.break"), (tut = 2));
+    else if (tut === 2 && achDone.has("mine")) (hint("tut.bag"), (tut = 3));
+    else if (tut === 3 && achDone.has("craft")) {
+      tut = 9;
+      try {
+        window.localStorage.setItem(TUT_KEY, "done");
+      } catch {
+        /* storage blocked */
+      }
+    }
+  };
   ((Zt.gameMode = s),
     (Zt.onModeChange = (m) => {
       m === s ||
@@ -12324,6 +12456,10 @@ ${et("game.controls_desktop")}`}`,
         label: et("ui.worlds"),
         onClick: () => (V.hide(), ws.show(c)),
       },
+      {
+        label: et("ui.achievements"),
+        onClick: () => (V.hide(), achScreen.show()),
+      },
           ]
         : [
       { label: et("ui.encyclopedia"), onClick: () => vt(!0) },
@@ -12332,6 +12468,10 @@ ${et("game.controls_desktop")}`}`,
         onClick: () => {
           (V.hide(), Zt.show(g));
         },
+      },
+      {
+        label: et("ui.achievements"),
+        onClick: () => (V.hide(), achScreen.show()),
       },
       {
         label: et("ui.save_quit"),
@@ -12358,7 +12498,7 @@ ${et("game.controls_desktop")}`}`,
   (V.setButtons(Ut()),
     h && S.toast(et("game.toast_load_failed")),
     E.setCloseHandler(() => pt()),
-    E.setCraftHandler(() => C.play("craft", "wood")),
+    E.setCraftHandler(() => (C.play("craft", "wood"), earn("craft"))),
     S.enableHotbarTaps(($) => Yd(N, $, y)),
     (y.onToggleDebug = () => S.toggleDebug()),
     (y.onToggleInventory = () => {
@@ -12404,6 +12544,8 @@ ${et("game.controls_desktop")}`}`,
           f.player.look(Math.min(0.05, ($ - lastSpin) / 1e3) * 0.08, 0),
           (lastSpin = $));
         pollGamepad(N, y, $, g.gamepad, f.player.canFly, X);
+        pollAch($, Math.min(0.1, ($ - (padState.ach ?? $)) / 1e3));
+        padState.ach = $;
         const kt = xb(N);
         (f.update({
           move: vb(N),
