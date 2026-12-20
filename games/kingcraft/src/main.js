@@ -5887,6 +5887,107 @@ function Ry(i, t) {
     }
   return e;
 }
+// Sky dome with a top-to-horizon gradient, a warm glow around the sun at
+// dawn and dusk, and square pixel-art sun and moon that follow the day cycle.
+function skyPixelTexture(rows, palette) {
+  const c = document.createElement("canvas");
+  ((c.width = rows[0].length), (c.height = rows.length));
+  const g = c.getContext("2d");
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      ch !== "." && ((g.fillStyle = palette[ch]), g.fillRect(x, y, 1, 1));
+    }),
+  );
+  const t = new ic(c);
+  return ((t.magFilter = we), (t.minFilter = we), (t.colorSpace = on), t);
+}
+const SUN_ROWS = [
+    "oooooooo",
+    "oyyyyyyo",
+    "oywwwwyo",
+    "oywwwwyo",
+    "oywwwwyo",
+    "oywwwwyo",
+    "oyyyyyyo",
+    "oooooooo",
+  ],
+  MOON_ROWS = [
+    "gggggggg",
+    "gmmmmdmg",
+    "gmdmmmmg",
+    "gmmmmmmg",
+    "gmmmdmmg",
+    "gdmmmmmg",
+    "gmmmmmdg",
+    "gggggggg",
+  ];
+class SkyDome {
+  constructor(scene) {
+    ((this.material = new Sn({
+      uniforms: {
+        uTop: { value: new Kt() },
+        uHorizon: { value: new Kt() },
+        uFog: { value: new Kt() },
+        uSunDir: { value: new k(0, 1, 0) },
+        uGlow: { value: 0 },
+      },
+      vertexShader: `varying vec3 vDir;
+void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uFog; uniform vec3 uSunDir; uniform float uGlow;
+varying vec3 vDir;
+void main(){
+  vec3 d = normalize(vDir);
+  float h = d.y;
+  vec3 col = mix(uFog, uHorizon, smoothstep(-0.02, 0.10, h));
+  col = mix(col, uTop, smoothstep(0.10, 0.65, h));
+  float sun = max(dot(d, normalize(uSunDir)), 0.0);
+  col += vec3(1.0, 0.55, 0.25) * pow(sun, 6.0) * uGlow * (1.0 - smoothstep(0.0, 0.5, h));
+  gl_FragColor = vec4(col, 1.0);
+}`,
+      side: 1,
+      depthWrite: !1,
+      fog: !1,
+    })),
+      (this.dome = new Ke(new ai(1, 1, 1), this.material)),
+      (this.dome.renderOrder = -10),
+      (this.dome.frustumCulled = !1));
+    const quad = (tex) => {
+      const m = new Ke(
+        new cr(1, 1),
+        new lr({ map: tex, transparent: !0, depthWrite: !1, fog: !1 }),
+      );
+      return ((m.renderOrder = -9), (m.frustumCulled = !1), m);
+    };
+    ((this.sun = quad(
+      skyPixelTexture(SUN_ROWS, { o: "#f2b632", y: "#ffd94a", w: "#fff6c4" }),
+    )),
+      (this.moon = quad(
+        skyPixelTexture(MOON_ROWS, { g: "#b9bcc4", m: "#e4e6ea", d: "#a3a7b0" }),
+      )),
+      scene.add(this.dome, this.sun, this.moon));
+  }
+  update(camera, colors, dayFraction) {
+    const r = camera.far * 0.85,
+      a = dayFraction * Math.PI * 2,
+      dir = new k(Math.cos(a), Math.sin(a), 0.25).normalize(),
+      u = this.material.uniforms;
+    (this.dome.position.copy(camera.position),
+      this.dome.scale.setScalar(r * 1.15),
+      u.uTop.value.setRGB(colors.top[0], colors.top[1], colors.top[2]),
+      u.uHorizon.value.setRGB(colors.horizon[0], colors.horizon[1], colors.horizon[2]),
+      u.uFog.value.setRGB(colors.fog[0], colors.fog[1], colors.fog[2]),
+      u.uSunDir.value.copy(dir),
+      // Glow only while the sun is near the horizon.
+      (u.uGlow.value = Math.max(0, 1 - Math.abs(dir.y) * 3.2) * 0.85));
+    for (const [m, d, size] of [
+      [this.sun, dir, 0.16],
+      [this.moon, dir.clone().multiplyScalar(-1), 0.11],
+    ])
+      (m.position.copy(camera.position).addScaledVector(d, r),
+        m.scale.setScalar(r * size),
+        m.lookAt(camera.position));
+  }
+}
 class Cy {
   mesh;
   texture;
@@ -7913,7 +8014,8 @@ class fb {
   applySky() {
     const t = Math.max(this.world.dayFactor, fs),
       e = Hy(t);
-    this.background.setRGB(e.horizon[0], e.horizon[1], e.horizon[2]);
+    (this.background.setRGB(e.horizon[0], e.horizon[1], e.horizon[2]),
+      (this.sky ??= new SkyDome(this.scene)).update(this.camera, e, this.world.dayFraction));
     for (const n of [
       this.materials.terrain,
       this.materials.water,
