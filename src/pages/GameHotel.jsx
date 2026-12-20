@@ -4,6 +4,8 @@ import { Home, Loader2, RotateCcw } from 'lucide-react'
 import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { createHotelBridge } from '../lib/hotelCloud'
+import HotelBoard from '../components/HotelBoard'
 
 const GAME_ID = 'hotel'
 const GAME_URL = `${import.meta.env.BASE_URL || '/'}games/hotel/index.html`
@@ -22,6 +24,13 @@ export default function GameHotel() {
     description: t('game.hotel.sub'),
     full: true,
   })
+
+  // الحفظ السحابي: اللعبة تطلب حفظ الحساب عبر postMessage وترسل تقدّمها (للمسجّلين فقط).
+  useEffect(() => {
+    const onMessage = createHotelBridge(() => frameRef.current?.contentWindow)
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
 
   // الحزمة الأولى (wasm + pck) كبيرة نسبيًا: نعطيها وقتًا كافيًا قبل إظهار رسالة الفشل.
   useEffect(() => {
@@ -59,6 +68,7 @@ export default function GameHotel() {
       >
         <Home className="h-4 w-4" />
       </Link>
+      <HotelBoard />
       {!ready && !failed && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-[#0b0f14]">
           <div className="flex flex-col items-center gap-3 text-center text-white/70">
