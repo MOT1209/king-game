@@ -8681,6 +8681,13 @@ E inventory · J encyclopedia · F fly (creative) · F3 debug · Esc pause`,
     "game.auto": "Auto",
     "game.sound": "Sound",
     "game.difficulty": "Difficulty",
+    "game.mode": "Game mode",
+    "ui.create_world": "Create New World",
+    "ui.create": "Create World",
+    "ui.cancel": "Cancel",
+    "game.mode_change_confirm": "Switch game mode? The other mode has its own saved world.",
+    "game.rotate_button": "Play in landscape",
+    "game.rotate_failed": "Turn on auto-rotate on your phone, then turn it sideways.",
     "game.diff_peaceful": "Peaceful",
     "game.diff_easy": "Easy",
     "game.diff_normal": "Normal",
@@ -8787,6 +8794,13 @@ E للحقيبة · J للموسوعة · F للطيران (الإبداع) · F
     "game.auto": "تلقائي",
     "game.sound": "الصوت",
     "game.difficulty": "الصعوبة",
+    "game.mode": "نمط اللعب",
+    "ui.create_world": "إنشاء عالم جديد",
+    "ui.create": "إنشاء العالم",
+    "ui.cancel": "إلغاء",
+    "game.mode_change_confirm": "تغيير نمط اللعب؟ لكل نمط عالمه المحفوظ الخاص.",
+    "game.rotate_button": "العب بالوضع الأفقي",
+    "game.rotate_failed": "شغّل التدوير التلقائي في جوالك، ثم اقلبه على جنب.",
     "game.diff_peaceful": "مسالم",
     "game.diff_easy": "سهل",
     "game.diff_normal": "عادي",
@@ -8926,8 +8940,9 @@ const Yb = 0.006,
 .bw-pad .jump{grid-area:j;background-size:44px 44px}
 .bw-top{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;pointer-events:none;direction:ltr}
 .bw-top .bw-tbtn{width:44px;height:44px;background-size:28px 28px}
-.bw-rotate{display:none;position:fixed;inset:0;z-index:50;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#14100c;color:#fff;font:700 18px/1.4 var(--ui-font);text-align:center;padding:24px;text-shadow:2px 2px 0 #000}
-.bw-rotate p{margin:0;font-weight:500;font-size:14px;opacity:.75}
+.bw-rotate{display:none;position:fixed;inset:0;z-index:50;pointer-events:auto;touch-action:manipulation;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#14100c;color:#fff;font:700 18px/1.4 var(--ui-font);text-align:center;padding:24px;text-shadow:2px 2px 0 #000}
+.bw-rotate p{margin:0;font-weight:500;font-size:14px;opacity:.75;max-width:320px}
+.bw-rotate .bw-btn{margin-top:10px;font-size:16px;padding:12px 22px}
 .bw-rotate i{width:72px;height:72px;background-size:72px 72px;image-rendering:pixelated;animation:bw-turn 2.2s ease-in-out infinite}
 @keyframes bw-turn{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait){body.bw-mobile .bw-rotate{display:flex}}
@@ -8949,22 +8964,42 @@ function showRotateHint(root) {
   if (!rotateEl) {
     rotateEl = xi("div", "bw-rotate", root);
     (xi("i", "phone", rotateEl), xi("div", "t", rotateEl), xi("p", "", rotateEl));
+    // With auto-rotate off the browser never turns, so offer to go fullscreen
+    // and lock landscape from here (Android). If that is refused, say how to fix it.
+    const btn = xi("button", "bw-btn primary", rotateEl);
+    ((btn.type = "button"),
+      btn.addEventListener("click", () => {
+        lockLandscape().then((ok) => {
+          window.setTimeout(() => {
+            (!ok || window.matchMedia("(orientation: portrait)").matches) &&
+              (rotateEl.querySelector("p").textContent = et("game.rotate_failed"));
+          }, 800);
+        });
+      }));
   }
   ((rotateEl.querySelector(".t").textContent = et("game.rotate_title")),
-    (rotateEl.querySelector("p").textContent = et("game.rotate_hint")));
+    (rotateEl.querySelector("p").textContent = et("game.rotate_hint")),
+    (rotateEl.querySelector("button").textContent = et("game.rotate_button")));
 }
 function hideRotateHint() {
   document.body.classList.remove("bw-mobile");
 }
+// Resolves true when the orientation lock was accepted.
 function lockLandscape() {
+  const lock = () =>
+    screen.orientation?.lock
+      ? screen.orientation.lock("landscape").then(
+          () => !0,
+          () => !1,
+        )
+      : Promise.resolve(!1);
   try {
-    const el = document.documentElement,
-      lock = () => screen.orientation?.lock?.("landscape").catch(() => {});
-    !document.fullscreenElement && el.requestFullscreen
+    const el = document.documentElement;
+    return !document.fullscreenElement && el.requestFullscreen
       ? el.requestFullscreen({ navigationUI: "hide" }).then(lock, lock)
       : lock();
   } catch {
-    /* orientation lock is optional */
+    return Promise.resolve(!1);
   }
 }
 function xi(i, t, e, n = "") {
@@ -9558,6 +9593,12 @@ const yh = "bw-ui-styles",
 .bw-title .bw-menu .bw-btn{margin:0 40px}
 .bw-title .bw-menu p{position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:calc(6px + env(safe-area-inset-bottom));text-align:left;font-size:12px;opacity:.85;text-shadow:1px 1px 0 #000;max-width:60vw}
 .bw-death .bw-panel.bw-menu{background:none;border:0;box-shadow:none}
+.bw-create{width:min(440px,calc(100vw - 32px))}
+.bw-create-label{font-size:13px;font-weight:700;opacity:.85;margin-top:4px;text-align:start}
+.bw-create-row{display:flex;gap:6px;flex-wrap:wrap}
+.bw-create-row .bw-btn{flex:1 1 0;min-width:0;padding:8px 6px;font-size:14px}
+.bw-create-seed{font:inherit;font-size:15px;padding:9px 10px;background:#000;color:#fff;border:2px solid #a0a0a0;outline:none;direction:ltr}
+.bw-create-seed:focus{border-color:#fff}
 .bw-death h1{font-size:42px;text-shadow:3px 3px 0 #3f3f3f}
 .bw-menu p{margin:0;font-size:13px;opacity:.8;white-space:pre-line}
 .bw-menu .bw-btn{min-height:44px}
@@ -10808,6 +10849,86 @@ const GE = `
 .bw-settings select{font:inherit;font-size:16px;padding:6px 8px;border-radius:6px;background:#1c2630;color:#e8eef4;border:1px solid rgba(140,165,190,.4)}
 .bw-settings small{grid-column:1/-1;opacity:.65;font-size:12px}
 `;
+// "Create New World": game mode, difficulty and an optional seed.
+class CreateWorldScreen {
+  constructor(parent, onCreate, onCancel) {
+    (Cs(),
+      (this.root = rt("div", "bw-screen hidden", parent)),
+      (this.panel = rt("div", "bw-panel bw-menu bw-create", this.root)),
+      (this.onCreate = onCreate),
+      (this.onCancel = onCancel));
+  }
+  mode = "survival";
+  difficulty = "normal";
+  get isVisible() {
+    return !this.root.classList.contains("hidden");
+  }
+  show(mode, difficulty) {
+    ((this.mode = mode),
+      (this.difficulty = difficulty),
+      this.render(),
+      this.root.classList.remove("hidden"));
+  }
+  hide() {
+    this.root.classList.add("hidden");
+  }
+  render() {
+    const p = this.panel;
+    (p.replaceChildren(), (rt("h1", "", p).textContent = et("ui.create_world")));
+    const choice = (label, value, options, set) => {
+      rt("div", "bw-create-label", p).textContent = label;
+      const row = rt("div", "bw-create-row", p);
+      for (const [v, text] of options) {
+        const b = rt("button", `bw-btn${v === value ? " primary" : ""}`, row);
+        ((b.type = "button"),
+          (b.textContent = text),
+          b.setAttribute("aria-pressed", String(v === value)),
+          b.addEventListener("click", () => (set(v), this.render())));
+      }
+    };
+    (choice(
+      et("game.mode"),
+      this.mode,
+      [
+        ["survival", et("ui.survival")],
+        ["creative", et("ui.creative")],
+      ],
+      (v) => (this.mode = v),
+    ),
+      this.mode === "survival" &&
+        choice(
+          et("game.difficulty"),
+          this.difficulty,
+          [
+            ["peaceful", et("game.diff_peaceful")],
+            ["easy", et("game.diff_easy")],
+            ["normal", et("game.diff_normal")],
+            ["hard", et("game.diff_hard")],
+          ],
+          (v) => (this.difficulty = v),
+        ));
+    rt("div", "bw-create-label", p).textContent = et("ui.seed");
+    const seed = rt("input", "bw-create-seed", p);
+    ((seed.type = "text"),
+      (seed.inputMode = "numeric"),
+      (seed.placeholder = et("ui.seed_placeholder")));
+    const go = rt("button", "bw-btn primary", p);
+    ((go.type = "button"),
+      (go.textContent = et("ui.create")),
+      go.addEventListener("click", () => {
+        const n = Number(seed.value.trim());
+        this.onCreate({
+          mode: this.mode,
+          difficulty: this.difficulty,
+          seed: seed.value.trim() && Number.isSafeInteger(n) && n > 0 ? n >>> 0 : null,
+        });
+      }));
+    const back = rt("button", "bw-btn", p);
+    ((back.type = "button"),
+      (back.textContent = et("ui.cancel")),
+      back.addEventListener("click", () => this.onCancel()));
+  }
+}
 class VE {
   constructor(t, e, n, s) {
     if (
@@ -10836,6 +10957,8 @@ class VE {
   heading;
   backBtn;
   settings;
+  gameMode = "survival";
+  onModeChange = null;
   relabel() {
     ((this.heading.textContent = et("ui.settings")),
       (this.backBtn.textContent = et("ui.back")),
@@ -10946,6 +11069,15 @@ class VE {
           ["hard", et("game.diff_hard")],
         ],
         (r) => ({ ...t, difficulty: r }),
+      ),
+      e(
+        et("game.mode"),
+        this.gameMode,
+        [
+          ["survival", et("ui.survival")],
+          ["creative", et("ui.creative")],
+        ],
+        (r) => (this.onModeChange?.(r), t),
       ),
       e(
         et("game.touch_controls"),
@@ -11340,6 +11472,29 @@ function storeSeed(seed) {
     /* storage blocked: the world just won't be remembered */
   }
 }
+const MODE_KEY = "kingcraft:mode";
+function readStoredMode() {
+  try {
+    return window.localStorage.getItem(MODE_KEY);
+  } catch {
+    return null;
+  }
+}
+function storeMode(mode) {
+  try {
+    window.localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    /* storage blocked */
+  }
+}
+// Reload the game with the stored seed/mode (drops ?seed and ?mode from the URL).
+function reloadWorld() {
+  const url = new URL(window.location.href);
+  (url.searchParams.delete("seed"),
+    url.searchParams.delete("mode"),
+    url.searchParams.delete("difficulty"),
+    window.location.replace(url.toString()));
+}
 function randomSeed() {
   const a = new Uint32Array(1);
   crypto.getRandomValues(a);
@@ -11364,7 +11519,7 @@ async function JE() {
     );
   const e = new URLSearchParams(window.location.search),
     n = new Jy(jE(window.location.search)),
-    s = e.get("mode") === "creative" ? "creative" : "survival",
+    s = (e.get("mode") ?? readStoredMode()) === "creative" ? "creative" : "survival",
     r = e.get("difficulty"),
     o = r === "peaceful" || r === "easy" || r === "hard" ? r : "normal",
     a = e.has("difficulty"),
@@ -11553,6 +11708,30 @@ ${et("game.controls_desktop")}`}`,
       },
     ),
     Y = new CM(Cf, () => TM(l, c, f.saveFile()));
+  // Mode and difficulty are chosen when a world is created, and stay in settings.
+  const cw = new CreateWorldScreen(
+    t,
+    (opt) => {
+      window.confirm(et("game.new_world_confirm")) &&
+        (L.stop(),
+        (g = { ...g, difficulty: opt.difficulty }),
+        kE(p, g),
+        storeMode(opt.mode),
+        // A new world gets a new random seed unless the player typed one.
+        storeSeed(opt.seed ?? randomSeed()),
+        l.delete(c).finally(reloadWorld));
+    },
+    () => (cw.hide(), V.show()),
+  );
+  ((Zt.gameMode = s),
+    (Zt.onModeChange = (m) => {
+      m === s ||
+        (window.confirm(et("game.mode_change_confirm"))
+          ? (L.stop(),
+            storeMode(m),
+            Y.now().catch(() => {}).finally(reloadWorld))
+          : Zt.render());
+    }));
   let it = !1;
   const gt = new $E(t, b, g.language, () => Pt()),
     vt = ($) => {
@@ -11575,17 +11754,7 @@ ${et("game.controls_desktop")}`}`,
       },
       {
         label: et("ui.new_world"),
-        onClick: () => {
-          window.confirm(et("game.new_world_confirm")) &&
-            (L.stop(),
-            l.delete(c).finally(() => {
-              // A new world gets a new random seed instead of rebuilding the same map.
-              storeSeed(randomSeed());
-              const url = new URL(window.location.href);
-              url.searchParams.delete("seed");
-              window.location.replace(url.toString());
-            }));
-        },
+        onClick: () => (V.hide(), cw.show(s, g.difficulty)),
       },
           ]
         : [
