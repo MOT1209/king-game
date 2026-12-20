@@ -7,9 +7,6 @@ import { gameTitleIn } from '../site'
 import { db } from '../lib/db'
 import { submitScore, ensurePlayerName, MAX_SCORE } from '../hooks/useLeaderboard'
 
-const MODES = ['survival', 'creative']
-const DIFFICULTIES = ['peaceful', 'easy', 'normal', 'hard']
-
 export default function GameMine() {
   const { t, lang } = useI18n()
   const { pathname } = useLocation()
@@ -22,8 +19,6 @@ export default function GameMine() {
   const fatalRef = useRef(false)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [mode, setMode] = useState('survival')
-  const [difficulty, setDifficulty] = useState('normal')
   const [nonce, setNonce] = useState(0)
   const [flash, setFlash] = useState('')
 
@@ -34,9 +29,8 @@ export default function GameMine() {
   })
 
   const base = import.meta.env.BASE_URL || '/'
-  const src = `${base}games/kingcraft/index.html?mode=${
-    mode === 'creative' ? 'creative' : 'survival'
-  }&difficulty=${difficulty}&v=${nonce}`
+  // النمط والصعوبة يُختاران داخل اللعبة (إنشاء عالم + الإعدادات)، لا من هذا الشريط
+  const src = `${base}games/kingcraft/index.html?v=${nonce}`
 
   // If the iframe never fires onLoad (offline / blocked asset) show a retry
   // instead of an endless loader. 15s is enough for the ~700KB three.js build.
@@ -97,27 +91,10 @@ export default function GameMine() {
     return () => clearTimeout(timer)
   }, [flash])
 
-  // إعدادات العالم تُقرأ من الرابط أيضًا، والرسالة تُبقي القناة مفتوحة للتوسّع لاحقًا.
+  // القناة مفتوحة للتوسّع لاحقًا؛ إعدادات العالم صارت داخل اللعبة.
   const sendInit = useCallback(() => {
-    frameRef.current?.contentWindow?.postMessage(
-      { source: 'kinggame', type: 'init', mode, difficulty },
-      '*',
-    )
-  }, [mode, difficulty])
-
-  const switchWorld = useCallback(
-    (next, kind) => {
-      const current = kind === 'mode' ? mode : difficulty
-      if (next === current) return
-      // World is rebuilt inside the iframe — unsaved progress is lost.
-      if (ready && !window.confirm(t('mine.switchWarn'))) return
-      setReady(false)
-      setFailed(false)
-      if (kind === 'mode') setMode(next)
-      else setDifficulty(next)
-    },
-    [mode, difficulty, ready, t],
-  )
+    frameRef.current?.contentWindow?.postMessage({ source: 'kinggame', type: 'init' }, '*')
+  }, [])
 
   const retry = useCallback(() => {
     setReady(false)
@@ -134,7 +111,8 @@ export default function GameMine() {
   return (
     <div ref={wrapRef} className="fixed inset-0 flex flex-col overflow-hidden bg-[#0b0f14]">
       {/* الشريط في مسار الصفحة فوق الإطار، لا يغطي أي زر داخل اللعبة */}
-      <header className="relative z-20 flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#082731] px-2 py-1.5 pt-[calc(env(safe-area-inset-top,0px)_+_0.375rem)]">
+      {/* على الهاتف بالوضع الأفقي يُخفى الشريط لتأخذ اللعبة الشاشة كلها، ويبقى زر رجوع صغير */}
+      <header className="relative z-20 flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#082731] px-2 py-1.5 pt-[calc(env(safe-area-inset-top,0px)_+_0.375rem)] [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
         <Link
           to="/"
           className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-black/45 text-white/85 transition hover:bg-black/70"
@@ -142,38 +120,7 @@ export default function GameMine() {
         >
           <ArrowRight className="h-4 w-4 ltr:rotate-180" />
         </Link>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1">
-          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/40 p-1">
-            {MODES.map((m) => (
-              <button
-                key={m}
-                onClick={() => switchWorld(m, 'mode')}
-                aria-pressed={mode === m}
-                className={`rounded-lg px-2.5 py-1 text-[12px] font-bold transition ${
-                  mode === m ? 'bg-emerald-400/25 text-emerald-100' : 'text-white/55 hover:text-white/85'
-                }`}
-              >
-                {t(`mine.mode.${m}`)}
-              </button>
-            ))}
-          </div>
-          {mode === 'survival' && (
-            <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/40 p-1">
-              {DIFFICULTIES.map((d) => (
-                <button
-                  key={d}
-                  onClick={() => switchWorld(d, 'difficulty')}
-                  aria-pressed={difficulty === d}
-                  className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
-                    difficulty === d ? 'bg-amber-400/25 text-amber-100' : 'text-white/55 hover:text-white/85'
-                  }`}
-                >
-                  {t(`mine.difficulty.${d}`)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <div className="min-w-0 flex-1 truncate text-center text-[14px] font-bold text-white/85">{title}</div>
         <div className="flex shrink-0 items-center gap-2">
           <a
             href={src}
@@ -195,6 +142,13 @@ export default function GameMine() {
       </header>
 
       <div className="relative min-h-0 flex-1">
+        <Link
+          to="/"
+          className="absolute left-[calc(env(safe-area-inset-left,0px)_+_0.5rem)] top-[calc(env(safe-area-inset-top,0px)_+_0.5rem)] z-20 hidden h-9 w-9 place-items-center rounded-md border border-white/40 bg-black/35 text-white/85 [@media(orientation:landscape)_and_(max-height:500px)]:grid"
+          aria-label={t('mine.back')}
+        >
+          <ArrowRight className="h-4 w-4 ltr:rotate-180" />
+        </Link>
         <iframe
           key={src}
           ref={frameRef}
