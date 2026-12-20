@@ -55,7 +55,7 @@ export const GAME_CATALOG = [
   {
     id: 'restaurant',
     to: '/play/restaurant',
-    tags: ['3d', 'farm'],
+    tags: ['3d', 'sim'],
     emoji: '🍽️',
     // صفّها في public.games يُنشأ عند أول لعب (أُضيفت بعد بذور القاعدة)
     ensure: true,
@@ -100,7 +100,7 @@ export const GAME_CATALOG = [
   {
     id: 'hotel',
     to: '/play/hotel',
-    tags: ['3d', 'farm'],
+    tags: ['3d', 'sim'],
     emoji: '🏨',
     // صفّها في public.games يُنشأ عند أول لعب
     ensure: true,

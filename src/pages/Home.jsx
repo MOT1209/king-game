@@ -17,9 +17,9 @@ import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
 import { useHiddenGames, useGameLibrary } from '../hooks/useGameStatus'
 
-const CATS = ['all', '3d', 'race', 'build', 'farm', 'fight', 'space', 'quiz', 'puzzle']
+const CATS = ['all', '3d', 'race', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
 /** الوسوم التي لها اسم في القاموس — تُستخدم لشارة التصنيف على البطاقة */
-const LABELED_TAGS = ['race', 'build', 'farm', 'fight', 'space', 'quiz', 'puzzle']
+const LABELED_TAGS = ['race', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
 
 /** كلمات مفتاحية للتصنيف داخل ألعاب المجتمع (وسومها حرة) */
 const CAT_WORDS = {
@@ -27,6 +27,8 @@ const CAT_WORDS = {
   race: ['race', 'racing', 'speed', 'سباق', 'سرعة'],
   build: ['build', 'mine', 'craft', 'block', 'بناء', 'مكعب'],
   farm: ['farm', 'crop', 'مزرعة', 'زراع'],
+  sim: ['sim', 'tycoon', 'idle', 'manage', 'hotel', 'restaurant', 'إدارة', 'فندق', 'مطعم'],
+  arcade: ['arcade', 'snake', 'io', 'أركيد', 'ثعبان'],
   fight: ['fight', 'battle', 'arena', 'brawl', 'قتال', 'ساحة'],
   space: ['space', 'star', 'galaxy', 'rocket', 'فضاء', 'نجوم'],
   quiz: ['quiz', 'trivia', 'flag', 'flags', 'أعلام', 'معلومات', 'اختبار'],
@@ -98,7 +100,8 @@ export default function HomePage() {
   const { data: lib, loading: libLoading } = useLiveShared('library', { order: '-publishedAt' })
   const { rows: board } = useLeaderboard(null, 200)
   const playsMap = usePlays()
-  const community = (lib || []).filter((g) => g && g.id)
+  const hidden = useHiddenGames()
+  const community = (lib || []).filter((g) => g && g.id && !hidden.has('g:' + g.id))
   const row = data ? data.find((r) => r.id === SITE_ID) : null
   const site = mergeSite(row)
   const text = siteText(t, site, lang)
@@ -162,7 +165,6 @@ export default function HomePage() {
 
   const query = q.trim().toLowerCase()
   // الألعاب التي أخفاها المالك من لوحة الإدارة — لا تظهر في المكتبة
-  const hidden = useHiddenGames()
   // المكتبة من الخادم (ترتيب + حالة)، والزخرفة من site.js
   const library = useGameLibrary()
   // نص اللعبة من القاموس، وإلا عنوانها من الخادم: لعبة جديدة بلا ترجمة تُقرأ باسمها
@@ -515,7 +517,7 @@ export default function HomePage() {
                         {g.emoji}
                       </span>
                       <span className="absolute end-3 top-3 rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] text-white/80 backdrop-blur">
-                        {t('lib.cat.' + ((g.tags || []).find((x) => LABELED_TAGS.includes(x)) || '3d'))}
+                        {t('lib.cat.' + ((g.tags || []).find((x) => LABELED_TAGS.includes(x)) || ((g.tags || []).includes('2d') ? 'arcade' : '3d')))}
                       </span>
                     </div>
                     <div className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${g.accent} opacity-40`} />

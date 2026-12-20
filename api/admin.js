@@ -4,8 +4,9 @@
 import { getAuthUser, serviceHeaders } from './_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody } from './_lib/guard.js'
 import { profilesFor } from './_lib/players.js'
+import { medianByGame, isSuspicious } from './_lib/scoreCheck.js'
 import { roleCan, cleanPermissions, DEFAULT_ADMIN_PERMISSIONS, PERMISSIONS } from '../shared/permissions.js'
-import { BUILTIN_TITLES, SITE_GAMES } from './_lib/games.js'
+import { BUILTIN_TITLES, SITE_GAMES, isGameIdShape } from './_lib/games.js'
 
 const GAME_STATUSES = ['published', 'draft', 'archived']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -98,6 +99,28 @@ const actions = {
   async overview(d, me) {
     need(me, 'overview.view')
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString()
+    const DAYS = 14
+    const dayStart = new Date(Date.now() - (DAYS - 1) * 864e5)
+    dayStart.setUTCHours(0, 0, 0, 0)
+    const since = dayStart.toISOString()
+    const [dailyScores, dailyUsers] = await Promise.all([
+      d.req(`/rest/v1/game_results?select=created_at,user_id,player_name&created_at=gte.${since}&order=created_at.desc&limit=5000`).then((x) => x.rows || []).catch(() => []),
+      d.req(`/rest/v1/profiles?select=created_at&created_at=gte.${since}&limit=5000`).then((x) => x.rows || []).catch(() => []),
+    ])
+    const daily = Array.from({ length: DAYS }, (_, i) => ({ day: new Date(dayStart.getTime() + i * 864e5).toISOString().slice(0, 10), scores: 0, players: 0, newUsers: 0 }))
+    const dayIndex = Object.fromEntries(daily.map((x, i) => [x.day, i]))
+    const seenPlayer = daily.map(() => new Set())
+    for (const r of dailyScores) {
+      const i = dayIndex[String(r.created_at || '').slice(0, 10)]
+      if (i === undefined) continue
+      daily[i].scores += 1
+      seenPlayer[i].add(r.user_id || 'n:' + String(r.player_name || '').toLowerCase())
+    }
+    daily.forEach((x, i) => { x.players = seenPlayer[i].size })
+    for (const r of dailyUsers) {
+      const i = dayIndex[String(r.created_at || '').slice(0, 10)]
+      if (i !== undefined) daily[i].newUsers += 1
+    }
     const [users, admins, suspended, newUsers, results, resultsWeek, playRows, recentUsers, recentScores, motoRows, gameRows, topRows] = await Promise.all([
       d.count('profiles'),
       d.count('profiles', '&role=in.(admin,owner)'),
@@ -110,19 +133,22 @@ const actions = {
       d.req('/rest/v1/game_results?select=id,game_id,score,player_name,user_id,duration_seconds,created_at&order=created_at.desc&limit=8').then((x) => withPlayers(d, x.rows)),
       d.req('/rest/v1/game_results?select=metadata&game_id=in.(moto,moto-daily)&order=created_at.desc&limit=500').then((x) => x.rows || []).catch(() => []),
       d.req('/rest/v1/games?select=id,status&order=created_at.asc').then((x) => x.rows || []).catch(() => []),
-      d.req('/rest/v1/game_results?select=id,game_id,score,player_name,user_id,created_at&order=score.desc&limit=500').then((x) => x.rows || []).catch(() => []),
+      d.req('/rest/v1/game_results?select=id,game_id,score,player_name,user_id,created_at&order=score.desc,created_at.asc&limit=500').then((x) => x.rows || []).catch(() => []),
     ])
     // Every game appears in "plays by game", also the ones nobody has played yet
     const byGame = Object.fromEntries(playRows.map((p) => [p.game_id, Number(p.plays || 0)]))
+    // A game hidden or archived in the "Games" tab stays in the list (marked), but is
+    // not counted in the total, so the total matches the public home page.
+    const statusOf = Object.fromEntries(gameRows.map((g) => [g.id, g.status || 'published']))
     const plays = [...new Set([...gameRows.map((g) => g.id), ...playRows.map((p) => p.game_id)])]
-      .map((id) => ({ game_id: id, plays: byGame[id] || 0 }))
-      .sort((a, b) => b.plays - a.plays)
-    const totalPlays = plays.reduce((s, p) => s + p.plays, 0)
+      .map((id) => ({ game_id: id, plays: byGame[id] || 0, hidden: (statusOf[id] || 'published') !== 'published' }))
+      .sort((a, b) => Number(a.hidden) - Number(b.hidden) || b.plays - a.plays)
+    const totalPlays = plays.reduce((s, p) => s + (p.hidden ? 0 : p.plays), 0)
     // The leader of each game (highest score) with the account photo
     const leaders = []
     const seen = new Set()
     for (const r of topRows) {
-      if (seen.has(r.game_id)) continue
+      if (seen.has(r.game_id) || (statusOf[r.game_id] || 'published') !== 'published') continue
       seen.add(r.game_id)
       leaders.push(r)
     }
@@ -138,7 +164,7 @@ const actions = {
       distSum += Number(m.distance) || 0
     }
     moto.avgDistance = moto.runs ? Math.round(distSum / moto.runs) : 0
-    return { users, admins, suspended, newUsers, results, resultsWeek, totalPlays, plays, recentUsers, recentScores, moto, champions }
+    return { users, admins, suspended, newUsers, results, resultsWeek, totalPlays, plays, recentUsers, recentScores, moto, champions, daily }
   },
 
   async users(d, me, q) {
@@ -193,9 +219,14 @@ const actions = {
     need(me, 'scores.view')
     const game = String(q.game || '')
     const filter = /^(g:)?[a-z0-9_-]{1,64}$/i.test(game) ? `&game_id=eq.${game}` : ''
-    const order = q.sort === 'top' ? 'score.desc' : 'created_at.desc'
-    const { rows } = await d.req(`/rest/v1/game_results?select=id,game_id,score,duration_seconds,player_name,user_id,created_at${filter}&order=${order}&limit=200`)
-    return { scores: await withPlayers(d, rows) }
+    const order = q.sort === 'top' ? 'score.desc,created_at.asc' : 'created_at.desc'
+    const [{ rows }, sample] = await Promise.all([
+      d.req(`/rest/v1/game_results?select=id,game_id,score,duration_seconds,player_name,user_id,created_at${filter}&order=${order}&limit=200`),
+      d.req(`/rest/v1/game_results?select=game_id,score${filter}&order=created_at.desc&limit=2000`).then((x) => x.rows || []).catch(() => []),
+    ])
+    const medians = medianByGame(sample)
+    const scores = (await withPlayers(d, rows)).map((r) => ({ ...r, suspicious: isSuspicious(r, medians) }))
+    return { scores }
   },
 
   async deleteScore(d, me, q, body) {
@@ -236,9 +267,10 @@ const actions = {
     need(me, 'games.manage')
     const id = String(body.id || '')
     const status = String(body.status || '')
-    if (!/^[a-z0-9_-]{1,40}$/i.test(id)) throw new HttpError(400, 'Invalid game id')
+    // Built-in ids and community games ('g:<library id>') can both be hidden.
+    if (!isGameIdShape(id) && !/^[a-z0-9_-]{1,40}$/i.test(id)) throw new HttpError(400, 'Invalid game id')
     if (!GAME_STATUSES.includes(status)) throw new HttpError(400, 'Invalid status')
-    const { rows } = await d.req(`/rest/v1/games?id=eq.${id}`, { method: 'PATCH', body: { status, updated_at: new Date().toISOString() }, prefer: 'return=representation' })
+    const { rows } = await d.req(`/rest/v1/games?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: { status, updated_at: new Date().toISOString() }, prefer: 'return=representation' })
     if (!rows?.[0]) {
       // Never played means no row yet: create it so the game can be hidden.
       const title = BUILTIN_TITLES[id]

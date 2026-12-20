@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   if (!url || !headers.apikey) return res.status(200).json({ rows: [] })
   const base = url.replace(/\/$/, '')
 
-  const q = new URLSearchParams({ select: 'id,game_id,score,player_name,user_id,created_at', order: 'score.desc', limit: String(limit) })
+  const q = new URLSearchParams({ select: 'id,game_id,score,player_name,user_id,created_at', order: 'score.desc,created_at.asc', limit: String(limit) })
   if (game) q.set('game_id', `eq.${game}`)
   // since=YYYY-MM-DD: only results from that UTC day on (daily boards)
   const since = String(req.query?.since || '')
@@ -44,6 +44,8 @@ export default async function handler(req, res) {
 
   // Signed-in players are shown with their account name and photo
   const people = await profilesFor(base, headers, list)
+  // Suspended accounts (also test accounts the owner hid) are off the public board.
+  list = list.filter((x) => !(x.user_id && people[x.user_id]?.suspended))
   res.setHeader('Cache-Control', 'no-store')
   res.status(200).json({
     rows: list.map((x) => ({
