@@ -9403,6 +9403,32 @@ const yh = "bw-ui-styles",
 .bw-toast{position:absolute;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:6px 14px;border-radius:8px;background:rgba(12,16,22,.85);opacity:0;transition:opacity .2s}
 .bw-toast.show{opacity:1}
 .bw-screen{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;background:rgba(5,8,12,.55);pointer-events:auto;touch-action:none}
+.bw-inv{direction:ltr;text-align:left;background:#c6c6c6;color:#3f3f3f;border:2px solid #000;box-shadow:inset 3px 3px 0 #fff,inset -3px -3px 0 #555,0 6px 0 rgba(0,0,0,.35);padding:12px 14px}
+.bw-inv .bw-slot{width:40px;height:40px;border-radius:0;background:#8b8b8b;border:2px solid;border-color:#373737 #fff #fff #373737}
+.bw-inv .bw-slot img{left:2px;top:2px;width:32px;height:32px}
+.bw-inv .bw-slot .n{right:1px;bottom:-1px;color:#fff;font-family:monospace;font-size:13px;text-shadow:2px 2px 0 #3f3f3f}
+.bw-inv .bw-slot .k{display:none}
+.bw-inv .bw-slot.out{width:52px;height:52px}
+.bw-inv .bw-slot.out img{left:8px;top:8px}
+.bw-inv .bw-slot:hover{background:#a8a8a8}
+.bw-inv .bw-grid{gap:0;grid-template-columns:repeat(var(--cols),max-content)}
+.bw-inv-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.bw-inv h2{margin:0;font-size:15px;font-weight:700;color:#3f3f3f}
+.bw-inv-close{width:26px;height:26px;padding:0;border:2px solid #000;background:#8b8b8b;color:#fff;font:700 18px/1 sans-serif;box-shadow:inset 2px 2px 0 #bbb,inset -2px -2px 0 #555;cursor:pointer}
+.bw-inv .bw-inv-label{text-align:left}
+.bw-inv-label{font-size:13px;font-weight:700;color:#3f3f3f;margin:4px 0 3px}
+.bw-inv-top{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
+.bw-inv-extra.armor{order:0}
+.bw-inv-figure{order:1;width:104px;height:160px;background:#000;border:2px solid;border-color:#373737 #fff #fff #373737;display:flex;align-items:center;justify-content:center}
+.bw-inv-figure img{height:144px;image-rendering:pixelated}
+.bw-inv-craft{order:2;align-self:center;display:flex;flex-direction:column;align-items:flex-start}
+.bw-inv-craft .bw-inv-label{margin:0 0 4px}
+.bw-inv-craftrow{display:flex;align-items:center;gap:12px}
+.bw-inv-arrow{display:block;width:36px;height:36px;background-size:36px 36px;image-rendering:pixelated}
+.bw-inv-status{display:block;font-size:12px;margin-top:4px}
+.bw-inv-list .bw-grid{max-height:200px;overflow-y:auto;overflow-x:hidden}
+.bw-tip{position:fixed;z-index:12;pointer-events:none;padding:4px 8px;background:rgba(16,0,16,.94);border:2px solid #2a0a5e;outline:1px solid #100010;color:#fff;font-size:14px;font-weight:600;text-shadow:2px 2px 0 #3f3f3f;white-space:nowrap}
+@media (max-height:500px){.bw-inv{padding:8px 10px}.bw-inv .bw-slot{width:30px;height:30px}.bw-inv .bw-slot img{left:1px;top:1px;width:24px;height:24px}.bw-inv .bw-slot.out{width:40px;height:40px}.bw-inv .bw-slot.out img{left:6px;top:6px}.bw-inv-figure{width:70px;height:120px}.bw-inv-figure img{height:104px}.bw-inv-label{margin:2px 0}.bw-inv-list .bw-grid{max-height:120px}.bw-inv .bw-sep{height:4px}}
 .bw-window{padding:16px 18px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box}
 .bw-window h2{margin:0 0 10px;font-size:16px;font-weight:600}
 .bw-grid{display:grid;gap:4px;grid-template-columns:repeat(var(--cols),44px)}
@@ -9444,12 +9470,12 @@ function rt(i, t = "", e) {
   return (t && (n.className = t), e?.append(n), n);
 }
 function zl(i, t, e) {
-  if ((i.replaceChildren(), !t)) return;
+  if ((i.replaceChildren(), delete i.dataset.name, !t)) return;
   const n = rt("img", "", i);
   ((n.src = e.urlFor(t.item)),
     (n.alt = t.item),
     (n.draggable = !1),
-    (i.title = Wb(t.item)),
+    (i.dataset.name = Wb(t.item)),
     t.count > 1 && (rt("span", "n", i).textContent = String(t.count)));
   const s = Ss(t.item);
   if (s > 0 && t.durability !== void 0 && t.durability < s) {
@@ -9467,7 +9493,7 @@ function Hl(i) {
 const HUD_PALETTE = {
   K: "#1b1414", R: "#e0262b", D: "#8f1015", W: "#ffffff", E: "#3a3232",
   M: "#c4622d", N: "#7d3a17", H: "#f2a46a", O: "#e8e2cf", A: "#c9cdd2",
-  G: "#868c94", B: "#3f8fe0", L: "#b9dcff",
+  G: "#868c94", B: "#3f8fe0", L: "#b9dcff", S: "#8b8b8b",
 };
 const HUD_ICONS = {
   heart: [".KK...KK.", "KRRK.KRRK", "KRWRKRRRK", "KRRRRRRRK", "KRRRRRRDK", ".KRRRRDK.", "..KRRDK..", "...KDK...", "....K...."],
@@ -9511,14 +9537,35 @@ const TOUCH_ICONS = {
   fly: ["KKKK.....", "KWWWKK...", ".KWWWWKK.", "..KWWWWWK", "KKKWWWWWK", "KWWWWWWK.", ".KWWWWK..", "..KKKK...", "........."],
   pause: ["KKKK.KKKK", "KWWK.KWWK", "KWWK.KWWK", "KWWK.KWWK", "KWWK.KWWK", "KWWK.KWWK", "KWWK.KWWK", "KWWK.KWWK", "KKKK.KKKK"],
   bag: ["...KKK...", "..K...K..", "KKKKKKKKK", "KMMMMMMMK", "KMMMKMMMK", "KNNKWKNNK", "KMMMKMMMK", "KMMMMMMMK", "KKKKKKKKK"],
+  arrow: [".........", "....S....", "....SS...", "SSSSSSS..", "SSSSSSSS.", "SSSSSSS..", "....SS...", "....S....", "........."],
   phone: [".KKKKKKK.", ".KWWWWWK.", ".KWBBBWK.", ".KWBBBWK.", ".KWBBBWK.", ".KWBBBWK.", ".KWWWWWK.", ".KWWKWWK.", ".KKKKKKK."],
 };
 let touchIconCss = null;
 function touchIconStyles() {
   if (touchIconCss) return touchIconCss;
   return (touchIconCss = Object.entries(TOUCH_ICONS)
-    .map(([name, grid]) => `.bw-tbtn.${name},.bw-rotate i.${name}{background-image:${hudIconUrl(grid)}}`)
+    .map(([name, grid]) => `.bw-tbtn.${name},.bw-rotate i.${name},.bw-inv-arrow.${name}{background-image:${hudIconUrl(grid)}}`)
     .join("\n"));
+}
+let figureUrl = null;
+function playerFigure() {
+  if (figureUrl) return figureUrl;
+  const c = document.createElement("canvas");
+  ((c.width = 16), (c.height = 32));
+  const g = c.getContext("2d"),
+    box = (x, y, w, h, col) => ((g.fillStyle = col), g.fillRect(x, y, w, h));
+  // An original little king: gold crown, black hair and beard, red robe, gold belt.
+  (box(4, 0, 8, 8, "#d8a57a"), box(4, 0, 8, 2, "#1d1a1a"), box(4, 2, 1, 3, "#1d1a1a"), box(11, 2, 1, 3, "#1d1a1a"),
+    box(4, 6, 8, 2, "#1d1a1a"), box(6, 6, 4, 1, "#d8a57a"),
+    box(6, 3, 1, 1, "#fff"), box(7, 3, 1, 1, "#3b2a1a"), box(9, 3, 1, 1, "#3b2a1a"), box(10, 3, 1, 1, "#fff"),
+    box(4, 0, 8, 1, "#e6b93c"), box(4, 0, 1, 2, "#e6b93c"), box(7, 0, 2, 2, "#e6b93c"), box(11, 0, 1, 2, "#e6b93c"), box(7, 1, 1, 1, "#d23b32"),
+    box(4, 8, 8, 12, "#a8262c"), box(7, 8, 2, 12, "#f1e7d0"), box(0, 8, 4, 12, "#a8262c"), box(12, 8, 4, 12, "#a8262c"),
+    box(0, 8, 4, 2, "#f1e7d0"), box(12, 8, 4, 2, "#f1e7d0"),
+    box(0, 17, 4, 3, "#d8a57a"), box(12, 17, 4, 3, "#d8a57a"),
+    box(4, 18, 8, 2, "#e6b93c"),
+    box(4, 20, 8, 9, "#4a3426"), box(7, 22, 2, 7, "#3a281c"),
+    box(4, 29, 8, 3, "#1f1f1f"));
+  return (figureUrl = c.toDataURL());
 }
 let hudIconCss = null;
 function hudIconStyles() {
@@ -10186,36 +10233,51 @@ class CE {
       zl(this.cursorEl, this.cursor, this.icons));
   }
   build(t) {
-    (this.root.replaceChildren(), this.elements.clear());
-    const e = rt("div", "bw-panel bw-window", this.root),
-      n = rt("div", "bw-row", e);
-    ((n.style.justifyContent = "space-between"),
-      (n.style.marginBottom = "6px"),
-      (rt("h2", "", n).textContent = t));
-    const s = rt("button", "bw-btn", n);
-    if (
-      ((s.type = "button"),
-      (s.textContent = et("game.close")),
-      s.addEventListener("click", () => this.closeHandler()),
-      this.extra)
-    ) {
-      const u = rt("div", "bw-row", e);
-      rt("strong", "", u).textContent = this.extra.title;
-      const h = rt("div", "bw-grid", u),
-        d = Math.min(9, this.extra.slots.length);
-      (h.style.setProperty("--cols", String(d)),
-        this.extra.slots.forEach((p, g) =>
-          this.slotEl(h, { kind: "extra", index: g }),
-        ),
-        (this.statusEl = rt("span", "", u)));
+    (jb(), this.root.replaceChildren(), this.elements.clear());
+    // Light grey window with bevelled slots, laid out like a block-game inventory.
+    const e = rt("div", "bw-panel bw-window bw-inv", this.root),
+      n = rt("div", "bw-inv-head", e);
+    rt("h2", "", n).textContent = t;
+    const s = rt("button", "bw-inv-close", n);
+    ((s.type = "button"),
+      (s.textContent = "×"),
+      s.setAttribute("aria-label", et("game.close")),
+      (s.title = et("game.close")),
+      s.addEventListener("click", () => this.closeHandler()));
+    const top = rt("div", "bw-inv-top", e),
+      x = this.extra,
+      // Armor (4 slots next to the 2x2 grid) stands in a column with a figure beside it.
+      isArmor = x && this.craftSize === 2 && x.slots.length === 4,
+      isList = x && x.slots.length > 18;
+    if (x && !isList) {
+      const u = rt("div", `bw-inv-extra${isArmor ? " armor" : ""}`, top);
+      isArmor || (rt("div", "bw-inv-label", u).textContent = x.title);
+      const h = rt("div", "bw-grid", u);
+      (h.style.setProperty("--cols", String(isArmor ? 1 : Math.min(9, x.slots.length))),
+        x.slots.forEach((p, g) => this.slotEl(h, { kind: "extra", index: g })),
+        (this.statusEl = rt("span", "bw-inv-status", u)));
+      if (isArmor) {
+        const fig = rt("div", "bw-inv-figure", top);
+        rt("img", "", fig).src = playerFigure();
+      }
     } else this.statusEl = null;
-    const r = rt("div", "bw-row", e);
-    rt("strong", "", r).textContent = et("ui.crafting");
-    const o = rt("div", "bw-grid", r);
+    const r = rt("div", "bw-inv-craft", top);
+    rt("div", "bw-inv-label", r).textContent = et("ui.crafting");
+    const cr = rt("div", "bw-inv-craftrow", r),
+      o = rt("div", "bw-grid", cr);
     (o.style.setProperty("--cols", String(this.craftSize)),
       this.grid.forEach((u, h) => this.slotEl(o, { kind: "grid", index: h })),
-      (rt("span", "bw-arrow", r).textContent = "→"),
-      this.slotEl(r, { kind: "output" }));
+      rt("i", "bw-inv-arrow arrow", cr),
+      this.slotEl(cr, { kind: "output" }).classList.add("out"));
+    if (isList) {
+      // Creative: every item in a scrolling list above the player's own slots.
+      const u = rt("div", "bw-inv-list", e);
+      rt("div", "bw-inv-label", u).textContent = x.title;
+      const h = rt("div", "bw-grid", u);
+      (h.style.setProperty("--cols", String(ke)),
+        x.slots.forEach((p, g) => this.slotEl(h, { kind: "extra", index: g })));
+    }
+    rt("div", "bw-inv-label", e).textContent = et("ui.inventory");
     const a = rt("div", "bw-grid", e);
     a.style.setProperty("--cols", String(ke));
     const l = this.inventory?.slots.length ?? 0;
@@ -10224,6 +10286,21 @@ class CE {
     const c = rt("div", "bw-grid", e);
     c.style.setProperty("--cols", String(ke));
     for (let u = 0; u < ke; u++) this.slotEl(c, { kind: "inv", index: u });
+    this.tipEl = rt("div", "bw-tip hidden", this.root);
+  }
+  tipEl = null;
+  // Item name tooltip that follows the pointer (mouse only).
+  showTip(t) {
+    if (!this.tipEl) return;
+    const e = t.pointerType === "mouse" && !this.cursor && t.target instanceof HTMLElement
+        ? t.target.closest("[data-slot]")
+        : null,
+      n = e?.dataset.name;
+    (this.tipEl.classList.toggle("hidden", !n),
+      n &&
+        ((this.tipEl.textContent = n),
+        (this.tipEl.style.left = `${t.clientX + 14}px`),
+        (this.tipEl.style.top = `${t.clientY - 30}px`)));
   }
   slotEl(t, e) {
     const n = rt("div", "bw-slot", t),
@@ -10361,7 +10438,7 @@ class CE {
       (this.apply(s, "left", !1), this.refresh());
   };
   onPointerMove = (t) => {
-    this.moveCursor(t);
+    (this.moveCursor(t), this.showTip(t));
   };
   moveCursor(t) {
     ((this.cursorEl.style.left = `${t.clientX}px`),
