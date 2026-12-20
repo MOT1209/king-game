@@ -5728,6 +5728,88 @@ function Ey(i) {
   }
   return { group: t, legs: s, materials: e, colors: n };
 }
+// First-person arm and held item, drawn in their own scene over the world
+// so they never clip into blocks. Sways while walking and swings on use.
+class HeldView {
+  constructor(fov, icons) {
+    ((this.icons = icons),
+      (this.scene = new jv()),
+      (this.camera = new an(fov, window.innerWidth / window.innerHeight, 0.01, 10)),
+      (this.root = new ze()),
+      this.scene.add(this.root));
+    const mat = (c) => {
+        const m = new lr({ color: c });
+        return (this.materials.push([m, new Kt(c)]), m);
+      },
+      box = (w, h, d, c, x, y, z) => {
+        const b = new Ke(by, mat(c));
+        return (b.scale.set(w, h, d), b.position.set(x, y, z), b);
+      };
+    // Arm: red robe sleeve with a gold cuff and a skin-coloured hand.
+    this.arm = new ze();
+    (this.arm.add(box(0.09, 0.5, 0.09, "#a8262c", 0, -0.3, 0)),
+      this.arm.add(box(0.094, 0.035, 0.094, "#e6b93c", 0, -0.06, 0)),
+      this.arm.add(box(0.085, 0.09, 0.085, "#d8a57a", 0, -0.0, 0)),
+      this.arm.position.set(0.3, -0.24, -0.5),
+      this.arm.rotation.set(-0.95, 0.35, 0.1),
+      this.root.add(this.arm));
+    // Held item: the item's pixel icon on a double-sided quad.
+    ((this.itemMat = new lr({ transparent: !0, alphaTest: 0.1, side: _n })),
+      (this.item = new Ke(new cr(0.2, 0.2), this.itemMat)),
+      this.item.position.set(0.26, -0.2, -0.5),
+      this.item.rotation.set(-0.15, -0.7, 0.1),
+      (this.item.visible = !1),
+      this.root.add(this.item));
+  }
+  materials = [];
+  textures = new Map();
+  heldKey = "";
+  swing = 0;
+  bob = 0;
+  setItem(stack) {
+    const key = stack?.item ?? "";
+    if (key === this.heldKey) return;
+    if (((this.heldKey = key), !key)) {
+      ((this.item.visible = !1), (this.arm.visible = !0));
+      return;
+    }
+    let tex = this.textures.get(key);
+    (tex ||
+      ((tex = new ic(this.icons.canvasFor(key))),
+      (tex.magFilter = we),
+      (tex.minFilter = we),
+      (tex.colorSpace = on),
+      this.textures.set(key, tex)),
+      (this.itemMat.map = tex),
+      (this.itemMat.needsUpdate = !0),
+      (this.item.visible = !0),
+      (this.arm.visible = !1));
+  }
+  update(dt, { swinging, speed, light }) {
+    // Swing: a quick down-and-back arc; repeats while the action is held.
+    ((this.swing = swinging || this.swing > 0 ? (this.swing + dt * 4) % 1 : 0),
+      (this.bob += dt * Math.min(speed, 6) * 1.6));
+    const sw = Math.sin(this.swing * Math.PI),
+      walk = Math.min(speed / 4.3, 1),
+      bx = Math.sin(this.bob) * 0.012 * walk,
+      by2 = -Math.abs(Math.cos(this.bob)) * 0.016 * walk;
+    // On phones the hotbar sits low over the hand, so lift it a little.
+    const lift = document.body.classList.contains("bw-touch") ? 0.07 : 0;
+    (this.root.position.set(bx - sw * 0.1, by2 + sw * 0.05 + lift, -sw * 0.06),
+      (this.root.rotation.x = -sw * 0.18),
+      (this.root.rotation.y = sw * 0.25));
+    for (const [m, c] of this.materials) m.color.copy(c).multiplyScalar(light);
+    this.itemMat.color.setScalar(light);
+  }
+  render(renderer, aspect) {
+    (this.camera.aspect !== aspect &&
+      ((this.camera.aspect = aspect), this.camera.updateProjectionMatrix()),
+      (renderer.autoClear = !1),
+      renderer.clearDepth(),
+      renderer.render(this.scene, this.camera),
+      (renderer.autoClear = !0));
+  }
+}
 class wy {
   constructor(t, e) {
     ((this.scene = t), (this.lights = e));
@@ -7259,8 +7341,13 @@ class fb {
   attachIcons(t) {
     ((this.blockColors = new Py(this.atlasCanvas)),
       this.dropRenderer?.dispose(),
-      (this.dropRenderer = new My(this.scene, t)));
+      (this.dropRenderer = new My(this.scene, t)),
+      (this.heldView = new HeldView(this.camera.fov, t)));
   }
+  heldView = null;
+  showHand = !0;
+  handInput = { swinging: !1, used: 0 };
+  lastHandFrame = 0;
   snapshot() {
     const { position: t, yaw: e, pitch: n } = this.player.state;
     return {
@@ -7337,6 +7424,7 @@ class fb {
     const e = this.clock(),
       n = Math.min(Math.max((e - this.lastFrame) / 1e3, 0), ib);
     ((this.lastFrame = e),
+      (this.handInput = { swinging: !!(t.active && (t.attack || t.uses > 0)) }),
       (this.inventory.selectedIndex = t.hotbarSlot),
       t.active &&
         this.playerAlive &&
@@ -7768,6 +7856,28 @@ class fb {
         t,
       ),
       this.renderer.render(this.scene, this.camera));
+    const hv = this.heldView;
+    if (hv && this.showHand && this.playerAlive) {
+      const now = this.clock(),
+        dt = Math.min(Math.max((now - this.lastHandFrame) / 1e3, 0), 0.1),
+        v = this.player.state.velocity,
+        { x: px, y: py, z: pz } = this.player.eyePosition(),
+        light =
+          0.3 +
+          0.7 *
+            Math.max(
+              (this.world.getSkyLight(Math.floor(px), Math.floor(py), Math.floor(pz)) / 15) * t,
+              this.world.getBlockLight(Math.floor(px), Math.floor(py), Math.floor(pz)) / 15,
+            );
+      ((this.lastHandFrame = now),
+        hv.setItem(this.inventory.slots[this.inventory.selectedIndex] ?? null),
+        hv.update(dt, {
+          swinging: this.handInput.swinging,
+          speed: this.player.state.onGround ? Math.hypot(v.x, v.z) : 0,
+          light: Math.min(1, light),
+        }),
+        hv.render(this.renderer, this.camera.aspect));
+    }
   }
   resize(t, e) {
     ((this.camera.aspect = t / e),
@@ -11498,7 +11608,8 @@ ${et("game.controls_desktop")}`}`,
       V.setTitleMode(atTitle),
       V.setButtons(Ut()),
       V.setInfo(q()),
-      S.root.classList.toggle("hidden", atTitle)
+      S.root.classList.toggle("hidden", atTitle),
+      (f.showHand = !atTitle)
     ),
     enterTitle = () => {
       ((atTitle = !0), (titleYaw = f.player.state.yaw), applyMenuMode(), V.show());
