@@ -7609,8 +7609,24 @@ class fb {
         size: s ? 0.09 : 0.06,
       });
   }
-  sound(t, e) {
-    this.events.onSound?.(t, e);
+  sound(t, e, vol = 1) {
+    this.events.onSound?.(t, e, vol);
+  }
+  // Creature sounds: an occasional call from nearby creatures and a cry when
+  // one is hit, quieter with distance.
+  mobHurtSeen = new WeakMap();
+  creatureSounds(dt) {
+    const { x: px, y: py, z: pz } = this.player.state.position;
+    for (const m of this.entities.entities) {
+      const d = Math.hypot(m.x - px, m.y - py, m.z - pz);
+      if (d > 18) continue;
+      const vol = Math.max(0, 1 - d / 18),
+        model = m.def.model ?? "biped",
+        was = this.mobHurtSeen.get(m) ?? 0;
+      (m.hurtTime > was && this.sound("mob_hurt", model, vol),
+        this.mobHurtSeen.set(m, m.hurtTime),
+        Math.random() < dt * 0.07 && this.sound(`mob_${model}`, model, vol * 0.8));
+    }
   }
   materialOf(t) {
     return ce(t).material;
@@ -7688,6 +7704,7 @@ class fb {
         },
       },
     );
+    this.creatureSounds(t);
   }
   get playerAlive() {
     return !this.stats.dead;
@@ -9292,91 +9309,113 @@ function Ys(i, t, e, n = 0, s = 1) {
     delay: n,
   };
 }
+// Sound recipes, synthesised with Web Audio (no audio files, no music).
+// Every call varies pitch, timing and loudness a little so repeated sounds
+// do not feel mechanical. Materials get their own character: grains for
+// grass/sand/snow, a click and thud for stone, a hollow knock for wood,
+// ringing partials for glass/metal/gems, bubbles for liquids.
+const sndRand = (a, b) => a + Math.random() * (b - a);
+function sNoise(f, filter, q, dur, gain, delay = 0) {
+  return { type: "noise", filter, frequency: f, q, duration: dur, gain, delay };
+}
+function sTone(wave, from, to, dur, gain, delay = 0) {
+  return { type: "tone", wave, from, to, duration: dur, gain, delay };
+}
+const GRAINY = { grass: [3400, 0.9], plant: [4600, 0.8], sand: [5200, 0.6], snow: [3800, 0.5], dirt: [1500, 0.7] };
+function materialHit(m, strength, p) {
+  const out = [],
+    g = strength;
+  if (GRAINY[m]) {
+    const [f, q] = GRAINY[m],
+      n = Math.round(3 + strength * 6);
+    for (let i = 0; i < n; i++)
+      out.push(sNoise(f * p * sndRand(0.8, 1.25), "bandpass", q, sndRand(0.015, 0.035), g * sndRand(0.22, 0.45), sndRand(0, 0.025 + strength * 0.05)));
+    m === "dirt" && out.push(sNoise(380 * p, "lowpass", 0.8, 0.07, g * 0.45));
+    return out;
+  }
+  switch (m) {
+    case "wood":
+      return [
+        sNoise(2200 * p, "bandpass", 1.5, 0.012, g * 0.35),
+        sTone("sine", 230 * p, 190 * p, 0.09 + strength * 0.06, g * 0.32),
+        sTone("triangle", 510 * p, 470 * p, 0.06, g * 0.14),
+      ];
+    case "glass":
+      return [
+        sNoise(5200 * p, "highpass", 0.7, 0.02, g * 0.25),
+        sTone("sine", 2600 * p, 2550 * p, 0.12 + strength * 0.2, g * 0.12),
+        sTone("sine", 3900 * p, 3850 * p, 0.09 + strength * 0.15, g * 0.08),
+      ];
+    case "metal":
+    case "gem":
+      return [
+        sNoise(3000 * p, "bandpass", 4, 0.015, g * 0.3),
+        sTone("sine", 1180 * p, 1170 * p, 0.14 + strength * 0.2, g * 0.12),
+        sTone("sine", 1870 * p, 1860 * p, 0.1 + strength * 0.15, g * 0.08),
+      ];
+    case "wool":
+      return [sNoise(420 * p, "lowpass", 0.5, 0.05 + strength * 0.05, g * 0.35)];
+    case "liquid":
+      return [
+        sTone("sine", 320 * p, 640 * p, 0.07, g * 0.2),
+        sTone("sine", 420 * p, 880 * p, 0.05, g * 0.14, sndRand(0.03, 0.08)),
+      ];
+    default:
+      // stone and everything hard: a sharp click and a short low body.
+      return [
+        sNoise(2600 * p, "bandpass", 1.6, 0.012, g * 0.45),
+        sNoise(900 * p, "bandpass", 1.1, 0.05 + strength * 0.05, g * 0.35),
+        sNoise(240 * p, "lowpass", 0.7, 0.06, g * 0.3),
+      ];
+  }
+}
 function Zb(i, t = "stone") {
+  const p = sndRand(0.9, 1.1);
   switch (i) {
     case "dig":
-      return [Ys(t, 0.06, 0.35)];
+      return materialHit(t, 0.55, p);
     case "break":
-      return [Ys(t, 0.16, 0.6), Ys(t, 0.1, 0.35, 0.05, 0.7)];
-    case "place":
       return [
-        Ys(t, 0.08, 0.5, 0, 0.8),
-        {
-          type: "tone",
-          wave: "sine",
-          from: 180,
-          to: 120,
-          duration: 0.07,
-          gain: 0.25,
-          delay: 0,
-        },
+        ...materialHit(t, 1, p),
+        ...materialHit(t, 0.5, p * 0.8).map((x) => ({ ...x, delay: x.delay + 0.06 })),
       ];
+    case "place":
+      return [...materialHit(t, 0.7, p * 0.85), sTone("sine", 150 * p, 95 * p, 0.08, 0.22)];
     case "step":
-      return [Ys(t, 0.05, 0.18, 0, 0.9)];
+      return materialHit(t, 0.35, p).map((x) => ({ ...x, gain: x.gain * 0.9 }));
     case "hurt":
       return [
-        {
-          type: "tone",
-          wave: "square",
-          from: 320,
-          to: 140,
-          duration: 0.18,
-          gain: 0.25,
-          delay: 0,
-        },
-        {
-          type: "noise",
-          filter: "lowpass",
-          frequency: 900,
-          q: 0.7,
-          duration: 0.12,
-          gain: 0.3,
-          delay: 0,
-        },
+        sTone("triangle", 300 * p, 150 * p, 0.17, 0.24),
+        sTone("sine", 150 * p, 90 * p, 0.14, 0.2, 0.02),
+        sNoise(700, "lowpass", 0.7, 0.1, 0.22),
       ];
     case "craft":
       return [
-        {
-          type: "tone",
-          wave: "triangle",
-          from: 660,
-          to: 660,
-          duration: 0.09,
-          gain: 0.22,
-          delay: 0,
-        },
-        {
-          type: "tone",
-          wave: "triangle",
-          from: 990,
-          to: 990,
-          duration: 0.12,
-          gain: 0.2,
-          delay: 0.08,
-        },
+        sNoise(1800, "bandpass", 1.4, 0.03, 0.2),
+        sTone("triangle", 660, 660, 0.08, 0.16, 0.02),
+        sTone("triangle", 990, 990, 0.12, 0.14, 0.09),
       ];
     case "eat":
-      return [0, 0.12, 0.24].map((e) => ({
-        type: "noise",
-        filter: "bandpass",
-        frequency: 1400,
-        q: 1.5,
-        duration: 0.06,
-        gain: 0.3,
-        delay: e,
-      }));
+      return [0, 0.14, 0.28].map((d) =>
+        sNoise(sndRand(1100, 1700), "bandpass", 1.4, sndRand(0.05, 0.08), sndRand(0.22, 0.32), d + sndRand(0, 0.02)),
+      );
     case "pickup":
-      return [
-        {
-          type: "tone",
-          wave: "sine",
-          from: 700,
-          to: 1300,
-          duration: 0.08,
-          gain: 0.18,
-          delay: 0,
-        },
-      ];
+      return [sTone("sine", 780 * p, 1500 * p, 0.07, 0.16), sTone("sine", 1170 * p, 1900 * p, 0.05, 0.08, 0.03)];
+    // Creatures: an occasional call, and a sharper version when hurt.
+    case "mob_bird":
+      return [0, sndRand(0.09, 0.14), sndRand(0.2, 0.28)].slice(0, Math.random() < 0.5 ? 2 : 3).map((d) =>
+        sTone("sine", 2300 * p, 3300 * p, 0.06, 0.1, d),
+      );
+    case "mob_quadruped":
+      return [sTone("sawtooth", 150 * p, 112 * p, 0.38, 0.06), sTone("triangle", 300 * p, 230 * p, 0.38, 0.08)];
+    case "mob_crawler":
+      return [sNoise(3400 * p, "highpass", 0.6, 0.5, 0.14), sNoise(1200 * p, "bandpass", 3, 0.3, 0.06, 0.1)];
+    case "mob_biped":
+      return [0, 0.06, 0.11, 0.19].map((d) => sNoise(2600 * p, "bandpass", 6, 0.03, 0.42, d + sndRand(0, 0.015)));
+    case "mob_wisp":
+      return [sTone("sine", 600 * p, 900 * p, 0.5, 0.07), sTone("sine", 900 * p, 1350 * p, 0.45, 0.05, 0.05)];
+    case "mob_hurt":
+      return [sTone("triangle", 520 * p, 260 * p, 0.14, 0.2), sNoise(1500, "bandpass", 1, 0.08, 0.18)];
     default:
       return [];
   }
@@ -9414,10 +9453,10 @@ class Qb {
       this.ctx.state === "suspended" && this.ctx.resume();
     }
   }
-  play(t, e = "stone") {
+  play(t, e = "stone", vol = 1) {
     const n = this.ctx,
       s = this.master;
-    if (!n || !s || this.volume <= 0 || n.state !== "running") return;
+    if (!n || !s || this.volume <= 0 || n.state !== "running" || vol <= 0.01) return;
     const r = `${t}:${e}`,
       o = n.currentTime;
     if (!(o - (this.lastPlayed.get(r) ?? -1) < Jb)) {
@@ -9427,7 +9466,7 @@ class Qb {
           c = n.createGain();
         if (
           (c.gain.setValueAtTime(1e-4, l),
-          c.gain.exponentialRampToValueAtTime(a.gain, l + 0.005),
+          c.gain.exponentialRampToValueAtTime(Math.max(2e-4, a.gain * vol), l + 0.005),
           c.gain.exponentialRampToValueAtTime(1e-4, l + a.duration),
           c.connect(s),
           a.type === "noise" && this.noiseBuffer)
@@ -11659,7 +11698,7 @@ async function JE() {
     N = _b();
   N.lookScale = g.sensitivity;
   const C = new Qb();
-  (C.setVolume(g.volume), (f.events.onSound = ($, kt) => C.play($, kt)));
+  (C.setVolume(g.volume), (f.events.onSound = ($, kt, vt) => C.play($, kt, vt)));
   const R = new iE();
   ja(S.root, g.hudScale);
   let U = "paused",
