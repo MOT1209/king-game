@@ -8,6 +8,7 @@ import { engineLabel, withSandboxShims } from '../kingSdk'
 import { useI18n } from '../i18n'
 import { submitScore, ensurePlayerName, bestPerPlayer, currentIdentity, isMyRow, getPlayerName } from '../hooks/useLeaderboard'
 import { bumpPlayCount, fetchLeaderboard } from '../lib/backend'
+import { scoreNoticeKey } from '../lib/pendingScores'
 import { sound } from '../lib/sound'
 import { SDK_VERSION } from '../kingSdk'
 
@@ -150,7 +151,8 @@ export default function Play() {
         )
         setBest(top)
         // صفّ اللوحة العامة يحمل الاسم نفسه ومعرّف اللاعب الثابت — وإلا ظهر «بلا اسم».
-        if (top > (Number(prev && prev.best) || 0)) submitScore(key, top, ensurePlayerName(), meta && typeof meta === 'object' ? meta : null)
+        if (top > (Number(prev && prev.best) || 0)) return await submitScore(key, top, ensurePlayerName(), meta && typeof meta === 'object' ? meta : null)
+        return null
       } catch {
         /* ignore */
       }
@@ -196,8 +198,11 @@ export default function Play() {
         case 'score':
         case 'gameover':
           // meta: a small object only (it is stored with the score)
-          await persistScore(d.score, d.type === 'gameover' && d.meta && JSON.stringify(d.meta).length <= 2000 ? d.meta : null)
-          if (d.type === 'gameover') setFlash(t('play.scoreSaved'))
+          {
+            const row = await persistScore(d.score, d.type === 'gameover' && d.meta && JSON.stringify(d.meta).length <= 2000 ? d.meta : null)
+            // بلا رقم قياسي جديد لا يوجد إرسال: الأفضل محفوظ أصلًا
+            if (d.type === 'gameover') setFlash(t(row ? scoreNoticeKey(row) : 'play.scoreSaved'))
+          }
           break
         case 'toast':
           if (d.text) setFlash(String(d.text).slice(0, 120))

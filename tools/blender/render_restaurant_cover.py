@@ -1,4 +1,4 @@
-# Render the restaurant library cover (public/games/restaurant.png) from the GLBs.
+# Render the restaurant library cover (public/games/restaurant.webp) from the GLBs.
 # Run: blender -b --factory-startup --python render_restaurant_cover.py
 import bpy
 import math
@@ -11,7 +11,7 @@ except NameError:
     HERE = os.getcwd()
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 SRC = os.path.join(ROOT, "public", "models", "restaurant")
-OUT = os.path.join(ROOT, "public", "games", "restaurant.png")
+OUT = os.path.join(ROOT, "public", "games", "restaurant.webp")
 
 scene = bpy.context.scene
 bpy.ops.object.select_all(action="SELECT")
@@ -62,7 +62,7 @@ scene.render.resolution_x = 1024
 scene.render.resolution_y = 576
 scene.render.resolution_percentage = 100
 scene.render.film_transparent = False
-scene.render.image_settings.file_format = "PNG"
+scene.render.image_settings.file_format = "WEBP"
 scene.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
 print("COVER RENDERED", OUT)

@@ -17,6 +17,7 @@ import MotoMenu from './moto/MotoMenu'
 import { db } from '../lib/db'
 import { sound, music } from '../lib/sound'
 import { bumpPlayCount } from '../lib/backend'
+import { scoreNoticeKey } from '../lib/pendingScores'
 import { useI18n } from '../i18n'
 import { gameCover, gameTitleIn } from '../site'
 import { submitScore, ensurePlayerName, getPlayerName } from '../hooks/useLeaderboard'
@@ -125,6 +126,7 @@ export default function GameMoto() {
   const [mode, setMode] = useState('endless')
   const [hasGhost, setHasGhost] = useState(false)
   const [result, setResult] = useState(null)
+  const [notice, setNotice] = useState('')
   const [hud, setHud] = useState(EMPTY_HUD)
   const [legend, setLegend] = useState(true)
   const [muted, setMuted] = useState(() => sound.muted)
@@ -241,6 +243,7 @@ export default function GameMoto() {
     // لوحة «مسار اليوم» لليوم الحالي فقط؛ جولة تحدٍّ قديم تبقى مقارنة محلية
     if (runMode !== 'daily' || isToday) {
       submitScore(runMode === 'daily' ? DAILY_ID : GAME_ID, sc, name, { reason: s.reason, distance: s.distance, mode: runMode })
+        .then((row) => setNotice(row ? scoreNoticeKey(row) : ''))
     }
     setResult({ ...run, reason: s.reason || '', earned, completed, isBest, ghostSaved, name })
     setShareState('')
@@ -303,6 +306,7 @@ export default function GameMoto() {
     setHud(EMPTY_HUD)
     setLegend(true)
     setResult(null)
+    setNotice('')
     goPhase('playing')
     g.start()
   }, [])
@@ -737,7 +741,7 @@ export default function GameMoto() {
                 </div>
               )}
               {result.ghostSaved && <p className="mt-2 text-[11.5px] text-cyan-200/80"><Ghost className="me-1 inline h-3.5 w-3.5" />{t('moto.over.ghost')}</p>}
-              {result.name && <p className="mt-2 text-[11px] text-white/50">{t('lb.submittedAs', { name: result.name })}</p>}
+              {result.name && notice && <p className="mt-2 text-[11px] text-white/50">{notice === 'play.scoreSaved' ? t('lb.submittedAs', { name: result.name }) : t(notice)}</p>}
 
               <button
                 onClick={() => startRun(result.mode)}

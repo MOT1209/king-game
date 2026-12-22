@@ -6,7 +6,7 @@
 
 # King Game · كينغ للألعاب
 
-**موقع ألعاب عربي بطابع ملكي: ست ألعاب تعمل مباشرة في المتصفح، كلها ثلاثية الأبعاد، مع حسابات ولوحة صدارة.**
+**موقع ألعاب عربي بطابع ملكي: 12 لعبة تعمل مباشرة في المتصفح، أغلبها ثلاثية الأبعاد، مع حسابات ولوحة صدارة.**
 
 ### [🎮 العب الآن على kinggame.dpdns.org](https://kinggame.dpdns.org)
 
@@ -33,7 +33,7 @@
 
 | | |
 |---|---|
-| 🎮 **ألعاب في المتصفح** | ست ألعاب جاهزة، كلها بعالم ثلاثي الأبعاد (Three.js)، بلا تنزيل. |
+| 🎮 **ألعاب في المتصفح** | 12 لعبة جاهزة، أغلبها بعالم ثلاثي الأبعاد (Three.js وGodot)، بلا تنزيل. |
 | 🏆 **لوحة صدارة** | نتائج موثّقة من الخادم لكل لعبة، باسمك الذي تختاره. |
 | 🔐 **تسجيل دخول** | بالبريد الإلكتروني، أو **Google**، أو **GitHub**، أو اللعب كضيف. |
 | 🌍 **ثلاث لغات** | العربية (من اليمين لليسار) والألمانية والإنجليزية. |
@@ -46,9 +46,12 @@
 |---|---|---|
 | 🏍️ | سباق الدراجات | [kinggame.dpdns.org/#/play/moto](https://kinggame.dpdns.org/#/play/moto) |
 | ⛏️ | Minecraft | [kinggame.dpdns.org/#/play/minecraft](https://kinggame.dpdns.org/#/play/minecraft) |
+| 🟩 | كينغ كرافت | [kinggame.dpdns.org/#/play/kingcraft](https://kinggame.dpdns.org/#/play/kingcraft) |
 | 🌾 | المزرعة | [kinggame.dpdns.org/#/play/farm](https://kinggame.dpdns.org/#/play/farm) |
 | ⚔️ | الأرينا | [kinggame.dpdns.org/#/play/arena](https://kinggame.dpdns.org/#/play/arena) |
 | ⭐ | النجوم | [kinggame.dpdns.org/#/play/star](https://kinggame.dpdns.org/#/play/star) |
+| 🍽️ | مطعم الشيف الملكي | [kinggame.dpdns.org/#/play/restaurant](https://kinggame.dpdns.org/#/play/restaurant) |
+| 🐍 | ثعبان الساحة | [kinggame.dpdns.org/#/play/snake](https://kinggame.dpdns.org/#/play/snake) |
 | 🚩 | تخمين الأعلام | [kinggame.dpdns.org/#/play/flag](https://kinggame.dpdns.org/#/play/flag) |
 | 🏰 | كينغ تيريتوري | [kinggame.dpdns.org/#/play/paper2](https://kinggame.dpdns.org/#/play/paper2) |
 | 🧩 | بلوك بلاست | [kinggame.dpdns.org/#/play/blockblast](https://kinggame.dpdns.org/#/play/blockblast) |

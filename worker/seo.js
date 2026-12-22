@@ -6,7 +6,7 @@ import { GAME_CATALOG, gameById } from '../api/_lib/catalog.js'
 import { DICT } from '../src/i18n/dict.js'
 
 export const SITE = 'https://kinggame.dpdns.org'
-const COVER_FILE = { kingcraft: 'kingcraft.jpg', restaurant: 'restaurant.png', snake: 'snake.svg', flag: 'flag.svg', paper2: 'paper2.png', blockblast: 'blockblast.png', hotel: 'hotel.png' }
+const COVER_FILE = { kingcraft: 'kingcraft.jpg', snake: 'snake.svg', flag: 'flag.svg', paper2: 'paper2.png', blockblast: 'blockblast.png', hotel: 'hotel.png' }
 // Link previews need a raster picture: the two SVG covers fall back to the hero image.
 const coverUrl = (id) => {
   const file = COVER_FILE[id] || `${id}.webp`

@@ -31,3 +31,10 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# local caches and crash dumps
+.wrangler/
+__pycache__/
+*.stackdump
+*.blend1
+.claude/worktrees/

@@ -13,6 +13,7 @@ import { gameTitleIn } from '../site'
 import { submitScore, ensurePlayerName } from '../hooks/useLeaderboard'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { bumpPlayCount } from '../lib/backend'
+import { scoreNoticeKey } from '../lib/pendingScores'
 import { runParams, finishRun, buyItem, buyUpgrade, lookOf, todayKey } from '../game/arenaLogic'
 import { loadLocal, loadProfile, saveProfile } from '../game/arenaProfile'
 import ArenaMenu from './arena/ArenaMenu'
@@ -34,6 +35,7 @@ export default function GameArena() {
   const touch = useGameTouch()
   const settingsRef = useRef(settings)
   const [savedName, setSavedName] = useState('')
+  const [notice, setNotice] = useState('')
   // الملف الدائم: المحفظة والمخزن وسجل تحدّي اليوم
   const [profile, setProfile] = useState(loadLocal)
   const profileRef = useRef(profile)
@@ -131,14 +133,14 @@ export default function GameArena() {
       const run = runRef.current
       if (run.mode === 'daily') {
         // تحدّي اليوم: لوحته الخاصة، ولا يغيّر أفضل نتيجة اللعب العادي
-        submitScore(DAILY_ID, sc, undefined, { rule: run.rule, wave: s.wave || 1 })
+        submitScore(DAILY_ID, sc, undefined, { rule: run.rule, wave: s.wave || 1 }).then((row) => setNotice(row ? scoreNoticeKey(row) : ''))
       } else {
         if (sc > bestRef.current) {
           bestRef.current = sc
           setBest(sc)
           db.upsert('scores', { best: sc, game: GAME_ID }, GAME_ID).catch(() => {})
         }
-        submitScore(GAME_ID, sc)
+        submitScore(GAME_ID, sc).then((row) => setNotice(row ? scoreNoticeKey(row) : ''))
       }
       setSavedName(ensurePlayerName())
       const res = finishRun(profileRef.current, { coins: s.coins || 0, wave: s.wave || 1, score: sc, mode: run.mode, day: run.day, rule: run.rule })
@@ -158,6 +160,7 @@ export default function GameArena() {
     setDailyNew(false)
     setFinalScore(0)
     setSavedName('')
+    setNotice('')
     setHud(HUD0)
     lastWaveId.current = 0
     setBanner(null)
@@ -359,8 +362,8 @@ export default function GameArena() {
                   {t('arena.menu.daily')} · {dailyNew ? t('arena.daily.newBest') : t('arena.daily.myBest', { n: profile.daily.best })}
                 </p>
               )}
-              {savedName && (
-                <p className="mt-2 text-[11px] text-white/45">{t('lb.submittedAs', { name: savedName })}</p>
+              {savedName && notice && (
+                <p className="mt-2 text-[11px] text-white/45">{notice === 'play.scoreSaved' ? t('lb.submittedAs', { name: savedName }) : t(notice)}</p>
               )}
               <button
                 onClick={() => start()}
