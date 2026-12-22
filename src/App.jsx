@@ -10,6 +10,7 @@ const GameMine = lazy(() => import('./pages/GameMine'))
 const GameFarm = lazy(() => import('./pages/GameFarm'))
 const GameArena = lazy(() => import('./pages/GameArena'))
 const GameStar = lazy(() => import('./pages/GameStar'))
+const GamePenalty = lazy(() => import('./pages/GamePenalty'))
 const GameRestaurant = lazy(() => import('./pages/GameRestaurant'))
 const GameSnake = lazy(() => import('./pages/GameSnake'))
 const GameFlag = lazy(() => import('./pages/GameFlag'))
@@ -206,6 +207,7 @@ function Shell() {
           <Route path="/play/paper2" element={<GamePaper2 />} />
           <Route path="/play/blockblast" element={<GameBlockBlast />} />
           <Route path="/play/hotel" element={<GameHotel />} />
+          <Route path="/play/penalty" element={<GamePenalty />} />
           <Route path="/g/:id" element={<Play />} />
           <Route path="*" element={<HomePage />} />
         </Routes>

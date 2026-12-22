@@ -106,6 +106,15 @@ export const GAME_CATALOG = [
     ensure: true,
     title: { ar: 'فندق الملك', en: 'The King Hotel', de: 'The King Hotel' },
   },
+  {
+    id: 'penalty',
+    to: '/play/penalty',
+    tags: ['3d', 'sport'],
+    emoji: '⚽',
+    // صفّها في public.games يُنشأ عند أول لعب
+    ensure: true,
+    title: { ar: 'ركلات الجزاء الملكية 3D', en: 'Royal Penalty 3D', de: 'Königliches Elfmeterschießen 3D' },
+  },
 ]
 
 /** ألعاب قابلة للعب ليست بطاقات في المكتبة (طور داخل لعبة أخرى). */
