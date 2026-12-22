@@ -3,6 +3,8 @@
 // /api/* is forwarded there so the custom domain works like the Vercel site;
 // everything else is the static Vite build.
 
+import { gameMeta, gamePage, sitemap, ROBOTS } from './seo.js'
+
 let warnedNoKey = false
 
 // Godot's web engine (The King Hotel) is a 39.5 MB wasm file: over the 25 MiB
@@ -44,6 +46,30 @@ export default {
       (request.method === 'GET' || request.method === 'HEAD')
     ) {
       return hotelWasm(request, url, env)
+    }
+    if (url.pathname === '/sitemap.xml') {
+      return new Response(sitemap(), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
+    }
+    if (url.pathname === '/robots.txt') {
+      return new Response(ROBOTS, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
+    }
+    const gameMatch = /^\/game\/([a-z0-9-]{1,40})\/?$/.exec(url.pathname)
+    if (gameMatch && (request.method === 'GET' || request.method === 'HEAD')) {
+      const meta = gameMeta(gameMatch[1])
+      if (meta) {
+        const indexUrl = new URL(url)
+        indexUrl.pathname = '/'
+        indexUrl.search = ''
+        const res = await env.ASSETS.fetch(new Request(indexUrl.toString(), { headers: { accept: 'text/html' } }))
+        if (res.ok) {
+          const headers = new Headers(res.headers)
+          headers.set('content-type', 'text/html; charset=utf-8')
+          headers.set('cache-control', 'public, max-age=300')
+          headers.delete('content-length')
+          headers.delete('etag')
+          return new Response(gamePage(await res.text(), meta), { status: 200, headers })
+        }
+      }
     }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
 

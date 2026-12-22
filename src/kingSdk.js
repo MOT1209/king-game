@@ -5,100 +5,21 @@
  * المنصة ترد بالمعلومات وتستقبل النتيجة وتخزّن الحفظ التلقائي.
  */
 
-export const SDK_VERSION = '1.1'
+import SDK_SOURCE from './sdk/king-sdk.js?raw'
+
+export const SDK_VERSION = '1.3'
 
 export const STUDIO_GROUP = 'key:king-studio'
 
+/** Hosted SDK: the one line developers paste. Always the latest 1.x. */
+export const SDK_URL = 'https://kinggame.dpdns.org/sdk/king-sdk.js'
+export const SDK_SCRIPT_TAG = `<script src="${SDK_URL}"></script>`
+export const EXAMPLE_GAME_URL = '/sdk/example-game.html'
+
+/** Full inline copy (for single-file uploads that must work offline). */
 export const KING_SDK_SNIPPET = `<!-- King SDK ${SDK_VERSION} · King Game — ضعه قبل إغلاق <body> -->
 <script>
-(function () {
-  var G = (window.KingGame = window.KingGame || {});
-  var seq = 0;
-  var pending = {};
-
-  function post(msg) {
-    try {
-      if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*');
-    } catch (e) {}
-  }
-
-  window.addEventListener('message', function (e) {
-    // 1.1: only the platform page that embeds the game may talk to it
-    if (e.source !== window.parent) return;
-    var d = e.data;
-    if (!d || d.channel !== 'king') return;
-    if (d.type === 'hello') {
-      G.player = d.player || null;
-      G.gameId = (d.game && d.game.id) || G.gameId;
-      G.locale = d.locale || G.locale;
-    }
-    if (d.type === 'save:ok' || d.type === 'load:ok') {
-      var cb = pending[d.id];
-      if (cb) { delete pending[d.id]; cb(d); }
-    }
-  });
-
-  function ask(type, payload, cb) {
-    var id = 'q' + (++seq);
-    pending[id] = cb || function () {};
-    post({ channel: 'king', type: type, id: id, payload: payload === undefined ? null : payload });
-    setTimeout(function () {
-      var c = pending[id];
-      if (c) { delete pending[id]; c(null); }
-    }, 5000);
-  }
-
-  G.version = '${SDK_VERSION}';
-  G.player = null;
-  G.sessionId = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  G.gameId = null;
-  G.locale = document.documentElement.lang || 'ar';
-  /* أعلن أن اللعبة جاهزة — تُنادى تلقائياً أيضاً */
-  G.ready = function (info) { post({ channel: 'king', type: 'ready', info: info || null }); };
-
-  /* أرسل النتيجة الحالية (تُحفظ كأفضل نتيجة) */
-  G.score = function (n) { post({ channel: 'king', type: 'score', score: Math.round(Number(n) || 0), sessionId: G.sessionId }); };
-
-  /* انتهت الجولة — نتيجة + بيانات وصفية اختيارية */
-  G.gameOver = function (n, meta) {
-    post({ channel: 'king', type: 'gameover', score: Math.round(Number(n) || 0), meta: meta || null, sessionId: G.sessionId });
-  };
-
-  /* رسالة قصيرة في شريط المنصة */
-  G.toast = function (t) { post({ channel: 'king', type: 'toast', text: String(t) }); };
-
-  /* اخرج من اللعبة وعُد للمكتبة */
-  G.exit = function () { post({ channel: 'king', type: 'exit' }); };
-
-  /* حفظ التقدّم في حساب اللاعب (يعمل داخل الإطار المحمي) */
-  G.save = function (data, cb) {
-    ask('save', data, function (r) { if (cb) cb(!!r); });
-  };
-
-  /* استرجاع التقدّم المحفوظ */
-  G.load = function (cb) {
-    ask('load', null, function (r) {
-      if (cb) cb(r && r.payload !== undefined ? r.payload : null);
-    });
-  };
-
-  /* ملء الشاشة من داخل اللعبة */
-  G.requestFullscreen = function () {
-    try {
-      var el = document.documentElement;
-      var fn = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (fn) fn.call(el);
-    } catch (e) {}
-  };
-
-  /* اهتزاز قصير على الأجهزة التي تدعمه */
-  G.haptic = function (ms) {
-    try { if (navigator.vibrate) navigator.vibrate(Math.min(80, Math.max(8, Number(ms) || 12))); } catch (e) {}
-  };
-
-  if (document.readyState === 'complete' || document.readyState === 'interactive') G.ready();
-  else window.addEventListener('DOMContentLoaded', function () { G.ready(); });
-})();
+${SDK_SOURCE.trim()}
 <\/script>`
 
 /** أدرج SDK داخل ملف HTML واحد إن لم يكن موجوداً */
@@ -173,6 +94,55 @@ export const ENGINES = [
     emoji: '🎮',
     mode: 'url',
     note: 'تصدير Unity WebGL يحتاج ضغط gzip/brotli وترويسات صحيحة — ارفعه على استضافتك وضع الرابط.',
+  },
+  {
+    id: 'construct',
+    label: 'Construct 3',
+    emoji: '🧱',
+    mode: 'both',
+    note: 'صدّر Web (HTML5): ملف واحد مضغوط أو ارفعه على استضافتك وضع الرابط. استدعِ KingGame من «Execute JavaScript».',
+  },
+  {
+    id: 'gdevelop',
+    label: 'GDevelop',
+    emoji: '🟣',
+    mode: 'url',
+    note: 'صدّر HTML5 وارفعه على استضافة (itch.io أو GitHub Pages) وضع الرابط. استدعِ KingGame من حدث JavaScript.',
+  },
+  {
+    id: 'cocos',
+    label: 'Cocos Creator',
+    emoji: '🥥',
+    mode: 'url',
+    note: 'ابنِ Web Mobile وارفعه على استضافتك وضع الرابط.',
+  },
+  {
+    id: 'defold',
+    label: 'Defold',
+    emoji: '🦊',
+    mode: 'url',
+    note: 'صدّر HTML5 bundle وارفعه على استضافتك. ملف king_game.lua في دليل المطور.',
+  },
+  {
+    id: 'gamemaker',
+    label: 'GameMaker',
+    emoji: '🕹️',
+    mode: 'url',
+    note: 'صدّر HTML5 وارفعه على استضافتك. الإضافة KingGame.js وسكربتات GML في دليل المطور.',
+  },
+  {
+    id: 'wasm',
+    label: 'C++ / Rust / WebAssembly',
+    emoji: '⚙️',
+    mode: 'url',
+    note: 'Emscripten (raylib, SDL) أو wasm-bindgen (Bevy, macroquad): ارفع ملفات البناء على استضافتك وضع الرابط.',
+  },
+  {
+    id: 'python',
+    label: 'Python (pygbag)',
+    emoji: '🐍',
+    mode: 'url',
+    note: 'ابنِ لعبة pygame بـ pygbag وارفع مجلد build/web على استضافتك وضع الرابط.',
   },
   {
     id: 'other',

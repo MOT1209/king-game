@@ -25,4 +25,10 @@ export default [
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node, fetch: 'readonly' } },
     rules: { 'no-unused-vars': 'off', 'no-empty': 'off' },
   },
+  {
+    // Cloudflare Worker: fetch/Request/Response/Headers/URL are runtime globals
+    files: ['worker/**/*.js'],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.serviceworker } },
+    rules: { 'no-unused-vars': 'off', 'no-empty': 'off' },
+  },
 ]

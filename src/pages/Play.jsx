@@ -6,11 +6,17 @@ import { db } from '../lib/db'
 import { auth } from '../lib/auth'
 import { engineLabel, withSandboxShims } from '../kingSdk'
 import { useI18n } from '../i18n'
-import { submitScore, ensurePlayerName } from '../hooks/useLeaderboard'
-import { bumpPlayCount } from '../lib/backend'
+import { submitScore, ensurePlayerName, bestPerPlayer, currentIdentity, isMyRow, getPlayerName } from '../hooks/useLeaderboard'
+import { bumpPlayCount, fetchLeaderboard } from '../lib/backend'
+import { sound } from '../lib/sound'
+import { SDK_VERSION } from '../kingSdk'
 
 // سقف النتيجة: يمنع لعبة مرسلة من كتابة رقم فلكي في لوحة الصدارة.
 const MAX_SCORE = 1000000
+// A game's saved progress lives in the player's account: keep it small.
+const MAX_SAVE_BYTES = 200_000
+const MAX_ACHIEVEMENTS = 100
+const ACH_KEY = /^[A-Za-z0-9_-]{1,40}$/
 // سياسة الإطار: لعبة الرابط تُعزل مع أصلها الخاص؛ ولعبة الملف المضمّنة تعمل
 // بدون allow-same-origin فلا تصل إلى جلسة اللاعب أو بيانات المنصة إطلاقاً.
 const SANDBOX_BASE =
@@ -123,7 +129,14 @@ export default function Play() {
       }
     }
 
-    const persistScore = async (value) => {
+    const playerInfo = () => {
+      const user = auth.getCurrentUser()
+      return user && !String(user.id || '').startsWith('guest:')
+        ? { name: user.displayName || user.email || 'player', signedIn: true }
+        : { name: getPlayerName() || 'guest', signedIn: false }
+    }
+
+    const persistScore = async (value, meta) => {
       const n = Math.max(0, Math.round(Number(value) || 0))
       if (!Number.isFinite(n) || n > MAX_SCORE) return
       const key = 'g:' + id
@@ -137,14 +150,14 @@ export default function Play() {
         )
         setBest(top)
         // صفّ اللوحة العامة يحمل الاسم نفسه ومعرّف اللاعب الثابت — وإلا ظهر «بلا اسم».
-        if (top > (Number(prev && prev.best) || 0)) submitScore(key, top, ensurePlayerName())
+        if (top > (Number(prev && prev.best) || 0)) submitScore(key, top, ensurePlayerName(), meta && typeof meta === 'object' ? meta : null)
       } catch {
         /* ignore */
       }
     }
 
     // لا نثق إلا برسائل الإطار نفسه وبصيغة معروفة — أي رسالة أخرى تُهمَل.
-    const TYPES = ['ready', 'score', 'gameover', 'toast', 'exit', 'save', 'load']
+    const TYPES = ['ready', 'score', 'gameover', 'toast', 'exit', 'save', 'load', 'leaderboard', 'unlock', 'achievements']
 
     const onMsg = async (e) => {
       const frame = frameRef.current
@@ -169,21 +182,21 @@ export default function Play() {
       switch (d.type) {
         case 'ready': {
           setSdk('on')
-          const user = auth.getCurrentUser()
           reply({
             channel: 'king',
             type: 'hello',
+            sdk: SDK_VERSION,
             game: { id, name: (gameRef.current && gameRef.current.name) || '' },
             locale: document.documentElement.lang || 'ar',
-            player: user
-              ? { name: user.displayName || user.email || 'player', signedIn: true }
-              : { name: 'guest', signedIn: false },
+            player: playerInfo(),
+            audio: { muted: !!sound.muted },
           })
           break
         }
         case 'score':
         case 'gameover':
-          await persistScore(d.score)
+          // meta: a small object only (it is stored with the score)
+          await persistScore(d.score, d.type === 'gameover' && d.meta && JSON.stringify(d.meta).length <= 2000 ? d.meta : null)
           if (d.type === 'gameover') setFlash(t('play.scoreSaved'))
           break
         case 'toast':
@@ -194,12 +207,85 @@ export default function Play() {
           navigate('/')
           break
         case 'save': {
+          const data = d.payload === undefined ? null : d.payload
+          let size = 0
           try {
-            await db.upsert('saves', { data: d.payload === undefined ? null : d.payload }, 'g:' + id)
-            reply({ channel: 'king', type: 'save:ok', id: d.id })
+            size = new Blob([JSON.stringify(data)]).size
           } catch {
-            reply({ channel: 'king', type: 'save:ok', id: d.id })
+            reply({ channel: 'king', type: 'save:ok', id: d.id, ok: false, error: 'failed' })
+            break
           }
+          if (size > MAX_SAVE_BYTES) {
+            reply({ channel: 'king', type: 'save:ok', id: d.id, ok: false, error: 'too_large' })
+            break
+          }
+          try {
+            await db.upsert('saves', { data }, 'g:' + id)
+            reply({ channel: 'king', type: 'save:ok', id: d.id, ok: true })
+          } catch {
+            // 1.1 games read any reply as success; 1.2 reads ok:false
+            reply({ channel: 'king', type: 'save:ok', id: d.id, ok: false, error: 'failed' })
+          }
+          break
+        }
+        case 'leaderboard': {
+          const limit = Math.min(50, Math.max(1, Number(d.payload && d.payload.limit) || 10))
+          let rows = []
+          try {
+            const list = await fetchLeaderboard('g:' + id, 200)
+            const sorted = (Array.isArray(list) ? list : [])
+              .filter((r) => r && Number(r.score) > 0)
+              .map((r) => ({ name: r.name || '', score: Number(r.score) || 0, playerKey: r.playerKey || null }))
+              .sort((a, b) => b.score - a.score)
+            const me = currentIdentity()
+            const myName = getPlayerName()
+            rows = bestPerPlayer(sorted).slice(0, limit).map((r, i) => ({
+              rank: i + 1,
+              name: r.name || '—',
+              score: r.score,
+              you: isMyRow(r, me.key, myName),
+            }))
+          } catch {
+            rows = []
+          }
+          reply({ channel: 'king', type: 'leaderboard:ok', id: d.id, rows })
+          break
+        }
+        case 'unlock': {
+          const key = String((d.payload && d.payload.key) || '')
+          const title = String((d.payload && d.payload.title) || key).slice(0, 60)
+          if (!ACH_KEY.test(key)) {
+            reply({ channel: 'king', type: 'unlock:ok', id: d.id, ok: false, isNew: false })
+            break
+          }
+          try {
+            const row = await db.get('achievements', 'g:' + id).catch(() => null)
+            const list = Array.isArray(row && row.list) ? row.list : []
+            if (list.some((a) => a && a.key === key)) {
+              reply({ channel: 'king', type: 'unlock:ok', id: d.id, ok: true, isNew: false })
+              break
+            }
+            if (list.length >= MAX_ACHIEVEMENTS) {
+              reply({ channel: 'king', type: 'unlock:ok', id: d.id, ok: false, isNew: false })
+              break
+            }
+            await db.upsert('achievements', { game: id, list: [...list, { key, title, at: new Date().toISOString() }] }, 'g:' + id)
+            setFlash('🏆 ' + title)
+            reply({ channel: 'king', type: 'unlock:ok', id: d.id, ok: true, isNew: true })
+          } catch {
+            reply({ channel: 'king', type: 'unlock:ok', id: d.id, ok: false, isNew: false })
+          }
+          break
+        }
+        case 'achievements': {
+          let list = []
+          try {
+            const row = await db.get('achievements', 'g:' + id)
+            list = Array.isArray(row && row.list) ? row.list.map((a) => ({ key: a.key, title: a.title, at: a.at })) : []
+          } catch {
+            list = []
+          }
+          reply({ channel: 'king', type: 'achievements:ok', id: d.id, list })
           break
         }
         case 'load': {
@@ -219,7 +305,17 @@ export default function Play() {
     }
 
     window.addEventListener('message', onMsg)
-    return () => window.removeEventListener('message', onMsg)
+    // Platform → game (SDK 1.2): pause when the tab hides, mute changes, sign-in changes.
+    const onVis = () => reply({ channel: 'king', type: document.visibilityState === 'hidden' ? 'pause' : 'resume' })
+    document.addEventListener('visibilitychange', onVis)
+    const offMute = sound.onMute ? sound.onMute(() => reply({ channel: 'king', type: 'mute', muted: !!sound.muted })) : null
+    const offAuth = auth.onAuthChange ? auth.onAuthChange(() => reply({ channel: 'king', type: 'player', player: playerInfo() })) : null
+    return () => {
+      window.removeEventListener('message', onMsg)
+      document.removeEventListener('visibilitychange', onVis)
+      if (typeof offMute === 'function') offMute()
+      if (typeof offAuth === 'function') offAuth()
+    }
   }, [phase, id, navigate, t])
 
   useEffect(() => {

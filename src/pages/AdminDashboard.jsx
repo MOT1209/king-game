@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import {
-  Activity, AlertCircle, AlertTriangle, Ban, Check, ClipboardList, Crown, Download, ExternalLink, Gamepad2, LayoutDashboard,
+  Activity, AlertCircle, AlertTriangle, Ban, Check, ClipboardList, Code2, Crown, Download, ExternalLink, Gamepad2, LayoutDashboard,
   Loader2, RefreshCw, Search, ShieldCheck, ShieldOff, SlidersHorizontal, Trash2, Trophy, UserRound, Users, X,
 } from 'lucide-react'
 import { useI18n } from '../i18n'
@@ -16,6 +16,8 @@ import { gameEmoji, gameTitleIn, SITE_GAME_IDS } from '../site'
 import { refreshHiddenGames } from '../hooks/useGameStatus'
 import Avatar from '../components/Avatar'
 import { downloadCsv, today } from './admin/csv'
+import DevelopersTab from './admin/DevelopersTab'
+import Leaderboard from '../components/Leaderboard'
 
 const emojiOf = (id) => gameEmoji(id)
 
@@ -23,7 +25,9 @@ const TABS = [
   { key: 'overview', perm: 'overview.view', icon: LayoutDashboard },
   { key: 'users', perm: 'users.view', icon: Users },
   { key: 'scores', perm: 'scores.view', icon: Trophy },
+  { key: 'leaderboard', perm: 'scores.view', icon: Crown },
   { key: 'games', perm: 'games.manage', icon: Gamepad2 },
+  { key: 'developers', perm: 'studio.manage', icon: Code2 },
   { key: 'audit', perm: 'audit.view', icon: ClipboardList },
 ]
 
@@ -55,7 +59,7 @@ function Dashboard() {
     return gameTitleIn(id, lang) || id
   }, [lang, lib])
 
-  if (!visible.length && !acct.can('studio.manage')) return <Navigate to="/" replace />
+  if (!visible.length) return <Navigate to="/" replace />
 
   return (
     <div className="h-full overflow-y-auto pb-28 md:pb-12">
@@ -97,18 +101,20 @@ function Dashboard() {
               </button>
             )
           })}
-          {acct.can('studio.manage') && (
-            <Link to="/admin/studio" className="admin-focus inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-bold text-white/60 transition hover:bg-white/5 hover:text-white/90">
-              <Gamepad2 className="h-4 w-4" />{T('tab.studio')}
-            </Link>
-          )}
         </nav>
 
         <main className="mt-5">
           {current?.key === 'overview' && <Overview T={T} fmt={fmt} gameName={gameName} />}
           {current?.key === 'users' && <UsersTab T={T} fmt={fmt} acct={acct} />}
           {current?.key === 'scores' && <ScoresTab T={T} fmt={fmt} acct={acct} gameName={gameName} />}
+          {current?.key === 'leaderboard' && (
+            <section className="admin-card rounded-3xl p-4 md:p-5">
+              <p className="mb-3 text-[12px] text-white/50">{T('lb.adminOnly')}</p>
+              <Leaderboard title={T('tab.leaderboard')} />
+            </section>
+          )}
           {current?.key === 'games' && <GamesTab T={T} fmt={fmt} gameName={gameName} />}
+          {current?.key === 'developers' && <DevelopersTab T={T} fmt={fmt} acct={acct} />}
           {current?.key === 'audit' && <AuditTab T={T} fmt={fmt} gameName={gameName} />}
         </main>
       </div>

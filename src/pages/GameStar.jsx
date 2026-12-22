@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, RotateCcw, Trophy, Play, Zap, Shield, Layers, Send, ListOrdered } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, RotateCcw, Trophy, Play, Zap, Shield, Layers, Send } from 'lucide-react'
 import GameCanvas3D from '../components/GameCanvas3D'
 import GameTouchPad from '../components/GameTouchPad'
 import { createStar3D } from '../game/star3d'
@@ -15,7 +15,6 @@ const GAME_ID = 'star'
 export default function GameStar() {
   const { t, lang } = useI18n()
   const starTitle = gameTitleIn('star', lang)
-  const navigate = useNavigate()
   const gameRef = useRef(null)
   const phaseRef = useRef('menu')
   const bestRef = useRef(0)
@@ -222,13 +221,6 @@ export default function GameStar() {
               >
                 <RotateCcw className="h-4 w-4" />
                 {t('star.retry')}
-              </button>
-              <button
-                onClick={() => navigate('/', { state: { lbTab: GAME_ID } })}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400/20"
-              >
-                <ListOrdered className="h-4 w-4" />
-                {t('lb.openTab', { tab: t('game.star.tag') })}
               </button>
               <Link
                 to="/"
