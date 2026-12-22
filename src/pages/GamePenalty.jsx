@@ -14,11 +14,11 @@ import { usePageMeta } from '../hooks/usePageMeta'
 
 const GAME_ID = 'penalty'
 const HUD0 = { score: 0, goals: 0, misses: 0, bestStreak: 0, mult: 1, level: 1, wind: 0, phase: 'aim', last: null }
-const OVERLAY = 'pointer-events-auto absolute inset-0 z-30 flex overflow-y-auto bg-[#06180d]/70 p-6 backdrop-blur-sm'
-const PANEL = 'panel reveal m-auto w-full max-w-sm rounded-3xl p-6 text-center'
+const OVERLAY = 'pointer-events-auto absolute inset-0 z-30 flex overflow-y-auto bg-[#06180d]/70 p-6'
+const PANEL = 'panel ![backdrop-filter:none] reveal m-auto w-full max-w-sm rounded-3xl p-6 text-center'
 const PRIMARY = 'pad-btn mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 py-3.5 text-sm font-extrabold text-[#20160a] shadow-lg shadow-amber-900/40'
 const SECONDARY = 'mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/[0.12] bg-white/5 py-3 text-sm text-white/75 transition hover:bg-white/10'
-const CHIP = 'rounded-xl border border-white/15 bg-black/55 px-3 py-1.5 text-center text-white/85 backdrop-blur'
+const CHIP = 'rounded-xl border border-white/15 bg-black/55 px-3 py-1.5 text-center text-white/85'
 
 export default function GamePenalty() {
   const { t, lang } = useI18n()
@@ -144,7 +144,7 @@ export default function GamePenalty() {
             <header className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 pt-[calc(env(safe-area-inset-top,0px)+0.6rem)]">
               <button
                 onClick={() => pause(true)}
-                className="pointer-events-auto grid h-11 w-11 place-items-center rounded-xl border border-white/15 bg-black/55 text-white/85 backdrop-blur"
+                className="pointer-events-auto grid h-11 w-11 place-items-center rounded-xl border border-white/15 bg-black/55 text-white/85"
                 aria-label={t('arena.pause.btn')}
               >
                 <Pause className="h-4 w-4" />
