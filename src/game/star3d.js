@@ -2,11 +2,15 @@
  * رحلة النجوم 3D — Three.js
  *
  * مطلق نجوم ثلاثي الأبعاد: سفينة ملكية تتحرك بحرية داخل ممر ضوئي،
- * تطلق شحنات ذهبية على سفن معادية تندفع نحوك، وتحمي دروعها.
+ * تطلق شحنات ذهبية على سفن معادية تندفع نحوك، وتحمي دروعها، وتواجه زعيمًا كل خمسة مستويات.
+ * القواعد والأرقام في starLogic.js؛ هنا الرسم والحركة والتصادم.
  *
  * يُستخدم من <GameCanvas3D setup={createStar3D} />.
  */
 import { clamp, sfx } from '../lib/game3d'
+import {
+  SHIELD_DROP, WEAPONS, WEAPON_TIME, addKill, bossHp, bossPattern, bossTargets, isBossLevel, newProgress, rollDrop,
+} from './starLogic'
 
 const MAX_BOUND_X = 9
 const CAM_DIST = 11.5
@@ -14,19 +18,13 @@ const FOV = 58
 // تُضبط حدود اللعب حسب ما تراه الكاميرا فعلاً على كل شاشة
 const bounds = { x: 7.4, top: 3.9, bottom: -3.3 }
 const SHIP_SPEED = 13.5
-const BULLET_SPEED = 70
 const FIRE_CD = 0.17
-const MAX_SHIELD = 100
+const DEFAULT_RUN = { maxShield: 100, fireMult: 1, damageMult: 1 }
 const SPAWN_Z = -98
 const DESPAWN_Z = 9
-// Weapon upgrade levels
-const MAX_WEAPON_LEVEL = 10
-const WEAPON_UPGRADES = {
-  'basic': { damage: 1, speed: BULLET_SPEED, description: 'Bullet fundamental' },
-  'laser': { damage: 1.5, speed: BULLET_SPEED * 1.2, description: 'Laser beam' },
-  'spread': { damage: 0.8, speed: BULLET_SPEED, spreadAngle: 15, description: 'Spread shot' },
-  'homing': { damage: 1, speed: BULLET_SPEED * 0.8, homing: true, description: 'Homing missiles' }
-}
+const BOSS_Z = -36
+const SHOT_SPEED = 30
+const DROP_SPEED = 26
 
 function beep(opts) {
   try { sfx.beep(opts) } catch { /* لا صوت */ }
@@ -121,42 +119,48 @@ export function createStar3D({ THREE, input, size }) {
   ship.add(hull, nose, cockpit, wingL, wingR, engineGlow)
   scene.add(ship)
 
+  /** مجسّمات يُعاد استخدامها بدل إنشائها وحذفها كل طلقة؛ تبقى في المشهد فيحرّرها disposeTree */
+  function pool(create) {
+    const free = []
+    return {
+      get() {
+        const obj = free.pop() || create()
+        if (!obj.parent) scene.add(obj)
+        obj.visible = true
+        return obj
+      },
+      put(obj) {
+        obj.visible = false
+        free.push(obj)
+      },
+    }
+  }
+
   // ── الشحنات ──────────────────────────────────────────────
   const boltGeo = new THREE.BoxGeometry(0.16, 0.16, 1.5)
-  const boltMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8 })
+  const boltPools = {}
+  for (const [type, w] of Object.entries(WEAPONS)) {
+    const mat = new THREE.MeshBasicMaterial({ color: w.color })
+    boltPools[type] = pool(() => new THREE.Mesh(boltGeo, mat))
+  }
   const bullets = []
-  // ترقية السلاح تخصّ هذه اللعبة وحدها — لا تتسرّب بين الجلسات
-  let weaponLevel = 1
   let weaponType = 'basic'
+  let weaponLeft = 0
 
   function fire() {
-    // Determine bullet properties based on weapon level and type
-    const weaponConf = WEAPON_UPGRADES[weaponType] || WEAPON_UPGRADES.basic
-    const bulletSpeed = weaponConf.speed || BULLET_SPEED
-    const bulletDamage = weaponConf.damage || 1
-    const spread = weaponConf.spreadAngle || 0
-    const homing = weaponConf.homing || false
-
-    for (const off of [-1.15, 1.15]) {
-      const mesh = new THREE.Mesh(boltGeo, boltMat)
-      // Spread يوزّع زاوية الانطلاق فقط عند بداية الشحنة
-      const angle = spread > 0 ? ((Math.random() - 0.5) * spread * Math.PI) / 180 : 0
-      const x = state.x + off + Math.sin(angle) * 0.6
-      mesh.position.set(x, state.y, 0.2)
-      scene.add(mesh)
-      bullets.push({
-        mesh,
-        x,
-        y: state.y,
-        z: 0.2,
-        speed: bulletSpeed,
-        damage: bulletDamage,
-        homing,
-      })
+    const w = WEAPONS[weaponType]
+    for (const { off, vx } of w.bolts) {
+      const mesh = boltPools[weaponType].get()
+      mesh.position.set(state.x + off, state.y, 0.2)
+      mesh.rotation.y = -Math.atan2(vx, w.speed)
+      bullets.push({ mesh, type: weaponType, x: state.x + off, y: state.y, z: 0.2, pz: 0.2, vx, speed: w.speed, damage: w.damage * run.damageMult, homing: !!w.homing })
     }
-    // Beep pitch varies with weapon level
-    const beepFreq = 720 + (weaponLevel - 1) * 20
-    beep({ freq: beepFreq, dur: 0.06, type: 'square', gain: 0.035, slide: 420 })
+    beep({ freq: 720 + (Math.min(prog.level, 10) - 1) * 20, dur: 0.06, type: 'square', gain: 0.035, slide: 420 })
+  }
+
+  function removeBullet(i) {
+    boltPools[bullets[i].type].put(bullets[i].mesh)
+    bullets.splice(i, 1)
   }
 
   // ── الأعداء ──────────────────────────────────────────────
@@ -166,20 +170,27 @@ export function createStar3D({ THREE, input, size }) {
   const heavyMat = new THREE.MeshStandardMaterial({ color: 0x8a5cff, flatShading: true, emissive: 0x24105c, roughness: 0.55 })
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff5a5a })
 
+  const eyeGeo = new THREE.SphereGeometry(0.17, 8, 6)
   const enemies = []
+
+  const shipPool = (geo, mat) => pool(() => {
+    const group = new THREE.Group()
+    const eye = new THREE.Mesh(eyeGeo, eyeMat)
+    eye.position.set(0, 0.1, -0.85)
+    group.add(new THREE.Mesh(geo, mat), eye)
+    return group
+  })
+  const enemyPools = { fighter: shipPool(fighterGeo, fighterMat), heavy: shipPool(heavyGeo, heavyMat) }
 
   function spawnEnemy(level) {
     const heavy = level >= 3 && Math.random() < 0.3
-    const group = new THREE.Group()
-    const body = new THREE.Mesh(heavy ? heavyGeo : fighterGeo, heavy ? heavyMat : fighterMat)
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), eyeMat)
-    eye.position.set(0, 0.1, -0.85)
-    group.add(body, eye)
+    const kind = heavy ? 'heavy' : 'fighter'
+    const group = enemyPools[kind].get()
     const x = (Math.random() - 0.5) * Math.max(1, bounds.x * 2 - 1.4)
     const y = bounds.bottom + 0.6 + Math.random() * Math.max(0.4, bounds.top - bounds.bottom - 0.8)
     group.position.set(x, y, SPAWN_Z)
-    scene.add(group)
     enemies.push({
+      kind,
       group,
       x,
       y,
@@ -191,28 +202,116 @@ export function createStar3D({ THREE, input, size }) {
     })
   }
 
+  // ── الزعيم ───────────────────────────────────────────────
+  const bossMesh = new THREE.Group()
+  const bossCore = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(2.4, 1),
+    new THREE.MeshStandardMaterial({ color: 0xc02a3a, flatShading: true, emissive: 0x4a0812, roughness: 0.45, metalness: 0.3 }),
+  )
+  const bossRing = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.28, 6, 24), goldMat)
+  const bossEye = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffd23c }))
+  bossEye.position.z = 2
+  bossMesh.add(bossCore, bossRing, bossEye)
+  bossMesh.visible = false
+  scene.add(bossMesh)
+  let boss = null
+
+  function spawnBoss(level) {
+    boss = { x: 0, y: 1, z: SPAWN_Z, hp: bossHp(level), max: bossHp(level), shotCd: 1.2, flash: 0, age: 0 }
+    bossMesh.position.set(boss.x, boss.y, boss.z)
+    bossMesh.visible = true
+    noise({ dur: 0.7, gain: 0.12 })
+  }
+
+  const shotGeo = new THREE.SphereGeometry(0.42, 8, 6)
+  const shotMat = new THREE.MeshBasicMaterial({ color: 0xff5a4a })
+  const shotPool = pool(() => new THREE.Mesh(shotGeo, shotMat))
+  const shots = []
+
+  function bossFire() {
+    const time = -boss.z / SHOT_SPEED
+    const pattern = bossPattern(boss.hp / boss.max)
+    for (const target of bossTargets(pattern, state.x, state.y)) {
+      const mesh = shotPool.get()
+      mesh.position.copy(bossMesh.position)
+      shots.push({ mesh, vx: (target.x - boss.x) / time, vy: (target.y - boss.y) / time })
+    }
+    boss.shotCd = pattern === 'aimed' ? 0.75 : 1.4
+    beep({ freq: 240, dur: 0.14, type: 'sawtooth', gain: 0.05, slide: -90 })
+  }
+
+  function removeShot(i) {
+    shotPool.put(shots[i].mesh)
+    shots.splice(i, 1)
+  }
+
+  // ── الإسقاطات ────────────────────────────────────────────
+  const dropLook = (geo, color) => {
+    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45, flatShading: true, roughness: 0.4 })
+    return pool(() => new THREE.Mesh(geo, mat))
+  }
+  const gemGeo = new THREE.OctahedronGeometry(0.8, 0)
+  const dropPools = {
+    coin: dropLook(new THREE.CylinderGeometry(0.55, 0.55, 0.16, 14).rotateX(Math.PI / 2), 0xffc93c),
+    shield: dropLook(new THREE.IcosahedronGeometry(0.75, 0), 0x37a6ff),
+    laser: dropLook(gemGeo, WEAPONS.laser.color),
+    spread: dropLook(gemGeo, WEAPONS.spread.color),
+    homing: dropLook(gemGeo, WEAPONS.homing.color),
+  }
+  const drops = []
+
+  function dropAt(kind, x, y, z) {
+    const mesh = dropPools[kind].get()
+    // داخل حدود السفينة دائمًا حتى يمكن التقاطه
+    mesh.position.set(clamp(x, -bounds.x, bounds.x), clamp(y, bounds.bottom, bounds.top), z)
+    drops.push({ kind, mesh })
+  }
+
+  function removeDrop(i) {
+    dropPools[drops[i].kind].put(drops[i].mesh)
+    drops.splice(i, 1)
+  }
+
+  function collect(kind) {
+    if (kind === 'coin') {
+      state.coins += 1
+      beep({ freq: 980, dur: 0.07, type: 'triangle', gain: 0.05, slide: 320 })
+      return
+    }
+    state.pickups += 1
+    if (kind === 'shield') state.shield = Math.min(run.maxShield, state.shield + SHIELD_DROP)
+    else {
+      weaponType = kind
+      weaponLeft = WEAPON_TIME
+    }
+    beep({ freq: 520, dur: 0.18, type: 'triangle', gain: 0.06, slide: 520 })
+  }
+
   // ── الانفجارات ───────────────────────────────────────────
   const blastGeo = new THREE.SphereGeometry(1, 10, 8)
+  const blastPool = pool(() => new THREE.Mesh(blastGeo, new THREE.MeshBasicMaterial({ transparent: true })))
   const blasts = []
 
   function blast(x, y, z, big) {
-    const mat = new THREE.MeshBasicMaterial({ color: big ? 0xffd76b : 0xff9f5a, transparent: true, opacity: 0.95 })
-    const mesh = new THREE.Mesh(blastGeo, mat)
+    const mesh = blastPool.get()
+    mesh.material.color.set(big ? 0xffd76b : 0xff9f5a)
+    mesh.material.opacity = 0.95
     mesh.position.set(x, y, z)
     mesh.scale.setScalar(0.3)
-    scene.add(mesh)
-    blasts.push({ mesh, mat, life: 0, max: big ? 0.5 : 0.36, grow: big ? 4.2 : 2.6 })
+    blasts.push({ mesh, life: 0, max: big ? 0.5 : 0.36, grow: big ? 4.2 : 2.6 })
     noise({ dur: big ? 0.3 : 0.18, gain: big ? 0.1 : 0.06 })
   }
 
   function removeEnemy(i) {
-    const e = enemies[i]
-    scene.remove(e.group)
+    enemyPools[enemies[i].kind].put(enemies[i].group)
     enemies.splice(i, 1)
   }
 
   // ── الحالة ───────────────────────────────────────────────
-  const state = { x: 0, y: 0, shield: MAX_SHIELD, score: 0, kills: 0, level: 1 }
+  const state = { x: 0, y: 0, shield: DEFAULT_RUN.maxShield, coins: 0, pickups: 0 }
+  let prog = newProgress()
+  let run = DEFAULT_RUN
+  let paused = false
   let running = false
   let gameOver = false
   let fireCd = 0
@@ -223,20 +322,23 @@ export function createStar3D({ THREE, input, size }) {
 
   function clearAll() {
     for (let i = enemies.length - 1; i >= 0; i--) removeEnemy(i)
-    for (let i = bullets.length - 1; i >= 0; i--) {
-      scene.remove(bullets[i].mesh)
-      bullets.splice(i, 1)
-    }
-    for (let i = blasts.length - 1; i >= 0; i--) {
-      scene.remove(blasts[i].mesh)
-      blasts[i].mat.dispose()
-      blasts.splice(i, 1)
-    }
+    for (let i = bullets.length - 1; i >= 0; i--) removeBullet(i)
+    for (let i = shots.length - 1; i >= 0; i--) removeShot(i)
+    for (let i = drops.length - 1; i >= 0; i--) removeDrop(i)
+    for (const b of blasts.splice(0)) blastPool.put(b.mesh)
+    boss = null
+    bossMesh.visible = false
   }
 
-  function start() {
+  /** params من runParams: ترقيات الحظيرة */
+  function start(params) {
     clearAll()
-    Object.assign(state, { x: 0, y: 0, shield: MAX_SHIELD, score: 0, kills: 0, level: 1 })
+    run = { ...DEFAULT_RUN, ...params }
+    prog = newProgress()
+    Object.assign(state, { x: 0, y: 0, shield: run.maxShield, coins: 0, pickups: 0 })
+    weaponType = 'basic'
+    weaponLeft = 0
+    paused = false
     running = true
     gameOver = false
     fireCd = 0
@@ -252,14 +354,94 @@ export function createStar3D({ THREE, input, size }) {
     noise({ dur: 0.6, gain: 0.16 })
   }
 
+  function damage(amount) {
+    state.shield = Math.max(0, state.shield - amount)
+    hurtFlash = 0.4
+    if (state.shield <= 0) endGame()
+  }
+
+  /** أول شحنة تصيب هدفًا، أو -1. يفحص المسافة المقطوعة كلها حتى لا تعبر الشحنة هدفها في إطار بطيء */
+  function hitBy(pos, half, depth) {
+    return bullets.findIndex((b) => Math.abs(b.x - pos.x) < half && Math.abs(b.y - pos.y) < half && b.z - depth < pos.z && b.pz + depth > pos.z)
+  }
+
+  function updateBoss(dt) {
+    boss.age += dt
+    boss.z = Math.min(BOSS_Z, boss.z + 34 * dt)
+    boss.x = Math.sin(boss.age * 0.7) * bounds.x * 0.75
+    boss.y = (bounds.top + bounds.bottom) / 2 + Math.sin(boss.age * 1.1) * 1.2
+    boss.flash = Math.max(0, boss.flash - dt)
+    bossMesh.position.set(boss.x, boss.y, boss.z)
+    bossMesh.scale.setScalar(boss.flash > 0 ? 1.06 : 1)
+    bossRing.rotation.z += dt * 1.4
+    bossCore.rotation.y += dt * 0.6
+
+    for (let hit = hitBy(boss, 2.9, 2.6); hit >= 0; hit = hitBy(boss, 2.9, 2.6)) {
+      boss.hp -= bullets[hit].damage
+      boss.flash = 0.08
+      removeBullet(hit)
+    }
+    if (boss.hp <= 0) {
+      const { x, y, z } = boss
+      for (const [dx, dy] of [[0, 0], [2, 1], [-2, -1], [1, -2]]) blast(x + dx, y + dy, z, true)
+      for (let i = 0; i < 5; i++) dropAt('coin', x + (i - 2) * 1.6, y, z - Math.abs(i - 2) * 2)
+      dropAt('shield', x, y + 1.8, z)
+      for (let i = shots.length - 1; i >= 0; i--) removeShot(i)
+      addKill(prog, 'boss')
+      boss = null
+      bossMesh.visible = false
+      return
+    }
+    boss.shotCd -= dt
+    if (boss.z === BOSS_Z && boss.shotCd <= 0) bossFire()
+  }
+
+  function updateShots(dt) {
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const { mesh, vx, vy } = shots[i]
+      mesh.position.x += vx * dt
+      mesh.position.y += vy * dt
+      mesh.position.z += SHOT_SPEED * dt
+      const { x, y, z } = mesh.position
+      if (Math.abs(z) < 1.4 && Math.abs(x - state.x) < 0.95 && Math.abs(y - state.y) < 0.8) {
+        blast(x, y, z, false)
+        removeShot(i)
+        damage(10)
+        if (gameOver) return
+      } else if (z > DESPAWN_Z) removeShot(i)
+    }
+  }
+
+  function updateDrops(dt) {
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const { mesh, kind } = drops[i]
+      const pos = mesh.position
+      pos.z += DROP_SPEED * dt
+      mesh.rotation.y += dt * 3
+      const dx = state.x - pos.x
+      const dy = state.y - pos.y
+      // ينجذب قليلًا إلى السفينة عند الاقتراب
+      if (pos.z > -16 && Math.hypot(dx, dy) < 3.6) {
+        const pull = Math.min(1, dt * 5)
+        pos.x += dx * pull
+        pos.y += dy * pull
+      }
+      if (Math.abs(pos.z) < 1.8 && Math.abs(dx) < 1.7 && Math.abs(dy) < 1.5) {
+        collect(kind)
+        removeDrop(i)
+      } else if (pos.z > DESPAWN_Z) removeDrop(i)
+    }
+  }
+
   const camTarget = new THREE.Vector3()
 
   function update(rawDt) {
+    if (paused) return
     // إطار متأخر (تبويب عاد للتو) لا يقفز بالأعداء فوق السفينة ولا يمرّر الشحنات
     const dt = Math.min(rawDt, 0.05)
     t += dt
     const playing = running && !gameOver
-    const travel = 26 + (playing ? state.level * 2 : 0)
+    const travel = 26 + (playing ? prog.level * 2 : 0)
 
     // النجوم والحلقات تتحرك دائماً (خلف القوائم أيضاً)
     const pos = starGeo.attributes.position
@@ -287,52 +469,59 @@ export function createStar3D({ THREE, input, size }) {
       fireCd = Math.max(0, fireCd - dt)
       if ((input.held('fire') || input.pressed('fire') || input.pressed('jump')) && fireCd <= 0) {
         fire()
-        fireCd = FIRE_CD
+        fireCd = FIRE_CD * run.fireMult
+      }
+      if (weaponLeft > 0) {
+        weaponLeft -= dt
+        if (weaponLeft <= 0) weaponType = 'basic'
       }
 
       // الشحنات: تتقدّم فعليًا كل إطار وتُحذف عند مغادرة المدى
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i]
-        const speed = b.speed || BULLET_SPEED
-        b.z -= speed * dt
+        b.pz = b.z
+        b.z -= b.speed * dt
+        b.x += b.vx * dt
 
-        if (b.homing && enemies.length > 0) {
+        if (b.homing) {
           let target = null
-          let closest = Infinity
-          for (const e of enemies) {
-            const d = Math.hypot(e.group.position.x - b.x, e.group.position.y - b.y)
-            if (d < closest) {
+          let closest = 9
+          for (const e of boss ? [boss, ...enemies] : enemies) {
+            const pos = e.group ? e.group.position : e
+            const d = Math.hypot(pos.x - b.x, pos.y - b.y)
+            if (pos.z < b.z && d < closest) {
               closest = d
-              target = e
+              target = pos
             }
           }
-          if (target && closest < 22) {
-            const dx = target.group.position.x - b.x
-            const dy = target.group.position.y - b.y
-            const len = Math.hypot(dx, dy) || 1
-            const turn = Math.min(1, dt * 5)
-            b.x += (dx / len) * speed * 0.45 * turn
-            b.y += (dy / len) * speed * 0.45 * turn
+          if (target && closest > 0) {
+            const step = Math.min(closest, 16 * dt)
+            b.x += ((target.x - b.x) / closest) * step
+            b.y += ((target.y - b.y) / closest) * step
           }
         }
 
         b.mesh.position.set(b.x, b.y, b.z)
-        if (b.z < -110) {
-          scene.remove(b.mesh)
-          bullets.splice(i, 1)
-        }
+        if (b.z < -110) removeBullet(i)
       }
 
+      const bossTime = isBossLevel(prog.level)
+      if (bossTime && !boss) spawnBoss(prog.level)
+      if (boss) updateBoss(dt)
+      updateDrops(dt)
+      updateShots(dt)
+
       // إنزال الأعداء
-      const cap = Math.min(16, 3 + state.level * 2)
+      // مرافقون قلائل أثناء قتال الزعيم
+      const cap = bossTime ? 3 : Math.min(16, 3 + prog.level * 2)
       spawnCd -= dt
       if (spawnCd <= 0 && enemies.length < cap) {
-        spawnEnemy(state.level)
-        spawnCd = Math.max(0.26, 1.35 - state.level * 0.1)
+        spawnEnemy(prog.level)
+        spawnCd = Math.max(0.26, 1.35 - prog.level * 0.1)
       }
 
       // حركة الأعداء والتصادم
-      for (let i = enemies.length - 1; i >= 0; i--) {
+      for (let i = enemies.length - 1; i >= 0 && !gameOver; i--) {
         const e = enemies[i]
         e.z += e.speed * dt
         e.group.position.z = e.z
@@ -342,28 +531,16 @@ export function createStar3D({ THREE, input, size }) {
         e.group.rotation.y += dt * 0.9
 
         // إصابة بشحنة
-        let hit = false
-        for (let j = bullets.length - 1; j >= 0; j--) {
-          const b = bullets[j]
-          if (Math.abs(b.x - e.group.position.x) < 1.35 && Math.abs(b.y - e.group.position.y) < 1.35 && Math.abs(b.z - e.z) < 2.4) {
-            scene.remove(b.mesh)
-            bullets.splice(j, 1)
-            e.hp -= Math.max(0.1, b.damage || 1)
-            hit = true
-            break
-          }
-        }
-        if (hit) {
+        const hit = hitBy(e.group.position, 1.35, 2.4)
+        if (hit >= 0) {
+          e.hp -= bullets[hit].damage
+          removeBullet(hit)
           if (e.hp <= 0) {
-            blast(e.group.position.x, e.group.position.y, e.z, e.heavy)
-            state.kills += 1
-            state.score += e.heavy ? 25 : 10
-            const nextLevel = 1 + Math.floor(state.kills / 10)
-            if (nextLevel !== state.level) {
-              state.level = nextLevel
-              // ترقية السلاح تتبع مستوى اللعبة تلقائيًا (سقف MAX_WEAPON_LEVEL)
-              weaponLevel = clamp(nextLevel, 1, MAX_WEAPON_LEVEL)
-            }
+            const { x, y } = e.group.position
+            blast(x, y, e.z, e.heavy)
+            addKill(prog, e.kind)
+            const drop = rollDrop(e.heavy)
+            if (drop) dropAt(drop, x, y, e.z)
             beep({ freq: 560, dur: 0.08, type: 'square', gain: 0.05, slide: 220 })
             removeEnemy(i)
             continue
@@ -378,10 +555,8 @@ export function createStar3D({ THREE, input, size }) {
           Math.abs(e.z) < 2.2
         ) {
           blast(e.group.position.x, e.group.position.y, e.z, true)
-          state.shield = Math.max(0, state.shield - (e.heavy ? 26 : 16))
-          hurtFlash = 0.4
           removeEnemy(i)
-          if (state.shield <= 0) endGame()
+          damage(e.heavy ? 26 : 16)
           continue
         }
 
@@ -400,10 +575,9 @@ export function createStar3D({ THREE, input, size }) {
       b.life += dt
       const p = b.life / b.max
       b.mesh.scale.setScalar(0.3 + p * b.grow)
-      b.mat.opacity = Math.max(0, 0.95 * (1 - p))
+      b.mesh.material.opacity = Math.max(0, 0.95 * (1 - p))
       if (p >= 1) {
-        scene.remove(b.mesh)
-        b.mat.dispose()
+        blastPool.put(b.mesh)
         blasts.splice(i, 1)
       }
     }
@@ -435,23 +609,32 @@ export function createStar3D({ THREE, input, size }) {
     resize,
     start,
     input,
-    /** ترقية السلاح — داخل نسخة اللعبة نفسها، لا حالة مشتركة بين الجلسات. */
-    setWeapon(type, level) {
-      if (WEAPON_UPGRADES[type]) weaponType = type
-      weaponLevel = clamp(Math.round(Number(level) || weaponLevel), 1, MAX_WEAPON_LEVEL)
+    setPaused(v) {
+      paused = !!v && running
     },
-    weapon() {
-      return { type: weaponType, level: weaponLevel, maxLevel: MAX_WEAPON_LEVEL }
+    isPaused: () => paused,
+    /** خروج من الجولة إلى القائمة بلا شاشة نهاية */
+    abort() {
+      clearAll()
+      running = false
+      paused = false
     },
     state() {
       return {
         running,
         gameOver,
-        score: state.score,
+        paused,
+        score: prog.score,
         health: Math.round(state.shield),
-        maxHealth: MAX_SHIELD,
-        wave: state.level,
-        kills: state.kills,
+        maxHealth: run.maxShield,
+        wave: prog.level,
+        kills: prog.kills,
+        bosses: prog.bosses,
+        coins: state.coins,
+        pickups: state.pickups,
+        weapon: weaponType,
+        weaponLeft: Math.max(0, weaponLeft),
+        boss: boss ? Math.max(0, boss.hp / boss.max) : null,
         enemies: enemies.length,
         hurt: hurtFlash > 0,
       }
