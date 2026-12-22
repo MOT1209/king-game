@@ -19,13 +19,37 @@ const RESULT_TIME = 1.7
 const MIN_SWIPE = 0.08 // من ارتفاع الشاشة
 const KEEPER_Z = 0.35
 
-export function createPenalty3D({ THREE, input, size }) {
+export function createPenalty3D({ THREE, renderer, canvas, size }) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x8fc7ee)
   scene.fog = new THREE.Fog(0x8fc7ee, 90, 220)
   const camera = new THREE.PerspectiveCamera(FOV, size.aspect, 0.1, 400)
 
-  function resize({ width, height }) {
+  // دقة الرسم تنخفض تلقائيًا على الأجهزة الضعيفة حتى تبقى اللعبة سلسة
+  let quality = 1
+  let slowT = 0
+  let slowN = 0
+  let lastFrame = 0
+  function watchSpeed() {
+    const now = performance.now()
+    const ms = now - lastFrame
+    lastFrame = now
+    if (ms > 1000) return // أول إطار، أو عودة من تبويب آخر
+    slowT += ms
+    if (++slowN < 20) return
+    if (slowT / slowN > 26 && quality > 0.4) {
+      quality *= 0.75
+      renderer.setPixelRatio(dpr * quality)
+    }
+    slowT = 0
+    slowN = 0
+  }
+
+  let dpr = 1
+  function resize({ width, height, dpr: ratio }) {
+    // 1.5 تكفي هنا: الملعب يملأ الشاشة كلها
+    dpr = Math.min(1.5, ratio || 1)
+    renderer.setPixelRatio(dpr * quality)
     const aspect = Math.max(0.3, width / Math.max(1, height))
     camera.aspect = aspect
     // المرمى كله ظاهر على الشاشات الطولية: تبتعد الكاميرا بقدر الحاجة
@@ -43,7 +67,7 @@ export function createPenalty3D({ THREE, input, size }) {
   sun.position.set(-18, 30, 22)
   scene.add(sun)
 
-  const std = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra })
+  const std = (color) => new THREE.MeshLambertMaterial({ color })
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => {
     const m = new THREE.Mesh(geo, mat)
     m.position.set(x, y, z)
@@ -67,6 +91,17 @@ export function createPenalty3D({ THREE, input, size }) {
     .loadAsync('/models/penalty/stadium.glb')
     .then((gltf) => {
       if (disposed) return
+      // إضاءة بسيطة بدل PBR: الفرق في الشكل طفيف، وفي سرعة الكروت الضعيفة كبير
+      const light = new Map()
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return
+        const m = o.material
+        if (!light.has(m)) {
+          light.set(m, new THREE.MeshLambertMaterial({ name: m.name, color: m.color, map: m.map, emissive: m.emissive, emissiveMap: m.emissiveMap, side: m.side, transparent: m.transparent, alphaTest: m.alphaTest, opacity: m.opacity }))
+          m.dispose()
+        }
+        o.material = light.get(m)
+      })
       scene.add(gltf.scene)
       scene.remove(simple)
       addCrowd(gltf.scene)
@@ -102,7 +137,7 @@ export function createPenalty3D({ THREE, input, size }) {
   }
 
   // ── المرمى ───────────────────────────────────────────────
-  const postMat = std(0xffffff, { roughness: 0.35 })
+  const postMat = std(0xffffff)
   const postGeo = new THREE.CylinderGeometry(0.06, 0.06, GOAL_H + 0.06, 12)
   for (const side of [-1, 1]) add(postGeo, postMat, side * (GOAL_W / 2 + 0.06), (GOAL_H + 0.06) / 2, 0)
   add(new THREE.CylinderGeometry(0.06, 0.06, GOAL_W + 0.24, 12).rotateZ(Math.PI / 2), postMat, 0, GOAL_H + 0.06, 0)
@@ -144,7 +179,7 @@ export function createPenalty3D({ THREE, input, size }) {
     paint.fill(near > 0.94 ? 0.04 : 0.95, i * 3, i * 3 + 9)
   }
   ballGeo.setAttribute('color', new THREE.BufferAttribute(paint, 3))
-  const ball = add(ballGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }))
+  const ball = add(ballGeo, new THREE.MeshLambertMaterial({ vertexColors: true }))
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false })
   const shadowGeo = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2)
   const ballShadow = add(shadowGeo, shadowMat, 0, 0.012, 0)
@@ -292,16 +327,35 @@ export function createPenalty3D({ THREE, input, size }) {
     sfx.beep({ freq: 150, dur: 0.12, type: 'sine', gain: 0.12, slide: -70 })
   }
 
-  function readSwipe() {
-    const p = input.pointer
-    if (p.down) {
-      if (!swipe) swipe = []
-      const prev = swipe[swipe.length - 1]
-      if (!prev || prev.x !== p.x || prev.y !== p.y) swipe.push({ x: p.x, y: p.y, t: clock })
-      const aim = onGoalPlane(p.x, p.y)
-      aimMark.visible = swipe[0].y - p.y > MIN_SWIPE
-      aimMark.position.set(clamp(aim.x, -6, 6), clamp(aim.y, 0.2, 5), 0.05)
-    } else if (swipe) kick()
+  // السحبة تُسجَّل من أحداث المؤشر بأوقاتها الحقيقية، لا مرة كل إطار: فلا تضيع على جهاز بطيء
+  const point = (e) => {
+    const r = canvas.getBoundingClientRect()
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, t: e.timeStamp / 1000 }
+  }
+  const pointer = {
+    pointerdown(e) {
+      if (e.isPrimary && running && !paused && phase === 'aim') swipe = [point(e)]
+    },
+    pointermove(e) {
+      if (swipe && e.isPrimary) swipe.push(point(e))
+    },
+    pointerup(e) {
+      if (!swipe || !e.isPrimary) return
+      swipe.push(point(e))
+      kick()
+    },
+    pointercancel() {
+      swipe = null
+    },
+  }
+  for (const [type, fn] of Object.entries(pointer)) canvas.addEventListener(type, fn)
+
+  function showAim() {
+    const p = swipe && swipe[swipe.length - 1]
+    aimMark.visible = !!p && swipe[0].y - p.y > MIN_SWIPE
+    if (!aimMark.visible) return
+    const aim = onGoalPlane(p.x, p.y)
+    aimMark.position.set(clamp(aim.x, -6, 6), clamp(aim.y, 0.2, 5), 0.05)
   }
 
   function land() {
@@ -368,12 +422,13 @@ export function createPenalty3D({ THREE, input, size }) {
   }
 
   function update(rawDt) {
+    watchSpeed()
     if (paused) return
     const dt = Math.min(rawDt, 0.05)
     clock += dt
     phaseT += dt
 
-    if (running && phase === 'aim') readSwipe()
+    showAim()
     if (phase === 'flight') {
       const s = phaseT / flightTime(shot)
       const p = ballAt(shot, wind, Math.min(1, s))
@@ -429,6 +484,7 @@ export function createPenalty3D({ THREE, input, size }) {
     },
     dispose() {
       disposed = true
+      for (const [type, fn] of Object.entries(pointer)) canvas.removeEventListener(type, fn)
     },
     state() {
       return {
