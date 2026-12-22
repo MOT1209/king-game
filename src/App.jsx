@@ -36,7 +36,7 @@ import { useLiveShared } from './lib/useLive'
 import { useAccount } from './hooks/useAccount'
 import { SITE_ID, mergeSite, isSiteGame } from './site'
 import { bumpPlay } from './hooks/useGamePlays'
-import { useHiddenGames } from './hooks/useGameStatus'
+import { useHiddenGames, useLibraryReady } from './hooks/useGameStatus'
 
 function Brand() {
   const { t, lang } = useI18n()
@@ -66,6 +66,7 @@ function Shell() {
   const isOwner = acct.isOwner
   const navigate = useNavigate()
   const hidden = useHiddenGames()
+  const libraryReady = useLibraryReady()
 
   // لعبة أخفاها المالك لا تُفتح حتى برابطها المباشر: لا صفحة اللعب ولا مشغّل /g
   useEffect(() => {
@@ -73,11 +74,16 @@ function Shell() {
     if (m && hidden.has(m[1])) navigate('/', { replace: true })
   }, [pathname, hidden, navigate])
 
-  // آخر الألعاب المفتوحة — تُعرض في صف «تابع اللعب» بالصفحة الرئيسية
+  // آخر الألعاب المفتوحة — تُعرض في صف «تابع اللعب» بالصفحة الرئيسية.
+  // لا تُسجَّل لعبة مخفية أو غير معروفة: فتح رابطها المباشر يُحوَّل للرئيسية،
+  // وتسجيلها كان يُظهر في «تابع اللعب» لعبة لم تُلعب. ننتظر قائمة الخادم
+  // حتى نعرف المخفي فعلاً قبل التسجيل.
   useEffect(() => {
     const m = /^\/(?:play|g)\/([a-z0-9-]+)$/.exec(pathname)
-    if (!m) return
+    if (!m || !libraryReady) return
     const key = pathname.startsWith('/g/') ? 'g:' + m[1] : m[1]
+    if (hidden.has(key)) return
+    if (!key.startsWith('g:') && !isSiteGame(key)) return
     try {
       const prev = JSON.parse(localStorage.getItem('king:recent') || '[]')
       const list = [key, ...(Array.isArray(prev) ? prev.filter((x) => x !== key) : [])].slice(0, 6)
@@ -85,7 +91,7 @@ function Shell() {
     } catch {
       /* التخزين قد يكون معطلاً */
     }
-  }, [pathname])
+  }, [pathname, hidden, libraryReady])
 
   // عدّاد مرات اللعب للألعاب المدمجة — مرة واحدة لكل فتح لصفحة لعبة
   const counted = useRef('')

@@ -10,7 +10,7 @@ import { useI18n } from '../i18n'
 const TTL = 30_000
 const BASE = import.meta.env.VITE_API_BASE || ''
 
-let memo = { at: 0, games: null, hiddenCommunity: [] }
+let memo = { at: 0, games: null, hiddenCommunity: [], ready: false }
 let inflight = null
 
 const titleMap = (title) =>
@@ -34,6 +34,8 @@ function load() {
     .catch(() => memo.games)
     .finally(() => {
       inflight = null
+      // أول جواب (أو فشل) وصل: من الآن تُعرض المكتبة — قبله لا نعرض ألعاباً قد تكون مخفية
+      memo.ready = true
     })
   return inflight
 }
@@ -45,28 +47,33 @@ export function refreshHiddenGames() {
 }
 
 function useCatalog() {
-  const [games, setGames] = useState(() => memo.games)
+  const [state, setState] = useState(() => ({ games: memo.games, ready: memo.ready }))
   useEffect(() => {
     let alive = true
-    if (memo.games && Date.now() - memo.at < TTL) {
-      setGames(memo.games)
+    if (memo.ready && memo.games && Date.now() - memo.at < TTL) {
+      setState({ games: memo.games, ready: true })
       return () => {
         alive = false
       }
     }
     load().then((g) => {
-      if (alive) setGames(g)
+      if (alive) setState({ games: g, ready: true })
     })
     return () => {
       alive = false
     }
   }, [])
-  return games
+  return state
+}
+
+/** هل وصلت قائمة الألعاب من الخادم (أو فشلت فنعرض الكتالوج كاحتياط)؟ */
+export function useLibraryReady() {
+  return useCatalog().ready
 }
 
 /** مفاتيح الألعاب المخفية أو المؤرشفة (Set) — فارغة عند تعذّر القراءة. */
 export function useHiddenGames() {
-  const games = useCatalog()
+  const { games } = useCatalog()
   return useMemo(() => {
     const hidden = new Set()
     for (const g of games || []) if (g.status && g.status !== 'published') hidden.add(g.id)
@@ -82,8 +89,9 @@ export function useHiddenGames() {
  */
 export function useGameLibrary() {
   const { lang } = useI18n()
-  const games = useCatalog()
+  const { games, ready } = useCatalog()
   return useMemo(() => {
+    if (!ready) return []
     const rows =
       Array.isArray(games) && games.length
         ? games
@@ -106,5 +114,5 @@ export function useGameLibrary() {
       })
     }
     return out
-  }, [games, lang])
+  }, [games, ready, lang])
 }

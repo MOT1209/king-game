@@ -25,7 +25,7 @@ import { auth } from '../lib/auth'
 import { db } from '../lib/db'
 import { storage } from '../lib/storage'
 import { useLiveShared } from '../lib/useLive'
-import { KING_SDK_SNIPPET, ENGINES, ENGINE_MAP, injectSdk, withSandboxShims, STUDIO_GROUP } from '../kingSdk'
+import { KING_SDK_SNIPPET, SDK_SCRIPT_TAG, EXAMPLE_GAME_URL, ENGINES, ENGINE_MAP, injectSdk, withSandboxShims, STUDIO_GROUP } from '../kingSdk'
 import { useI18n } from '../i18n'
 import CrownMark from '../components/CrownMark'
 import { usePageMeta } from '../hooks/usePageMeta'
@@ -52,7 +52,6 @@ const STATUS_META = {
   rejected: { key: 'dev.status.rejected', cls: 'border-rose-400/40 bg-rose-400/10 text-rose-200', Icon: XCircle },
 }
 
-const CHECKS = ['works', 'sdk', 'content', 'net', 'mobile']
 
 function slugify(s) {
   const base = String(s || 'game')
@@ -85,9 +84,8 @@ export default function Dev({ embedded = false }) {
   const account = useAccount()
   const me = account.user
   const isOwner = account.isOwner
-  // المراجعة والنشر: المالك دائماً، والمساعد حسب ما فعّله المالك له
-  const canReview = isOwner || account.can('games.review')
-  const canPublish = isOwner || account.can('games.publish')
+  // رابط تبويب «المطورون» في الإدارة يظهر لمن يستطيع فتحه
+  const canOpenStudio = isOwner || account.can('studio.manage')
   const [copied, setCopied] = useState(false)
 
   const [form, setForm] = useState({
@@ -111,21 +109,22 @@ export default function Dev({ embedded = false }) {
   const [done, setDone] = useState('')
   const [showPreview, setShowPreview] = useState(false)
 
-  const [reviewing, setReviewing] = useState('')
-  const [note, setNote] = useState('')
-  const [decide, setDecide] = useState('reject') // reject | changes
-  const [checks, setChecks] = useState({})
 
   const htmlInput = useRef(null)
   const coverInput = useRef(null)
   const draftReady = useRef(false)
 
-  const { data: rows } = useLiveShared('community', { order: '-createdAt' })
-  const { data: libRows } = useLiveShared('library')
+  const { data: rows, refetch: refetchRows } = useLiveShared('community', { order: '-createdAt' })
+  const { data: libRows, refetch: refetchLib } = useLiveShared('library')
+  // الإرسال والقرارات لا تصل دائماً كحدث مباشر لصاحبها؛ نعيد القراءة بعد كل كتابة
+  const reload = () => {
+    refetchRows()
+    refetchLib()
+  }
   const mine = useMemo(() => (rows || []).filter((r) => r && r.id), [rows])
   const queue = useMemo(
-    () => (canReview ? mine.filter((r) => r.status === 'pending' || r.status === 'needs_changes') : []),
-    [mine, canReview],
+    () => (canOpenStudio ? mine.filter((r) => r.status === 'pending' || r.status === 'needs_changes') : []),
+    [mine, canOpenStudio],
   )
   const playsBySource = useMemo(() => {
     const map = {}
@@ -209,9 +208,9 @@ export default function Dev({ embedded = false }) {
     setForm((f) => ({ ...f, engine: id, mode: meta && meta.mode === 'url' ? 'url' : f.mode }))
   }
 
-  async function copySdk() {
+  async function copySdk(text = KING_SDK_SNIPPET) {
     try {
-      await navigator.clipboard.writeText(KING_SDK_SNIPPET)
+      await navigator.clipboard.writeText(text)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -318,6 +317,7 @@ export default function Dev({ embedded = false }) {
         { groupId: STUDIO_GROUP, visibleTo: 'creator-and-admin' },
       )
 
+      reload()
       setDone(t('dev.ok.submitted'))
       setForm({ name: '', desc: '', engine: form.engine, tag: '', mode: form.mode, playUrl: '', sdkOk: false })
       setHtml('')
@@ -339,64 +339,6 @@ export default function Dev({ embedded = false }) {
     }
   }
 
-  async function approve(sub) {
-    if (!canPublish) return
-    const missing = CHECKS.filter((k) => !checks[sub.id + ':' + k])
-    if (missing.length) {
-      setError(t('dev.review.checklist') + ': ' + missing.map((k) => t('dev.check.' + k)).join(' · '))
-      return
-    }
-    setError('')
-    try {
-      await db.upsertShared(
-        'library',
-        {
-          name: sub.name,
-          desc: sub.desc,
-          engine: sub.engine,
-          tag: sub.tag || t('home.community.tagFallback'),
-          cover: sub.cover || '',
-          playUrl: sub.playUrl || '',
-          htmlUrl: sub.htmlUrl || '',
-          author: sub.author || '',
-          plays: 0,
-          sourceId: sub.id,
-          publishedAt: new Date().toISOString(),
-        },
-        'lib-' + sub.id,
-        { visibleTo: 'public' },
-      )
-      await db.updateShared('community', sub.id, {
-        status: 'approved',
-        reviewNote: '',
-        reviewedAt: new Date().toISOString(),
-      })
-    } catch {
-      setError(t('dev.err.publish'))
-    }
-  }
-
-  async function decideOn(sub) {
-    if (!canPublish) return
-    const status = decide === 'changes' ? 'needs_changes' : 'rejected'
-    if (!note.trim()) {
-      setError(t('dev.review.reason'))
-      return
-    }
-    setError('')
-    try {
-      await db.updateShared('community', sub.id, {
-        status,
-        reviewNote: note.trim().slice(0, 240),
-        reviewedAt: new Date().toISOString(),
-      })
-      setReviewing('')
-      setNote('')
-    } catch {
-      setError(t('dev.err.status'))
-    }
-  }
-
   async function resubmit(sub) {
     try {
       await db.updateShared('community', sub.id, {
@@ -404,6 +346,7 @@ export default function Dev({ embedded = false }) {
         reviewNote: '',
         submittedAt: new Date().toISOString(),
       })
+      reload()
       setDone(t('dev.mine.resubmitted'))
     } catch {
       setError(t('dev.err.status'))
@@ -814,21 +757,40 @@ export default function Dev({ embedded = false }) {
             <h2 className="font-display text-lg text-white/95">{t('dev.sdk.title')}</h2>
           </div>
           <button
-            onClick={copySdk}
+            onClick={() => copySdk(SDK_SCRIPT_TAG)}
             className="pad-btn inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[12px] font-bold text-amber-200"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? t('dev.sdk.copied') : t('dev.sdk.copy')}
+            {copied ? t('dev.sdk.copied') : t('dev.sdk.copyLine')}
           </button>
         </div>
         <div className="px-5 py-4">
-          <p className="text-[12px] leading-relaxed text-white/50">{t('dev.sdk.desc')}</p>
-          <pre
-            className="no-scrollbar mt-3 max-h-56 overflow-auto rounded-2xl border border-white/10 bg-black/60 p-3 text-[10.5px] leading-relaxed text-amber-100/80"
-            dir="ltr"
-          >
-            <code>{KING_SDK_SNIPPET}</code>
+          <p className="text-[12px] leading-relaxed text-white/60">{t('dev.sdk.oneLine')}</p>
+          <pre className="no-scrollbar mt-2 overflow-auto rounded-2xl border border-amber-400/25 bg-black/60 p-3 text-[11.5px] text-amber-100" dir="ltr">
+            <code>{SDK_SCRIPT_TAG}</code>
           </pre>
+          <p className="mt-2 text-[11px] leading-relaxed text-white/40">{t('dev.sdk.saveNote')}</p>
+          <a
+            href={EXAMPLE_GAME_URL}
+            download="king-sdk-example.html"
+            className="pad-btn mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[12px] font-bold text-white/80 hover:bg-white/10"
+          >
+            <Rocket className="h-3.5 w-3.5 text-amber-300" />
+            {t('dev.sdk.example')}
+          </a>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-[11.5px] text-white/45 hover:text-white/70">{t('dev.sdk.full')}</summary>
+            <p className="mt-2 text-[11.5px] leading-relaxed text-white/45">{t('dev.sdk.desc')}</p>
+            <button onClick={() => copySdk()} className="pad-btn mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-white/60">
+              <Copy className="h-3 w-3" />{t('dev.sdk.copy')}
+            </button>
+            <pre
+              className="no-scrollbar mt-2 max-h-56 overflow-auto rounded-2xl border border-white/10 bg-black/60 p-3 text-[10.5px] leading-relaxed text-amber-100/80"
+              dir="ltr"
+            >
+              <code>{KING_SDK_SNIPPET}</code>
+            </pre>
+          </details>
           <Link
             to="/guide"
             className="mt-3 inline-flex items-center gap-1.5 text-[11.5px] font-bold text-amber-200 hover:underline"
@@ -839,130 +801,21 @@ export default function Dev({ embedded = false }) {
         </div>
       </section>
 
-      {/* لوحة المراجعة (المالك أو مساعد بصلاحية المراجعة) */}
-      {canReview && (
-        <section className="panel mt-5 rounded-3xl p-5">
-          <div className="mb-3 flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-amber-300" />
-            <h2 className="font-display text-lg text-white/95">{t('dev.review.title')}</h2>
-            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/45">
-              {t('dev.review.waiting', { n: queue.length })}
-            </span>
-          </div>
-          {queue.length === 0 ? (
-            <p className="text-[12px] text-white/40">{t('dev.review.empty')}</p>
-          ) : (
-            <div className="space-y-2">
-              {queue.map((s) => (
-                <div key={s.id} className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] text-white/90">{s.name}</div>
-                      <div className="mt-0.5 line-clamp-2 text-[11px] text-white/45">{s.desc}</div>
-                      <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-white/30">
-                        <span>{engineName(s.engine)}</span>
-                        <span>· {s.author}</span>
-                        <span>· {s.htmlUrl ? t('dev.form.modeFile') : t('dev.form.modeUrl')}</span>
-                        {s.status === 'needs_changes' && <span className="text-orange-300/80">· {t('dev.status.needs_changes')}</span>}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 flex-wrap gap-2">
-                      {(s.htmlUrl || s.playUrl) && (
-                        <a
-                          href={s.htmlUrl || s.playUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="pad-btn inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[11px] text-white/70"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          {t('dev.review.preview')}
-                        </a>
-                      )}
-                      <button
-                        onClick={() => approve(s)}
-                        className="pad-btn rounded-xl bg-emerald-400/20 px-3 py-2 text-[11px] font-bold text-emerald-200"
-                      >
-                        {t('dev.review.publish')}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setReviewing(reviewing === s.id ? '' : s.id)
-                          setDecide('reject')
-                          setNote('')
-                        }}
-                        className="pad-btn rounded-xl bg-rose-400/15 px-3 py-2 text-[11px] text-rose-200"
-                      >
-                        {t('dev.review.requestChanges')}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* قائمة التحقق — النشر لا يكتمل قبل تأكيدها */}
-                  <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
-                    {CHECKS.map((k) => {
-                      const key = s.id + ':' + k
-                      return (
-                        <label key={k} className="flex cursor-pointer items-center gap-2 text-[11px] text-white/55">
-                          <input
-                            type="checkbox"
-                            checked={!!checks[key]}
-                            onChange={(e) => setChecks((c) => ({ ...c, [key]: e.target.checked }))}
-                            className="h-3.5 w-3.5 accent-emerald-400"
-                          />
-                          {t('dev.check.' + k)}
-                        </label>
-                      )
-                    })}
-                  </div>
-
-                  {reviewing === s.id && (
-                    <div className="mt-3 rounded-xl border border-rose-400/25 bg-rose-400/[0.06] p-3">
-                      <div className="mb-2 flex gap-1.5">
-                        {[
-                          { id: 'reject', label: t('dev.review.reject') },
-                          { id: 'changes', label: t('dev.review.requestChanges') },
-                        ].map((o) => (
-                          <button
-                            key={o.id}
-                            onClick={() => setDecide(o.id)}
-                            className={`rounded-lg px-2.5 py-1 text-[11px] transition ${
-                              decide === o.id ? 'bg-rose-400/25 text-rose-100' : 'bg-white/5 text-white/55'
-                            }`}
-                          >
-                            {o.label}
-                          </button>
-                        ))}
-                      </div>
-                      <textarea
-                        className={`${inputCls} min-h-[64px] resize-none`}
-                        maxLength={240}
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                        placeholder={t('dev.review.reasonPh')}
-                      />
-                      <div className="mt-2 flex justify-end gap-2">
-                        <button
-                          onClick={() => {
-                            setReviewing('')
-                            setNote('')
-                          }}
-                          className="pad-btn rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[11px] text-white/65"
-                        >
-                          {t('dev.review.cancel')}
-                        </button>
-                        <button
-                          onClick={() => decideOn(s)}
-                          className="pad-btn rounded-xl bg-rose-400/20 px-3 py-2 text-[11px] font-bold text-rose-100"
-                        >
-                          {t('dev.review.confirmReject')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+      {/* المراجعة انتقلت إلى تبويب «المطورون» في لوحة الإدارة */}
+      {canOpenStudio && (
+        <section className="panel mt-5 flex flex-wrap items-center gap-3 rounded-3xl p-5">
+          <ShieldCheck className="h-4 w-4 text-amber-300" />
+          <h2 className="font-display text-lg text-white/95">{t('dev.review.title')}</h2>
+          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/45">
+            {t('dev.review.waiting', { n: queue.length })}
+          </span>
+          <Link
+            to="/admin?tab=developers"
+            className="pad-btn ms-auto inline-flex items-center gap-1.5 rounded-xl bg-amber-400/20 px-3 py-2 text-[12px] font-bold text-amber-100"
+          >
+            {t('dev.review.openAdmin')}
+            <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+          </Link>
         </section>
       )}
 

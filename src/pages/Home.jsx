@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Gamepad2, Search, X, UserRound, LogIn, Shuffle, Clock } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'
 import { db } from '../lib/db'
@@ -9,13 +9,15 @@ import { useI18n, siteText } from '../i18n'
 import { usePlays } from '../hooks/useGamePlays'
 import LangSwitch from '../components/LangSwitch'
 import NotificationsBell from '../components/NotificationsBell'
-import Leaderboard from '../components/Leaderboard'
 import { useLeaderboard } from '../hooks/useLeaderboard'
 import Logo from '../components/Logo'
 import Avatar from '../components/Avatar'
+import DailyChallenge from '../components/DailyChallenge'
+import InstallApp from '../components/InstallApp'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
-import { useHiddenGames, useGameLibrary } from '../hooks/useGameStatus'
+import { useHiddenGames, useGameLibrary, useLibraryReady } from '../hooks/useGameStatus'
+import { sortByPlays, cardMetric, totalPlays as sumPlays } from '../lib/libraryMetrics'
 
 const CATS = ['all', '3d', 'race', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
 /** الوسوم التي لها اسم في القاموس — تُستخدم لشارة التصنيف على البطاقة */
@@ -52,7 +54,7 @@ function communityMatches(game, cat) {
   return words.some((w) => hay.includes(w))
 }
 
-function CommunityCard({ game, best, t }) {
+function CommunityCard({ game, best, sort, t }) {
   const [ok, setOk] = useState(true)
   return (
     <Link
@@ -81,7 +83,12 @@ function CommunityCard({ game, best, t }) {
         <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] text-white/40">
           <span className="flex items-center gap-1.5">
             <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
-            {best > 0 ? t('home.points', { n: best }) : engineLabel(game.engine)}
+            {(() => {
+              const m = cardMetric(sort, best, game.plays)
+              if (m.kind === 'plays') return t('lib.plays', { n: m.value })
+              if (m.kind === 'points') return t('home.points', { n: m.value })
+              return engineLabel(game.engine)
+            })()}
           </span>
           <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
             {t('home.play')}
@@ -101,7 +108,9 @@ export default function HomePage() {
   const { rows: board } = useLeaderboard(null, 200)
   const playsMap = usePlays()
   const hidden = useHiddenGames()
-  const community = (lib || []).filter((g) => g && g.id && !hidden.has('g:' + g.id))
+  const libReady = useLibraryReady()
+  // حتى تصل قائمة المخفي من الخادم لا نعرض ألعاب المطورين (وإلا ظهرت المخفية للحظة)
+  const community = libReady ? (lib || []).filter((g) => g && g.id && !hidden.has('g:' + g.id)) : []
   const row = data ? data.find((r) => r.id === SITE_ID) : null
   const site = mergeSite(row)
   const text = siteText(t, site, lang)
@@ -124,18 +133,6 @@ export default function HomePage() {
   const handleCatChange = useCallback((newCat) => {
     setCat(newCat)
   }, [])
-
-  // لعبة أرسلت فيها نتيجة — تُفتح لوحة الصدارة على تبويبها بدل ترك اللاعب يبحث
-  const location = useLocation()
-  const focusTab = location.state?.lbTab || null
-
-  useEffect(() => {
-    if (!focusTab) return
-    const id = window.setTimeout(() => {
-      document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }, 120)
-    return () => window.clearTimeout(id)
-  }, [focusTab])
 
   useEffect(() => {
     let alive = true
@@ -178,7 +175,7 @@ export default function HomePage() {
       const hay = `${gtext(g, 'title')} ${gtext(g, 'sub')} ${gtext(g, 'tag')} ${gtext(g, 'hint')}`.toLowerCase()
       return hay.includes(query)
     })
-    if (sort === 'plays') return [...list].sort((a, b) => (playsMap[b.key] || 0) - (playsMap[a.key] || 0))
+    if (sort === 'plays') return sortByPlays(list, (g) => playsMap[g.key])
     if (sort === 'best') return [...list].sort((a, b) => (globalBest[b.key] || 0) - (globalBest[a.key] || 0))
     return list
   }, [library, cat, query, sort, playsMap, globalBest, gtext, hidden])
@@ -190,19 +187,17 @@ export default function HomePage() {
       const hay = `${g.name || ''} ${g.desc || ''} ${g.tag || ''}`.toLowerCase()
       return hay.includes(query)
     })
-    if (sort === 'plays') return [...list].sort((a, b) => (Number(b.plays) || 0) - (Number(a.plays) || 0))
+    if (sort === 'plays') return sortByPlays(list, (g) => g.plays)
     if (sort === 'best')
       return [...list].sort((a, b) => (globalBest['g:' + b.id] || 0) - (globalBest['g:' + a.id] || 0))
     return list
   }, [community, cat, query, sort, globalBest])
 
   /** إجمالي مرات اللعب لكل الألعاب الظاهرة */
-  const totalPlays = useMemo(() => {
-    let n = 0
-    for (const g of library) if (!hidden.has(g.key)) n += Number(playsMap[g.key]) || 0
-    for (const g of community) n += Number(g.plays) || 0
-    return n
-  }, [library, hidden, playsMap, community])
+  const totalPlays = useMemo(
+    () => sumPlays(library, playsMap, hidden, community),
+    [library, hidden, playsMap, community],
+  )
 
   /** عدد الألعاب في كل تصنيف — يظهر بجانب اسم التصنيف */
   const catCounts = useMemo(() => {
@@ -244,7 +239,7 @@ export default function HomePage() {
 
   const visibleGames = library.filter((g) => !hidden.has(g.key)).length + community.length
   const filtering = Boolean(query) || cat !== 'all'
-  const noResults = builtins.length === 0 && communityList.length === 0
+  const noResults = libReady && builtins.length === 0 && communityList.length === 0
 
   return (
     <div className="h-full overflow-y-auto pb-28 md:pb-10">
@@ -325,12 +320,12 @@ export default function HomePage() {
               ) : (
                 <button
                   onClick={() =>
-                    document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    document.getElementById('daily')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                   }
                   className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/80 transition hover:bg-white/10"
                 >
                   <Trophy className="h-4 w-4 text-amber-300" />
-                  {t('lb.title')}
+                  {t('daily.badge')}
                 </button>
               )}
               <button
@@ -403,6 +398,11 @@ export default function HomePage() {
             </div>
           </section>
         )}
+
+        <InstallApp />
+
+        {/* تحدّي اليوم */}
+        <DailyChallenge library={library.filter((g) => !hidden.has(g.key))} />
 
         {/* مكتبة الألعاب */}
         <section id="games" className="mt-8 scroll-mt-24">
@@ -495,6 +495,10 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {!libReady &&
+                [0, 1, 2, 3, 4, 5].map((i) => (
+                  <div key={'sk' + i} aria-hidden="true" className="panel h-72 animate-pulse rounded-3xl bg-white/[0.03]" />
+                ))}
               {builtins.map((g, i) => {
                 const score = best[g.key] || 0
                 const plays = playsMap[g.key] || 0
@@ -527,11 +531,12 @@ export default function HomePage() {
                       <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3">
                         <span className="flex items-center gap-1.5 text-[12px] text-white/60">
                           <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
-                          {score > 0
-                            ? t('home.points', { n: score })
-                            : plays > 0
-                              ? t('lib.plays', { n: plays })
-                              : gtext(g, 'hint')}
+                          {(() => {
+                            const m = cardMetric(sort, score, plays)
+                            if (m.kind === 'plays') return t('lib.plays', { n: m.value })
+                            if (m.kind === 'points') return t('home.points', { n: m.value })
+                            return gtext(g, 'hint')
+                          })()}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
                           {t('home.play')}
@@ -544,14 +549,6 @@ export default function HomePage() {
               })}
             </div>
           )}
-        </section>
-
-        {/* لوحة الصدارة */}
-        <section id="leaderboard" className="mt-8 scroll-mt-24">
-          <div className="mb-4">
-            <h2 className="font-display text-2xl text-white/95 md:text-3xl">{t('lb.leaderboard')}</h2>
-          </div>
-          <Leaderboard focusGame={focusTab} title={t('lb.byGame')} />
         </section>
 
         {/* ألعاب المطورين */}
@@ -570,7 +567,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {libLoading && community.length === 0 ? (
+          {(libLoading || !libReady) && community.length === 0 ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="panel animate-pulse overflow-hidden rounded-3xl">
@@ -604,7 +601,7 @@ export default function HomePage() {
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {communityList.map((g) => (
-                <CommunityCard key={g.id} game={g} best={best['g:' + g.id] || 0} t={t} />
+                <CommunityCard key={g.id} game={g} best={best['g:' + g.id] || 0} sort={sort} t={t} />
               ))}
             </div>
           )}

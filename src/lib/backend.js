@@ -5,6 +5,7 @@
  */
 import { getSupabase, supabaseConfigured } from './supabaseClient'
 import { auth } from './auth'
+import { mergeScoreRows } from './scoreRows'
 
 async function apiFetch(path, { method = 'GET', body } = {}) {
   const token = await auth.getToken().catch(() => null)
@@ -41,7 +42,7 @@ export async function fetchLeaderboard(game = null, limit = 100, since = '') {
     if (since) q.set('since', since)
     q.set('limit', String(limit))
     const data = await apiFetch(`/api/leaderboard?${q.toString()}`)
-    if (Array.isArray(data?.rows)) return data.rows
+    if (Array.isArray(data?.rows)) return mergeScoreRows(data.rows, localScores(game), { game, since, limit })
   } catch {}
   // 2) Supabase direct (public read policy)
   try {
@@ -52,15 +53,13 @@ export async function fetchLeaderboard(game = null, limit = 100, since = '') {
       if (since) query = query.gte('created_at', since + 'T00:00:00Z')
       const { data } = await query
       if (Array.isArray(data)) {
-        return data.map((r) => ({ id: r.id, game: r.game_id, name: r.player_name || '', playerKey: r.user_id ? 'u-' + r.user_id : null, score: Number(r.score) || 0, at: (r.created_at || '').slice(0, 10) }))
+        const rows = data.map((r) => ({ id: r.id, game: r.game_id, name: r.player_name || '', playerKey: r.user_id ? 'u-' + r.user_id : null, score: Number(r.score) || 0, at: (r.created_at || '').slice(0, 10) }))
+        return mergeScoreRows(rows, localScores(game), { game, since, limit })
       }
     }
   } catch {}
   // 3) Local fallback (offline)
-  return localScores(game)
-    .filter((r) => !since || String(r.at || '') >= since)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
+  return mergeScoreRows([], localScores(game), { game, since, limit })
 }
 
 const MAX_SCORE = 1000000

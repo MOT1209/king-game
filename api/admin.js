@@ -285,6 +285,18 @@ const actions = {
     return { ok: true }
   },
 
+  // Developer-game reviews happen in the shared library (browser), so the
+  // dashboard records each decision here to keep one change log.
+  async logReview(d, me, q, body) {
+    need(me, 'studio.manage')
+    const DECISIONS = ['approved', 'needs_changes', 'rejected', 'hidden', 'shown', 'report_resolved']
+    const id = String(body.id || '').slice(0, 80)
+    const decision = String(body.decision || '')
+    if (!id || !DECISIONS.includes(decision)) throw new HttpError(400, 'Invalid review')
+    await audit(d, me, 'dev.' + decision, id, { name: String(body.name || '').slice(0, 80), note: String(body.note || '').slice(0, 240) })
+    return { ok: true }
+  },
+
   async audit(d, me) {
     need(me, 'audit.view')
     const { rows } = await d.req('/rest/v1/admin_audit?select=*&order=created_at.desc&limit=200')
@@ -292,7 +304,7 @@ const actions = {
   },
 }
 
-const WRITES = new Set(['setRole', 'setPermissions', 'suspend', 'deleteScore', 'setGameStatus'])
+const WRITES = new Set(['setRole', 'setPermissions', 'suspend', 'deleteScore', 'setGameStatus', 'logReview'])
 
 export default async function handler(req, res) {
   if (cors(req, res, { methods: 'GET, POST, OPTIONS', headers: 'Content-Type, Authorization' })) return

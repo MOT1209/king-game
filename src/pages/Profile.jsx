@@ -19,14 +19,12 @@ import {
   Loader2,
 } from 'lucide-react'
 import { gameCover, gameText } from '../site'
-import { useGameLibrary } from '../hooks/useGameStatus'
+import { useMyBoards } from '../hooks/useMyBoards'
 import { useI18n, LANG_LABEL } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
 import Avatar from '../components/Avatar'
 import {
-  useLeaderboard,
-  currentIdentity,
   ensurePlayerName,
   getPlayerName,
   rememberPlayerName,
@@ -37,7 +35,6 @@ export default function Profile() {
   usePageMeta({ title: t('account.title'), description: t('account.sub') })
 
   const acct = useAccount()
-  const { rows: board } = useLeaderboard(null, 200)
 
   const [name, setName] = useState(() => getPlayerName())
   const [draft, setDraft] = useState('')
@@ -83,43 +80,14 @@ export default function Profile() {
     return () => window.clearTimeout(id)
   }, [saved])
 
-  /** أفضل نتيجة لي في كل لعبة — من صفوفي في اللوحة بهوية حسابي */
-  const bests = useMemo(() => {
-    const identity = currentIdentity()
-    const map = {}
-    for (const r of board || []) {
-      if (!r || !r.game) continue
-      const mine =
-        (r.playerKey && identity.key && r.playerKey === identity.key) ||
-        (!r.playerKey && r.name && r.name === name)
-      if (!mine) continue
-      const score = Number(r.score) || 0
-      if (!map[r.game] || score > map[r.game]) map[r.game] = score
-    }
-    return map
-  }, [board, name])
-
-  // المكتبة من الخادم: أي لعبة يضيفها المالك تظهر في ملف اللاعب بلا تعديل هنا
-  const library = useGameLibrary()
+  // أفضل نتيجة وترتيب في كل لعبة + الشارات: لوحة لكل لعبة على حدة
+  const { library, standing, stats, badges } = useMyBoards(0, 100)
+  const bests = useMemo(() => Object.fromEntries(Object.entries(standing).map(([k, v]) => [k, v.score])), [standing])
+  const ranks = useMemo(() => Object.fromEntries(Object.entries(standing).map(([k, v]) => [k, v.rank])), [standing])
   const played = library.filter((g) => (bests[g.key] || 0) > 0)
-
-  /** ترتيبي في كل لعبة: موقع أفضل نتيجة لي بين أفضل نتيجة لكل لاعب */
-  const ranks = useMemo(() => {
-    const out = {}
-    for (const g of played) {
-      const top = {}
-      for (const r of board || []) {
-        if (!r || r.game !== g.key) continue
-        const who = r.playerKey || 'n:' + (r.name || '')
-        const sc = Number(r.score) || 0
-        if (!top[who] || sc > top[who]) top[who] = sc
-      }
-      out[g.key] = Object.values(top).filter((v) => v > bests[g.key]).length + 1
-    }
-    return out
-  }, [board, bests, played])
-  const totalPoints = played.reduce((sum, g) => sum + (bests[g.key] || 0), 0)
+  const totalPoints = stats.points
   const bestRank = played.length ? Math.min(...played.map((g) => ranks[g.key] || Infinity)) : 0
+  const earnedCount = badges.filter((b) => b.earned).length
 
   return (
     <div className="h-full overflow-y-auto pb-28 md:pb-10">
@@ -269,6 +237,34 @@ export default function Profile() {
             <ArrowRight className="h-4 w-4 shrink-0 text-white/30 rtl:rotate-180" />
           </Link>
         )}
+
+        <section className="mt-6">
+          <div className="mb-3 flex items-end justify-between gap-2">
+            <h2 className="font-display text-lg text-white/95">{t('badges.title')}</h2>
+            <span className="text-[11.5px] text-white/45">{t('badges.count', { n: earnedCount, of: badges.length })}</span>
+          </div>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {badges.map((b) => {
+              const [cur, need] = b.progress
+              return (
+                <li
+                  key={b.key}
+                  title={t('badges.' + b.key + '.how')}
+                  className={`panel flex flex-col items-center gap-1 rounded-2xl px-2 py-3 text-center ${b.earned ? 'border-amber-300/40 bg-amber-300/[0.06]' : 'opacity-60'}`}
+                >
+                  <span className={`text-2xl ${b.earned ? '' : 'grayscale'}`} aria-hidden="true">{b.emoji}</span>
+                  <span className="text-[12px] font-bold text-white/90">{t('badges.' + b.key)}</span>
+                  <span className="text-[10.5px] leading-snug text-white/45">{t('badges.' + b.key + '.how')}</span>
+                  {!b.earned && need > 1 && (
+                    <span className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/5">
+                      <span className="block h-full rounded-full bg-amber-400/70" style={{ width: `${Math.round((cur / need) * 100)}%` }} />
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
 
         <section className="mt-6">
           <h2 className="mb-3 font-display text-lg text-white/95">{t('account.best.title')}</h2>
