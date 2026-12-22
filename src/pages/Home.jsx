@@ -19,14 +19,15 @@ import { useAccount } from '../hooks/useAccount'
 import { useHiddenGames, useGameLibrary, useLibraryReady } from '../hooks/useGameStatus'
 import { sortByPlays, cardMetric, totalPlays as sumPlays } from '../lib/libraryMetrics'
 
-const CATS = ['all', '3d', 'race', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
+const CATS = ['all', '3d', 'race', 'sport', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
 /** الوسوم التي لها اسم في القاموس — تُستخدم لشارة التصنيف على البطاقة */
-const LABELED_TAGS = ['race', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
+const LABELED_TAGS = ['race', 'sport', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
 
 /** كلمات مفتاحية للتصنيف داخل ألعاب المجتمع (وسومها حرة) */
 const CAT_WORDS = {
   '3d': ['3d', 'ثلاثي', 'three'],
   race: ['race', 'racing', 'speed', 'سباق', 'سرعة'],
+  sport: ['sport', 'football', 'soccer', 'ball', 'penalty', 'رياضة', 'كرة'],
   build: ['build', 'mine', 'craft', 'block', 'بناء', 'مكعب'],
   farm: ['farm', 'crop', 'مزرعة', 'زراع'],
   sim: ['sim', 'tycoon', 'idle', 'manage', 'hotel', 'restaurant', 'إدارة', 'فندق', 'مطعم'],

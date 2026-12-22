@@ -47,6 +47,7 @@ const GAME_ART = {
   flag: { accent: 'from-rose-500/25 via-amber-400/12 to-transparent', ring: 'group-hover:border-rose-400/60' },
   paper2: { accent: 'from-cyan-500/25 via-amber-400/12 to-transparent', ring: 'group-hover:border-cyan-400/60' },
   blockblast: { accent: 'from-violet-500/25 via-fuchsia-400/12 to-transparent', ring: 'group-hover:border-violet-400/60' },
+  penalty: { accent: 'from-green-500/25 via-amber-400/12 to-transparent', ring: 'group-hover:border-green-400/60' },
   hotel: { accent: 'from-amber-500/25 via-rose-400/12 to-transparent', ring: 'group-hover:border-amber-400/60' },
 }
 const DEFAULT_ART = { accent: 'from-amber-400/22 via-cyan-500/10 to-transparent', ring: 'group-hover:border-amber-400/60' }
