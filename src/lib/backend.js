@@ -5,6 +5,7 @@
  */
 import { getSupabase, supabaseConfigured } from './supabaseClient'
 import { auth } from './auth'
+import { RETRY_DELAYS, canRetry, queueScore, pendingFor, dropPending } from './pendingScores'
 import { mergeScoreRows } from './scoreRows'
 
 async function apiFetch(path, { method = 'GET', body } = {}) {
@@ -19,7 +20,7 @@ async function apiFetch(path, { method = 'GET', body } = {}) {
   })
   if (!res.ok) {
     const text = await res.text().catch(() => '')
-    throw new Error(`API ${path} failed (${res.status}): ${text.slice(0, 200)}`)
+    throw Object.assign(new Error(`API ${path} failed (${res.status}): ${text.slice(0, 200)}`), { status: res.status })
   }
   return res.json()
 }
@@ -67,15 +68,55 @@ const MAX_SCORE = 1000000
 // Signed play-session tokens: issued by /api/games-play when a game opens,
 // required by /api/scores. Kept per game, in memory.
 const playTokens = new Map()
+const retryTimers = new Map()
 
+/** Whose score it is: the account id, or '' for a guest. */
+function scoreOwner() {
+  const user = auth.getCurrentUser()
+  return user && user.id && !String(user.id).startsWith('guest:') ? String(user.id) : ''
+}
+
+function forgetLocalRow(id) {
+  try {
+    const list = JSON.parse(localStorage.getItem('king:scores') || '[]')
+    if (id && Array.isArray(list)) localStorage.setItem('king:scores', JSON.stringify(list.filter((r) => r.id !== id)))
+  } catch {}
+}
+
+/** Sends a score left over from an earlier visit, once this play session is old enough for the server. */
+function retryPending(game, step = 0) {
+  clearTimeout(retryTimers.get(game))
+  if (step >= RETRY_DELAYS.length || typeof localStorage === 'undefined') return
+  const wait = RETRY_DELAYS[step] - (RETRY_DELAYS[step - 1] || 0)
+  retryTimers.set(
+    game,
+    setTimeout(async () => {
+      try {
+        await auth.getToken().catch(() => null) // restores the session, so the owner is known
+        const entry = pendingFor(localStorage, game, scoreOwner())
+        if (!entry) return
+        const { score, name, meta } = entry
+        await apiFetch('/api/scores', { method: 'POST', body: { game, score, playerName: name, token: playTokens.get(game) || null, ...(meta ? { meta } : {}) } })
+        dropPending(localStorage, game)
+        forgetLocalRow(entry.localId)
+      } catch (err) {
+        if (canRetry(err)) retryPending(game, step + 1)
+        else dropPending(localStorage, game)
+      }
+    }, wait),
+  )
+}
+
+/** Returns the saved row with status: 'sent' | 'pending' (sent again later) | 'local' (this device only). */
 export async function recordScore(game, score, playerName, meta = null) {
   const value = Math.round(Number(score) || 0)
   if (!game || !Number.isFinite(value) || value <= 0 || value > MAX_SCORE) return null
   const name = String(playerName || '').trim().slice(0, 18) || 'Player'
   const payload = { game, score: value, playerName: name, token: playTokens.get(game) || null, ...(meta ? { meta } : {}) }
   try {
-    return await apiFetch('/api/scores', { method: 'POST', body: payload })
-  } catch {
+    const saved = await apiFetch('/api/scores', { method: 'POST', body: payload })
+    return { ...saved, status: saved && saved.offline ? 'local' : 'sent' }
+  } catch (err) {
     // Local fallback so gameplay never blocks.
     try {
       const raw = JSON.parse(localStorage.getItem('king:scores') || '[]')
@@ -83,7 +124,8 @@ export async function recordScore(game, score, playerName, meta = null) {
       const row = { id: `local-${Date.now()}`, game, name, score: value, at: new Date().toISOString().slice(0, 10) }
       list.push(row)
       localStorage.setItem('king:scores', JSON.stringify(list.slice(-500)))
-      return row
+      const queued = canRetry(err) && queueScore(localStorage, { game, score: value, name, meta, owner: scoreOwner(), localId: row.id, at: Date.now() })
+      return { ...row, status: queued ? 'pending' : 'local' }
     } catch {
       return null
     }
@@ -94,7 +136,10 @@ export async function bumpPlayCount(key) {
   if (!key) return
   try {
     const r = await apiFetch('/api/games-play', { method: 'POST', body: { game: key } })
-    if (r?.token) playTokens.set(key, r.token)
+    if (r?.token) {
+      playTokens.set(key, r.token)
+      retryPending(key)
+    }
   } catch {
     try {
       const raw = JSON.parse(localStorage.getItem('king:plays') || '{}')

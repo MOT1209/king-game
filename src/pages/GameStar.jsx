@@ -8,6 +8,7 @@ import { db } from '../lib/db'
 import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { ensurePlayerName, submitScore } from '../hooks/useLeaderboard'
+import { scoreNoticeKey } from '../lib/pendingScores'
 import { usePageMeta } from '../hooks/usePageMeta'
 
 const GAME_ID = 'star'
@@ -34,6 +35,7 @@ export default function GameStar() {
   const [finalScore, setFinalScore] = useState(0)
   const [name, setName] = useState(() => ensurePlayerName())
   const [sent, setSent] = useState(false)
+  const [notice, setNotice] = useState('')
   const [hud, setHud] = useState({ score: 0, shield: 100, level: 1, kills: 0, hurt: false })
   const goPhase = (p) => {
     phaseRef.current = p
@@ -202,9 +204,10 @@ export default function GameStar() {
                 />
                 <button
                   onClick={() => {
-                    submitScore(GAME_ID, finalScore, name).then(() => {
+                    submitScore(GAME_ID, finalScore, name).then((row) => {
                       setName(ensurePlayerName())
                       setSent(true)
+                      setNotice(scoreNoticeKey(row))
                     })
                   }}
                   disabled={sent}
@@ -214,6 +217,7 @@ export default function GameStar() {
                   {sent ? t('lb.saved') : t('lb.save')}
                 </button>
               </div>
+              {sent && notice !== 'play.scoreSaved' && <p className="mt-2 text-[11px] text-white/50">{t(notice)}</p>}
 
               <button
                 onClick={start}

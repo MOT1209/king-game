@@ -602,6 +602,8 @@ const ar = {
   'play.sdk.off': 'SDK غير متصل',
   'play.sdk.waiting': 'SDK…',
   'play.scoreSaved': 'تم حفظ نتيجتك!',
+  'play.scorePending': 'لا اتصال بلوحة الصدارة الآن: نتيجتك محفوظة على جهازك وتُرسل عندما تفتح اللعبة مرة أخرى.',
+  'play.scoreLocal': 'نتيجتك محفوظة على هذا الجهاز فقط.',
 
   // ── لعبة الموتور ────────────────────────────────────────
   'moto.loading.title': 'جارٍ تحميل المسار…',
@@ -1925,6 +1927,8 @@ const de = {
   'play.sdk.off': 'SDK nicht verbunden',
   'play.sdk.waiting': 'SDK…',
   'play.scoreSaved': 'Dein Ergebnis wurde gespeichert!',
+  'play.scorePending': 'Bestenliste nicht erreichbar: Dein Ergebnis ist auf diesem Gerät gespeichert und wird beim nächsten Öffnen des Spiels gesendet.',
+  'play.scoreLocal': 'Dein Ergebnis ist nur auf diesem Gerät gespeichert.',
 
   'moto.loading.title': 'Strecke wird geladen…',
   'moto.loading.sub': 'Motorrad und 3D-Strecke werden vorbereitet',
@@ -3237,6 +3241,8 @@ const en = {
   'play.sdk.off': 'SDK not connected',
   'play.sdk.waiting': 'SDK…',
   'play.scoreSaved': 'Your score was saved!',
+  'play.scorePending': 'The leaderboard is not reachable: your score is saved on this device and will be sent the next time you open the game.',
+  'play.scoreLocal': 'Your score is saved on this device only.',
 
   'moto.loading.title': 'Loading the track…',
   'moto.loading.sub': 'Preparing the bike and the 3D track',

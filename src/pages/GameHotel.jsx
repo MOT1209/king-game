@@ -5,6 +5,7 @@ import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { createHotelBridge } from '../lib/hotelCloud'
+import { godotStatus } from '../lib/godotFrame'
 import HotelBoard from '../components/HotelBoard'
 
 const GAME_ID = 'hotel'
@@ -18,6 +19,7 @@ export default function GameHotel() {
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [nonce, setNonce] = useState(0)
+  const [percent, setPercent] = useState(0)
 
   usePageMeta({
     title: `${title} | King Game`,
@@ -32,16 +34,31 @@ export default function GameHotel() {
     return () => window.removeEventListener('message', onMessage)
   }, [])
 
-  // الحزمة الأولى (wasm + pck) كبيرة نسبيًا: نعطيها وقتًا كافيًا قبل إظهار رسالة الفشل.
+  // تحميل صفحة الإطار لا يعني جهوز اللعبة: المحرك (~8 MB) يُنزَّل بعدها. نقرأ حالته من
+  // صفحة Godot نفسها، ونعلن الفشل إن أبلغت عنه أو لم تُفتح الصفحة أصلًا خلال 45 ثانية.
   useEffect(() => {
     setFailed(false)
-    const timer = window.setTimeout(() => {
-      setReady((was) => {
-        if (!was) setFailed(true)
-        return was
-      })
-    }, 45000)
-    return () => window.clearTimeout(timer)
+    setPercent(0)
+    const started = Date.now()
+    const timer = window.setInterval(() => {
+      let doc = null
+      try {
+        doc = frameRef.current?.contentDocument
+      } catch {
+        /* الإطار يعرض صفحة خطأ من المتصفح */
+      }
+      const s = godotStatus(doc)
+      setPercent(s.percent)
+      if (s.state === 'ready') {
+        setReady(true)
+        setFailed(false)
+        frameRef.current?.focus()
+      } else if (s.state === 'failed' || (Date.now() - started > 45000 && !doc?.getElementById('canvas'))) {
+        setFailed(true)
+      } else return
+      window.clearInterval(timer)
+    }, 300)
+    return () => window.clearInterval(timer)
   }, [nonce])
 
   return (
@@ -54,17 +71,11 @@ export default function GameHotel() {
         className="h-full w-full border-0"
         allow="autoplay; fullscreen; gamepad"
         allowFullScreen
-        onLoad={() => {
-          setReady(true)
-          setFailed(false)
-          frameRef.current?.focus()
-        }}
-        onError={() => setFailed(true)}
       />
       <Link
         to="/"
         aria-label={t('moto.back')}
-        className="absolute left-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-black/45 text-white/70 backdrop-blur transition hover:bg-black/70 hover:text-white"
+        className="absolute bottom-14 left-3 z-10 grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-black/45 text-white/70 backdrop-blur transition hover:bg-black/70 hover:text-white"
       >
         <Home className="h-4 w-4" />
       </Link>
@@ -74,6 +85,7 @@ export default function GameHotel() {
           <div className="flex flex-col items-center gap-3 text-center text-white/70">
             <Loader2 className="h-7 w-7 animate-spin text-amber-300" />
             <div className="font-display text-lg text-amber-200">{t('mine.loading.title')}</div>
+            {percent > 0 && <div className="text-[12px] tabular-nums text-white/50">{percent}%</div>}
           </div>
         </div>
       )}
