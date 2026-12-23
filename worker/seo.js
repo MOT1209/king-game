@@ -72,8 +72,9 @@ export function gamePage(html, m) {
     .replace(/<link rel="canonical"[^>]*>/i, `<link rel="canonical" href="${esc(m.url)}" />\n    ${headTags(m)}`)
 }
 
-export function sitemap() {
-  const urls = [SITE + '/', SITE + '/guides', SITE + '/about', SITE + '/privacy', ...GAME_CATALOG.filter((g) => g.id !== 'minecraft').map((g) => `${SITE}/game/${g.id}`)]
+/** extra: more paths of the site to list ('/about'…). */
+export function sitemap(extra = []) {
+  const urls = [SITE + '/', ...extra.map((p) => SITE + p), ...GAME_CATALOG.filter((g) => g.id !== 'minecraft').map((g) => `${SITE}/game/${g.id}`)].filter((u, i, all) => all.indexOf(u) === i)
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
     .map((u) => `  <url><loc>${u}</loc></url>`)
     .join('\n')}\n</urlset>\n`

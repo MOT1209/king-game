@@ -1,6 +1,6 @@
 /* Block Blast service worker — نطاقه مجلد اللعبة فقط.
  * استراتيجية network-first: الأحدث من الشبكة عند التوفر، والكاش بديلًا دون اتصال. */
-const CACHE_NAME = 'block-blast-v2';
+const CACHE_NAME = 'block-blast-v3';
 const APP_SHELL = [
     './',
     './index.html',

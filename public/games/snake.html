@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#040608">
-<meta name="description" content="Snake.io بعربية: لعبة ثعبان حركة حرة، بوتات منافسة، Boost، ولوحة متصدرين في ملف HTML واحد.">
-<title>SNAKE.IO · الثعبان</title>
+<meta name="description" content="ثعبان الملك: لعبة ثعبان حركة حرة، بوتات منافسة، Boost، ولوحة متصدرين في ملف HTML واحد.">
+<title>ثعبان الملك · King Snake</title>
 <style>
   /* ═════════════ المتغيرات والأساسيات ═════════════ */
   :root {
@@ -1208,7 +1208,7 @@
       : '';
     showOverlay(
       '<div class="panel">' +
-        '<h1><span class="en">SNAKE.IO</span></h1>' +
+        '<h1><span class="en">KING SNAKE</span></h1>' +
         '<p class="sub">كل الطعام لتكبر، وتجنّب الحد وأجسام الثعابين الأخرى.<br>' +
         '<span class="en">Eat food, grow, and avoid the border and other snakes.</span></p>' +
         '<div class="skins" role="group" aria-label="اختيار اللون">' + skinButtons() + '</div>' +
@@ -1555,7 +1555,7 @@
     });
 
     const passed = results.filter(r => r.result === 'PASS').length;
-    console.group(`%c Snake.io tests: ${passed}/${results.length} passed`, 'color:#39ff88;font-weight:bold');
+    console.group(`%c King Snake tests: ${passed}/${results.length} passed`, 'color:#39ff88;font-weight:bold');
     results.forEach(r => {
       const style = r.result === 'PASS' ? 'color:#39ff88' : 'color:#ff4d5e';
       console.log(`%c${r.result} %c${r.name}${r.error ? ' → ' + r.error : ''}`, style, 'color:inherit');
