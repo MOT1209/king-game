@@ -62,7 +62,7 @@ function CommunityCard({ game, best, sort, t }) {
       to={'/game/' + game.id}
       className="panel group relative flex flex-col overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1 hover:border-amber-400/40"
     >
-      <div className="relative h-32 overflow-hidden bg-gradient-to-br from-cyan-500/30 via-teal-500/15 to-transparent">
+      <div className="relative h-24 overflow-hidden bg-gradient-to-br from-cyan-500/30 via-teal-500/15 to-transparent">
         {game.cover && ok ? (
           <img
             src={game.cover}
@@ -78,9 +78,9 @@ function CommunityCard({ game, best, sort, t }) {
           {game.tag || t('home.community.tagFallback')}
         </span>
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        <h3 className="font-display text-lg text-white/95">{game.name}</h3>
-        <p className="mt-1 line-clamp-2 flex-1 text-[12px] leading-relaxed text-white/50">{game.desc}</p>
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        <h3 className="flex-1 font-display text-[15px] leading-snug text-white/95 sm:flex-none sm:text-lg">{game.name}</h3>
+        <p className="mt-1 hidden flex-1 text-[12px] sm:line-clamp-2 leading-relaxed text-white/50">{game.desc}</p>
         <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] text-white/40">
           <span className="flex items-center gap-1.5">
             <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
@@ -495,10 +495,10 @@ export default function HomePage() {
               <p className="max-w-md text-[12px] leading-relaxed text-white/45">{t('lib.noMatch.desc')}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
               {!libReady &&
                 [0, 1, 2, 3, 4, 5].map((i) => (
-                  <div key={'sk' + i} aria-hidden="true" className="panel h-72 animate-pulse rounded-3xl bg-white/[0.03]" />
+                  <div key={'sk' + i} aria-hidden="true" className="panel h-44 animate-pulse sm:h-72 rounded-3xl bg-white/[0.03]" />
                 ))}
               {builtins.map((g, i) => {
                 const score = best[g.key] || 0
@@ -517,20 +517,20 @@ export default function HomePage() {
                         loading="lazy"
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                       />
-                      <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#07222B] to-transparent" />
-                      <span className="absolute start-3 top-3 grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-black/55 text-xl backdrop-blur">
+                      <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#07222B] to-transparent sm:h-14" />
+                      <span className="absolute start-3 top-3 hidden h-10 w-10 place-items-center rounded-xl border sm:grid border-white/15 bg-black/55 text-xl backdrop-blur">
                         {g.emoji}
                       </span>
-                      <span className="absolute end-3 top-3 rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] text-white/80 backdrop-blur">
+                      <span className="absolute end-3 top-3 hidden rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] text-white/80 sm:block backdrop-blur">
                         {t('lib.cat.' + ((g.tags || []).find((x) => LABELED_TAGS.includes(x)) || ((g.tags || []).includes('2d') ? 'arcade' : '3d')))}
                       </span>
                     </div>
                     <div className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${g.accent} opacity-40`} />
-                    <div className="relative flex flex-1 flex-col p-5 pt-3">
-                      <h3 className="font-display text-xl text-white/95">{gtext(g, 'title')}</h3>
-                      <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-white/65">{gtext(g, 'sub')}</p>
-                      <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3">
-                        <span className="flex items-center gap-1.5 text-[12px] text-white/60">
+                    <div className="relative flex flex-1 flex-col p-3 pt-2 sm:p-5 sm:pt-3">
+                      <h3 className="flex-1 font-display text-[15px] leading-snug text-white/95 sm:flex-none sm:text-xl">{gtext(g, 'title')}</h3>
+                      <p className="mt-1.5 hidden flex-1 text-[13px] leading-relaxed text-white/65 sm:block">{gtext(g, 'sub')}</p>
+                      <div className="mt-2 flex items-center justify-between gap-2 sm:mt-3 sm:border-t sm:border-white/[0.08] sm:pt-3">
+                        <span className={`${sort === 'new' ? 'hidden sm:flex' : 'flex'} items-center gap-1.5 text-[11px] text-white/60 sm:text-[12px]`}>
                           <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
                           {(() => {
                             const m = cardMetric(sort, score, plays)
@@ -539,7 +539,7 @@ export default function HomePage() {
                             return gtext(g, 'hint')
                           })()}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
+                        <span className={`${sort === 'new' ? 'w-full' : ''} inline-flex items-center justify-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a] sm:w-auto`}>
                           {t('home.play')}
                           <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
                         </span>
@@ -569,7 +569,7 @@ export default function HomePage() {
           </div>
 
           {(libLoading || !libReady) && community.length === 0 ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="panel animate-pulse overflow-hidden rounded-3xl">
                   <div className="h-32 bg-white/[0.06]" />
@@ -600,7 +600,7 @@ export default function HomePage() {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
               {communityList.map((g) => (
                 <CommunityCard key={g.id} game={g} best={best['g:' + g.id] || 0} sort={sort} t={t} />
               ))}

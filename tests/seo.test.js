@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { gameMeta, gamePage, sitemap } from '../worker/seo.js'
 import { PAGE_LANGS, STATIC_PAGES, servedPage, servedPaths } from '../worker/pages.js'
 import { GUIDES } from '../src/i18n/guides.js'
+import { GAME_CATALOG } from '../api/_lib/catalog.js'
 
 const INDEX = '<html><head><title>KING GAME — Alking.ai</title>\n<link rel="canonical" href="https://kinggame.dpdns.org/" />\n<meta name="description" content="old" />\n<meta property="og:title" content="HOME" /></head><body></body></html>'
 
@@ -20,10 +21,13 @@ test('a game page carries its own title, description, picture and route', () => 
   assert.doesNotMatch(html, /HOME/)
 })
 
-test('unknown games and svg covers', () => {
+test('unknown games, and a cover file for every game', () => {
   assert.equal(gameMeta('nope'), null)
   assert.equal(gameMeta('moto-daily'), null) // a mode, not a library card
-  assert.match(gameMeta('flag').image, /hero\.webp$/)
+  for (const { id } of GAME_CATALOG) {
+    assert.match(gameMeta(id).image, new RegExp(`/games/${id}\\.webp$`))
+    assert.ok(existsSync(new URL(`../public/games/${id}.webp`, import.meta.url)), id)
+  }
 })
 
 test('sitemap lists the library without the retired game', () => {
