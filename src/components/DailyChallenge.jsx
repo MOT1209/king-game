@@ -11,7 +11,7 @@ import { useLeaderboard, bestPerPlayer, currentIdentity, getPlayerName, isMyRow,
 import Avatar from './Avatar'
 
 // ألعاب بلا نتيجة جولة واضحة لا تصلح للتحدي
-const SKIP = new Set(['hotel', 'farm', 'restaurant', 'kingcraft', 'minecraft'])
+const SKIP = new Set(['hotel', 'referee', 'farm', 'restaurant', 'kingcraft', 'minecraft'])
 
 export function challengeGame(keys, day) {
   const list = (keys || []).filter((k) => !SKIP.has(k))

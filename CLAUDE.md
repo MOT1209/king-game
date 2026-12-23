@@ -24,7 +24,7 @@
 | `npm run deploy` | نشر Worker (`wrangler deploy`) — بطلب صريح فقط |
 
 ## نقاط حسّاسة
-- **لعبة The King Hotel (Godot):** ملف `index.wasm` حجمه 39.5 MB، أكبر من حدّ 25 MiB للـ assets، لذلك يُخزَّن مضغوطًا `index.wasm.br` ويُقدَّم عبر `hotelWasm()` في `worker/index.js`. هذا المسار مذكور في `run_worker_first` داخل `wrangler.toml`؛ لا تحذفه.
+- **لعبة The King Hotel (Godot):** ملف `index.wasm` حجمه 39.5 MB، أكبر من حدّ 25 MiB للـ assets، لذلك يُخزَّن مضغوطًا `index.wasm.br` ويُقدَّم عبر `godotWasm()` في `worker/index.js`. هذا المسار مذكور في `run_worker_first` داخل `wrangler.toml`؛ لا تحذفه.
 - ترويسة cache للـ wasm هي `max-age=0, must-revalidate` عمدًا (اسم الملف ثابت، وإعادة التصدير بنسخة Godot مختلفة يجب ألا تُخلط مع index.js/index.pck القديم). لا تعدها إلى `immutable`.
 - زر Home في `src/pages/GameHotel.jsx` في أسفل اليسار (فوق زر لوحة الصدارة) حتى لا يغطي زر Sound داخل اللعبة، وهو أعلى اليسار.
 - الواجهة تدعم العربية (RTL) والألمانية والإنجليزية: أي نص جديد يُضاف في `src/i18n` للّغات الثلاث.
