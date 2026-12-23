@@ -13,7 +13,7 @@ const coverUrl = (id) => {
   return SITE + '/games/' + (file.endsWith('.svg') ? 'hero.webp' : file)
 }
 
-const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+export const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
 /** Title, description, picture and in-app route for a game id, or null. */
 export function gameMeta(id, lang = 'ar') {
@@ -32,9 +32,9 @@ export function gameMeta(id, lang = 'ar') {
   }
 }
 
-/** The head tags for one game page. */
-export function headTags(m) {
-  return [
+/** The head tags for one game page. redirect: open the game at once (pages without a guide). */
+export function headTags(m, { name = m.title.replace(/ — King Game$/, ''), redirect = true } = {}) {
+  const tags = [
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="King Game" />`,
     `<meta property="og:title" content="${esc(m.title)}" />`,
@@ -48,7 +48,7 @@ export function headTags(m) {
     `<script type="application/ld+json">${JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'VideoGame',
-      name: m.title.replace(/ — King Game$/, ''),
+      name,
       description: m.description,
       image: m.image,
       url: m.url,
@@ -56,9 +56,10 @@ export function headTags(m) {
       applicationCategory: 'Game',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
     }).replace(/</g, '\\u003c')}</script>`,
-    // Open the game inside the app (the router reads the hash).
-    `<script>if(!location.hash)history.replaceState(null,'',${JSON.stringify(m.route)})</script>`,
-  ].join('\n    ')
+  ]
+  // Open the game inside the app (the router reads the hash).
+  if (redirect) tags.push(`<script>if(!location.hash)history.replaceState(null,'',${JSON.stringify(m.route)})</script>`)
+  return tags.join('\n    ')
 }
 
 /** Rewrites the site's index.html for one game. */
@@ -72,7 +73,7 @@ export function gamePage(html, m) {
 }
 
 export function sitemap() {
-  const urls = [SITE + '/', ...GAME_CATALOG.filter((g) => g.id !== 'minecraft').map((g) => `${SITE}/game/${g.id}`)]
+  const urls = [SITE + '/', SITE + '/about', SITE + '/privacy', ...GAME_CATALOG.filter((g) => g.id !== 'minecraft').map((g) => `${SITE}/game/${g.id}`)]
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
     .map((u) => `  <url><loc>${u}</loc></url>`)
     .join('\n')}\n</urlset>\n`
