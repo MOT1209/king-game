@@ -1,109 +1,114 @@
-<div align="center">
+<div align="center" dir="rtl">
 
-<a href="https://kinggame.dpdns.org">
-  <img src="public/icon-512.png" alt="King Game" width="112" height="112">
-</a>
+<a href="https://kinggame.dpdns.org"><img src="docs/screenshots/banner.webp" alt="King Game: 14 لعبة عربية في متصفحك، بلا تنزيل" width="100%"></a>
 
-# King Game · كينغ للألعاب
+### [العب الآن على kinggame.dpdns.org](https://kinggame.dpdns.org)
 
-**موقع ألعاب عربي بطابع ملكي: 14 لعبة تعمل مباشرة في المتصفح، أغلبها ثلاثية الأبعاد، مع حسابات ولوحة صدارة.**
+[شرح الألعاب](https://kinggame.dpdns.org/guides) · [الألعاب](#الألعاب) · [التشغيل محليًا](#التشغيل-محليًا) · [الإعداد والنشر](#الإعداد-والنشر)
 
-### [🎮 العب الآن على kinggame.dpdns.org](https://kinggame.dpdns.org)
-
-[![الموقع](https://img.shields.io/badge/الموقع-kinggame.dpdns.org-f5b32b?style=for-the-badge&labelColor=07222b)](https://kinggame.dpdns.org)
-[![React](https://img.shields.io/badge/React-18-61dafb?style=for-the-badge&logo=react&logoColor=white&labelColor=07222b)](https://react.dev)
-[![Vite](https://img.shields.io/badge/Vite-5-a78bfa?style=for-the-badge&logo=vite&logoColor=white&labelColor=07222b)](https://vitejs.dev)
-[![Three.js](https://img.shields.io/badge/Three.js-3D-ffffff?style=for-the-badge&logo=threedotjs&logoColor=white&labelColor=07222b)](https://threejs.org)
-[![Supabase](https://img.shields.io/badge/Supabase-Auth_%2B_DB-3ecf8e?style=for-the-badge&logo=supabase&logoColor=white&labelColor=07222b)](https://supabase.com)
-[![License: All Rights Reserved](https://img.shields.io/badge/License-All_Rights_Reserved-f5b32b?style=for-the-badge&labelColor=07222b)](LICENSE)
-
-<a href="https://kinggame.dpdns.org">العربية · Deutsch · English</a>
+العربية · [Deutsch](https://kinggame.dpdns.org/de/guides) · [English](https://kinggame.dpdns.org/en/guides)
 
 </div>
 
----
+<div dir="rtl">
 
-<div align="center">
-  <img src="docs/screenshots/login-ar.png" alt="صفحة الدخول في King Game" width="68%">
-  &nbsp;
-  <img src="docs/screenshots/login-mobile.png" alt="صفحة الدخول على الهاتف" width="22%">
-</div>
+موقع ألعاب عربي بطابع ملكي. الألعاب تعمل مباشرة في المتصفح على الهاتف والحاسب، وأغلبها ثلاثي الأبعاد.
 
-## ✨ ما الذي يقدّمه الموقع
+- **لوحة صدارة:** نتائج يتحقق منها الخادم، بالاسم الذي تختاره.
+- **حساب أو ضيف:** ادخل بالبريد أو Google أو GitHub، أو العب بلا حساب.
+- **ثلاث لغات:** العربية والألمانية والإنجليزية.
+- **تطبيق قابل للتثبيت:** أضِف الموقع إلى شاشة هاتفك أو حاسبك.
+- **King SDK:** يرفع المطوّرون ألعابهم، ويُحفظ تقدّم اللاعبين في حساباتهم.
 
-| | |
-|---|---|
-| 🎮 **ألعاب في المتصفح** | 14 لعبة جاهزة، أغلبها بعالم ثلاثي الأبعاد (Three.js وGodot)، بلا تنزيل. |
-| 🏆 **لوحة صدارة** | نتائج موثّقة من الخادم لكل لعبة، باسمك الذي تختاره. |
-| 🔐 **تسجيل دخول** | بالبريد الإلكتروني، أو **Google**، أو **GitHub**، أو اللعب كضيف. |
-| 🌍 **ثلاث لغات** | العربية (من اليمين لليسار) والألمانية والإنجليزية. |
-| 📱 **تطبيق قابل للتثبيت** | PWA يعمل على الهاتف والكمبيوتر، مع أزرار لمس للألعاب. |
-| 🧩 **King SDK** | يرفع المطوّرون ألعابهم، وتُحفظ نتائج اللاعبين في حساباتهم. |
+## الألعاب
 
-## 🕹️ الألعاب
+<table dir="rtl">
+<tr>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/moto"><img src="public/guides/moto-ride.webp" alt="سباق الدراجات 3D" width="270"></a><br><b>سباق الدراجات 3D</b><br><a href="https://kinggame.dpdns.org/#/play/moto">العب</a> · <a href="https://kinggame.dpdns.org/game/moto">الشرح</a></td>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/arena"><img src="public/guides/arena-fight.webp" alt="ساحة الملك 3D" width="270"></a><br><b>ساحة الملك 3D</b><br><a href="https://kinggame.dpdns.org/#/play/arena">العب</a> · <a href="https://kinggame.dpdns.org/game/arena">الشرح</a></td>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/kingcraft"><img src="public/guides/kingcraft-menu.webp" alt="كينغ كرافت" width="270"></a><br><b>كينغ كرافت</b><br><a href="https://kinggame.dpdns.org/#/play/kingcraft">العب</a> · <a href="https://kinggame.dpdns.org/game/kingcraft">الشرح</a></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/hotel"><img src="public/guides/hotel-lobby.webp" alt="فندق الملك" width="270"></a><br><b>فندق الملك</b><br><a href="https://kinggame.dpdns.org/#/play/hotel">العب</a> · <a href="https://kinggame.dpdns.org/game/hotel">الشرح</a></td>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/referee"><img src="public/guides/referee-replay.webp" alt="الحكم الملك" width="270"></a><br><b>الحكم الملك</b><br><a href="https://kinggame.dpdns.org/#/play/referee">العب</a> · <a href="https://kinggame.dpdns.org/game/referee">الشرح</a></td>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/restaurant"><img src="public/guides/restaurant-shift.webp" alt="مطعم الشيف الملكي 3D" width="270"></a><br><b>مطعم الشيف الملكي 3D</b><br><a href="https://kinggame.dpdns.org/#/play/restaurant">العب</a> · <a href="https://kinggame.dpdns.org/game/restaurant">الشرح</a></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/penalty"><img src="public/guides/penalty-dive.webp" alt="ركلات الجزاء الملكية 3D" width="270"></a><br><b>ركلات الجزاء الملكية 3D</b><br><a href="https://kinggame.dpdns.org/#/play/penalty">العب</a> · <a href="https://kinggame.dpdns.org/game/penalty">الشرح</a></td>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/farm"><img src="public/guides/farm-field.webp" alt="مزرعة الملك 3D" width="270"></a><br><b>مزرعة الملك 3D</b><br><a href="https://kinggame.dpdns.org/#/play/farm">العب</a> · <a href="https://kinggame.dpdns.org/game/farm">الشرح</a></td>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/star"><img src="public/guides/star-tunnel.webp" alt="رحلة النجوم 3D" width="270"></a><br><b>رحلة النجوم 3D</b><br><a href="https://kinggame.dpdns.org/#/play/star">العب</a> · <a href="https://kinggame.dpdns.org/game/star">الشرح</a></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/paper2"><img src="public/guides/paper2-menu.webp" alt="كينغ تيريتوري" width="270"></a><br><b>كينغ تيريتوري</b><br><a href="https://kinggame.dpdns.org/#/play/paper2">العب</a> · <a href="https://kinggame.dpdns.org/game/paper2">الشرح</a></td>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/blockblast"><img src="public/guides/blockblast-menu.webp" alt="ألغاز الملك" width="270"></a><br><b>ألغاز الملك</b><br><a href="https://kinggame.dpdns.org/#/play/blockblast">العب</a> · <a href="https://kinggame.dpdns.org/game/blockblast">الشرح</a></td>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/snake"><img src="public/guides/snake-arena.webp" alt="ثعبان الملك" width="270"></a><br><b>ثعبان الملك</b><br><a href="https://kinggame.dpdns.org/#/play/snake">العب</a> · <a href="https://kinggame.dpdns.org/game/snake">الشرح</a></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/flag"><img src="public/guides/flag-menu.webp" alt="تخمين الأعلام" width="270"></a><br><b>تخمين الأعلام</b><br><a href="https://kinggame.dpdns.org/#/play/flag">العب</a> · <a href="https://kinggame.dpdns.org/game/flag">الشرح</a></td>
+<td align="center" width="33%"><a href="https://kinggame.dpdns.org/#/play/minecraft"><img src="public/games/minecraft.webp" alt="عالم المكعبات 3D" width="270"></a><br><b>عالم المكعبات 3D</b><br><a href="https://kinggame.dpdns.org/#/play/minecraft">العب</a></td>
+<td align="center" width="33%"><b>لعبتك هنا</b><br>ارفعها عبر King SDK<br><a href="https://kinggame.dpdns.org/#/dev">صفحة المطوّرين</a></td>
+</tr>
+</table>
 
-| | اللعبة | الرابط |
-|---|---|---|
-| 🏍️ | سباق الدراجات | [kinggame.dpdns.org/#/play/moto](https://kinggame.dpdns.org/#/play/moto) |
-| ⛏️ | Minecraft | [kinggame.dpdns.org/#/play/minecraft](https://kinggame.dpdns.org/#/play/minecraft) |
-| 🟩 | كينغ كرافت | [kinggame.dpdns.org/#/play/kingcraft](https://kinggame.dpdns.org/#/play/kingcraft) |
-| 🌾 | المزرعة | [kinggame.dpdns.org/#/play/farm](https://kinggame.dpdns.org/#/play/farm) |
-| ⚔️ | الأرينا | [kinggame.dpdns.org/#/play/arena](https://kinggame.dpdns.org/#/play/arena) |
-| ⭐ | النجوم | [kinggame.dpdns.org/#/play/star](https://kinggame.dpdns.org/#/play/star) |
-| 🍽️ | مطعم الشيف الملكي | [kinggame.dpdns.org/#/play/restaurant](https://kinggame.dpdns.org/#/play/restaurant) |
-| 🐍 | ثعبان الساحة | [kinggame.dpdns.org/#/play/snake](https://kinggame.dpdns.org/#/play/snake) |
-| 🚩 | تخمين الأعلام | [kinggame.dpdns.org/#/play/flag](https://kinggame.dpdns.org/#/play/flag) |
-| 🏰 | كينغ تيريتوري | [kinggame.dpdns.org/#/play/paper2](https://kinggame.dpdns.org/#/play/paper2) |
-| 🧩 | بلوك بلاست | [kinggame.dpdns.org/#/play/blockblast](https://kinggame.dpdns.org/#/play/blockblast) |
-| 🏨 | فندق الملك | [kinggame.dpdns.org/#/play/hotel](https://kinggame.dpdns.org/#/play/hotel) |
-| ⚽ | ركلات الجزاء الملكية | [kinggame.dpdns.org/#/play/penalty](https://kinggame.dpdns.org/#/play/penalty) |
-| 🟨 | الحكم الملك | [kinggame.dpdns.org/#/play/referee](https://kinggame.dpdns.org/#/play/referee) |
-
-## 🧱 التقنيات
+## كيف بُني
 
 | الطبقة | التقنية |
 |---|---|
-| الواجهة | React 18 + React Router 6 (HashRouter) |
+| الواجهة | React 18 وReact Router 6 (HashRouter) وTailwind CSS 3.4 |
 | البناء | Vite 5 |
-| التنسيق | Tailwind CSS 3.4 |
-| 3D | Three.js (`src/game/*`، يُحمَّل عند فتح اللعبة فقط) |
-| الحسابات وقاعدة البيانات | Supabase (Auth + Postgres) |
-| الخادم | دوال Vercel Serverless في `/api` |
-| الاستضافة | Cloudflare Workers على `kinggame.dpdns.org`، والـ API على Vercel |
+| الألعاب ثلاثية الأبعاد | Three.js، وGodot للعبتي فندق الملك والحكم الملك |
+| الحسابات والبيانات | Supabase (Auth وPostgres) |
+| الخادم | دوال Vercel في <code dir="ltr">/api</code> |
+| الاستضافة | Cloudflare Workers، ونسخة احتياطية على GitHub Pages |
 
-```
-المتصفح ──► kinggame.dpdns.org (Cloudflare Worker)
-               ├── الواجهة: dist/ (أصول ثابتة + SPA fallback)
-               └── /api/* ──► Vercel Serverless ──► Supabase (Auth + Postgres)
+</div>
+
+```mermaid
+flowchart LR
+  A[Browser] --> B[Cloudflare Worker<br/>kinggame.dpdns.org]
+  B --> C[dist/<br/>site and games]
+  B --> D[Guide pages<br/>/game, /guides]
+  B -->|/api/*| E[Vercel functions]
+  E --> F[(Supabase)]
 ```
 
-## 🚀 التشغيل محليًا
+<div dir="rtl">
+
+## التشغيل محليًا
+
+</div>
 
 ```bash
 npm ci
-cp .env.example .env.local   # ثم عبّئ القيم
+cp .env.example .env.local   # fill in the values
 npm run dev                  # http://localhost:5173
 ```
 
+<div dir="rtl">
+
 | الأمر | الوظيفة |
 |---|---|
-| `npm run dev` | خادم التطوير |
-| `npm run build` | بناء الإنتاج إلى `dist/` |
-| `npm run lint` | ESLint (المتغيرات غير المعرّفة وأخطاء الـ hooks) |
-| `npm test` | اختبارات الـ API (`tests/`) |
+| `npm run dev` | تشغيل الموقع محليًا |
+| `npm run build` | بناء الموقع إلى <code dir="ltr">dist/</code> |
+| `npm run dev:kingcraft` | تشغيل King Craft وحدها |
+| `npm run build:kingcraft` | بناء King Craft من `games/kingcraft` |
+| `npm test` | تشغيل الاختبارات |
+| `npm run lint` | فحص الكود بـ ESLint |
 | `npm run deploy` | نشر يدوي إلى Cloudflare Workers |
 
-## ⚙️ الإعداد والنشر
+الدفع إلى `main` ينشر الموقع تلقائيًا.
+
+## الإعداد والنشر
 
 <details>
 <summary><b>1. Supabase: قاعدة البيانات وتسجيل الدخول</b></summary>
 
 1. أنشئ مشروع Supabase ونفّذ بالترتيب في SQL editor:
-   `supabase/migrations/0001_king_init.sql` ثم `supabase/migrations/0002_security.sql`.
-2. **Authentication → URL Configuration:** اجعل **Site URL** = `https://kinggame.dpdns.org`، وأضف `https://kinggame.dpdns.org/**` إلى **Redirect URLs**.
+   `0001_king_init.sql` ثم `0002_security.sql` ثم `0003_roles_admin.sql` من مجلد `supabase/migrations`.
+2. **Authentication → URL Configuration:** اجعل **Site URL** = `https://kinggame.dpdns.org`، وأضف <code dir="ltr">https://kinggame.dpdns.org/**</code> إلى **Redirect URLs**.
 3. **Email:** فعّل المزوّد. إن فعّلت «Confirm email» فسيرى المستخدم رسالة «افتح رابط التأكيد ثم سجّل الدخول» بعد التسجيل.
-4. **استعادة كلمة المرور:** زر «نسيت كلمة المرور؟» يرسل رابطًا يعيد المستخدم إلى `<موقعك>/?recovery=1` ثم إلى `/#/reset-password`.
-5. **Google وGitHub:** يعيدان المستخدم إلى `<موقعك>/?signin=1` ثم إلى `/#/profile`. فعّل المزوّدَين في **Authentication → Providers** والصق Client ID وClient Secret من:
+4. **استعادة كلمة المرور:** زر «نسيت كلمة المرور؟» يرسل رابطًا يعيد المستخدم إلى `<موقعك>/?recovery=1` ثم إلى <code dir="ltr">/#/reset-password</code>.
+5. **Google وGitHub:** يعيدان المستخدم إلى `<موقعك>/?signin=1` ثم إلى <code dir="ltr">/#/profile</code>. فعّل المزوّدَين في **Authentication → Providers** والصق Client ID وClient Secret من:
    - Google Cloud Console → Google Auth Platform → Clients (Web application). انشر التطبيق من **Audience** ليستطيع كل الزوار الدخول، لا مستخدمو الاختبار فقط.
    - GitHub → Settings → Developer settings → OAuth Apps.
 
@@ -123,7 +128,7 @@ npm run dev                  # http://localhost:5173
 
 > ⚠️ لا تضع مفاتيح الخادم (`SERVICE_ROLE`، `JWT_SECRET`) في متغيرات تبدأ بـ `VITE_`.
 
-> Vercel Hobby يسمح بـ 12 دالة كحد أقصى؛ لذلك دُمجت المسارات القديمة (`badge`/`session`/`gate`/`files`) في `api/app/[id]/[...slug].js` (9 دوال حاليًا).
+> Vercel Hobby يسمح بـ 12 دالة كحد أقصى؛ لذلك دُمجت المسارات القديمة (`badge`/`session`/`gate`/`files`) في `api/app/[id]/[...slug].js` (12 دالة حاليًا، أي عند الحد تمامًا).
 
 </details>
 
@@ -132,7 +137,7 @@ npm run dev                  # http://localhost:5173
 
 - `wrangler.toml` يخدم مجلد `dist` عبر `[assets]` مع fallback للـ SPA.
 - أضف في Build variables: `VITE_SUPABASE_URL`، `VITE_SUPABASE_ANON_KEY`، ثم أعد البناء.
-- طلبات `/api/*` يمرّرها الـ Worker (`worker/index.js`) إلى `API_ORIGIN` في `wrangler.toml`، فلا حاجة لـ `VITE_API_BASE`.
+- طلبات <code dir="ltr">/api/*</code> يمرّرها الـ Worker (`worker/index.js`) إلى `API_ORIGIN` في `wrangler.toml`، فلا حاجة لـ `VITE_API_BASE`.
 - **`PROXY_KEY`:** ضع القيمة السرية نفسها في Vercel وفي Cloudflare (Secret) ليُحسب حدّ الطلبات لكل لاعب لا لعنوان Cloudflare.
 
 </details>
@@ -144,43 +149,46 @@ npm run dev                  # http://localhost:5173
 
 </details>
 
-## 🧩 King SDK: ألعاب المطوّرين
+## King SDK: ألعاب المطوّرين
 
-يرفع المطوّر ملف HTML أو رابط https من صفحة [`/dev`](https://kinggame.dpdns.org/#/dev)، وتُشغَّل اللعبة داخل iframe معزول (ملف: بلا `allow-same-origin`؛ رابط: بأصله فقط، وأي رابط على نطاق الموقع نفسه يُعزل أيضًا).
+يرفع المطوّر ملف HTML أو رابط https من صفحة [<code dir="ltr">/dev</code>](https://kinggame.dpdns.org/#/dev)، وتُشغَّل اللعبة داخل iframe معزول (ملف: بلا `allow-same-origin`؛ رابط: بأصله فقط، وأي رابط على نطاق الموقع نفسه يُعزل أيضًا).
 عبر `KingGame.score / gameOver / save / load` تُحفظ النتيجة الفضلى والتقدّم في حساب اللاعب. ملفات HTML المرفوعة تُخدَّم كـ `text/plain` فلا تُعرَض أبدًا على نطاق الموقع.
 
-> **حدّ معروف:** لوحة الصدارة العامة (`/api/scores`) خاصة بالألعاب الخمس المدمجة؛ نتائج ألعاب المطوّرين تُحفظ في حسابات لاعبيها ولا تظهر في اللوحة العامة.
+> **حدّ معروف:** لوحة الصدارة العامة (<code dir="ltr">/api/scores</code>) خاصة بألعاب الموقع نفسه؛ نتائج ألعاب المطوّرين تُحفظ في حسابات لاعبيها ولا تظهر في اللوحة العامة.
 
-## 🛡️ الأمان
+## الأمان
 
 - التحقق من JWT يفشل مغلقًا؛ لا يُقبل توكن غير موثّق.
-- بيانات `/api/app/*` معزولة لكل مستخدم أو جهاز؛ الكتابة في المشترك تتطلب تسجيل دخول، والتعديل للمنشئ أو الأدمن فقط.
+- بيانات <code dir="ltr">/api/app/*</code> معزولة لكل مستخدم أو جهاز؛ الكتابة في المشترك تتطلب تسجيل دخول، والتعديل للمنشئ أو الأدمن فقط.
 - رفع الملفات: تسجيل دخول، 4MB، صور وصوت فقط بفحص المحتوى.
 - النتائج: لا تُقبل إلا بتوكن جلسة لعب موقّع، مع مدة يقيسها الخادم وحدود معقولية وrate limit.
 - الأدوار محمية في قاعدة البيانات بـ trigger، ولا يكتب المتصفح مباشرة في `game_results`.
 
-## 🗂️ هيكل المشروع
+## هيكل المشروع
 
-```
-api/            دوال Vercel (scores, leaderboard, profile, games-play, app/[id]/*)
-worker/         Cloudflare Worker (الأصول الثابتة + تمرير /api)
-supabase/       migrations
-src/pages       الصفحات والألعاب
-src/game        محركات الألعاب (Three.js)
-src/components  مكوّنات مشتركة
-src/lib         طبقة الـ SDK (auth, db, storage, ...)
-src/i18n        نصوص العربية والألمانية والإنجليزية
-tests/          اختبارات الـ API
-```
+| المجلد | ما فيه |
+|---|---|
+| `src/pages` | صفحات الموقع والألعاب |
+| `src/game` | محركات ألعاب Three.js |
+| `src/i18n` | نصوص اللغات الثلاث وشروحات الألعاب |
+| `src/components` | المكوّنات المشتركة |
+| `src/lib` | الحسابات والتخزين والاتصال بالخادم |
+| `games/kingcraft` | كود لعبة King Craft |
+| `public/games` | الألعاب الجاهزة وأغلفتها |
+| `public/guides` | صور الشروحات |
+| `api` | دوال Vercel |
+| `worker` | Cloudflare Worker: الصفحات وتمرير <code dir="ltr">/api</code> |
+| `supabase` | ملفات قاعدة البيانات |
+| `tests` | الاختبارات |
 
 ## الرخصة
 
 © 2026 MOT1209 — **كل الحقوق محفوظة** (All Rights Reserved) · النص الكامل بثلاث لغات (العربية · English · Deutsch) في ملف [LICENSE](LICENSE): لا يُنسخ هذا المشروع أو يُعدَّل أو يُوزَّع دون إذن كتابي مسبق.
 
----
+</div>
 
 <div align="center">
 
-**[kinggame.dpdns.org](https://kinggame.dpdns.org)** · صُنع بواسطة راشد · Alking.ai
+صُنع بواسطة راشد · Alking.ai
 
 </div>
