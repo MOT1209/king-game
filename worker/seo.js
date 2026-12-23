@@ -73,7 +73,7 @@ export function gamePage(html, m) {
 }
 
 export function sitemap() {
-  const urls = [SITE + '/', SITE + '/about', SITE + '/privacy', ...GAME_CATALOG.filter((g) => g.id !== 'minecraft').map((g) => `${SITE}/game/${g.id}`)]
+  const urls = [SITE + '/', SITE + '/guides', SITE + '/about', SITE + '/privacy', ...GAME_CATALOG.filter((g) => g.id !== 'minecraft').map((g) => `${SITE}/game/${g.id}`)]
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
     .map((u) => `  <url><loc>${u}</loc></url>`)
     .join('\n')}\n</urlset>\n`

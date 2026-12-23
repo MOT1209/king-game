@@ -19,6 +19,7 @@ a:focus-visible{outline:3px solid #4fe3f5;outline-offset:3px;border-radius:6px}
 .skip{position:absolute;inset-inline-start:-999px}.skip:focus{inset-inline-start:12px;top:12px;background:#000;padding:8px 14px}
 .wrap{max-width:720px;margin:0 auto;padding:0 20px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:16px}
+.top nav{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px}
 .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700}
 h1,h2{font-family:Amiri,Tajawal,serif;color:#fff;line-height:1.4;text-wrap:balance}
 h1{font-size:clamp(30px,6vw,44px);margin:20px 0 12px}
@@ -62,11 +63,11 @@ ${head}
 </head>
 <body>
 <a class="skip" href="#main">${T.skip}</a>
-<header class="wrap top"><a class="brand" href="/"><img src="/logo.svg" width="34" height="34" alt="" />King Game</a><a href="/">${T.allGames}</a></header>
+<header class="wrap top"><a class="brand" href="/"><img src="/logo.svg" width="34" height="34" alt="" />King Game</a><nav><a href="/guides">${T.guides}</a><a href="/">${T.allGames}</a></nav></header>
 <main id="main" class="wrap">
 ${body}
 </main>
-<footer class="wrap"><nav><a href="/">${T.home}</a><a href="/about">${T.about}</a><a href="/privacy">${T.privacy}</a></nav></footer>
+<footer class="wrap"><nav><a href="/">${T.home}</a><a href="/guides">${T.guides}</a><a href="/about">${T.about}</a><a href="/privacy">${T.privacy}</a></nav></footer>
 </body>
 </html>`
 }
@@ -89,6 +90,8 @@ function block(b) {
 }
 
 export const hasGuide = (id) => Object.hasOwn(GUIDES, id)
+const guideIds = GAME_CATALOG.map((g) => g.id).filter(hasGuide)
+const nameOf = (id) => GAME_CATALOG.find((g) => g.id === id).title[LANG]
 
 /** The guide of one game; `m` is gameMeta(id). */
 export function guidePage(id, m) {
@@ -108,7 +111,19 @@ export function guidePage(id, m) {
       `<h2>${esc(g.faqTitle)}</h2>`,
       ...g.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`),
       cta,
+      `<h2>${T.more}</h2><ul>${guideIds.filter((x) => x !== id).map((x) => `<li><a href="/game/${x}">${esc(nameOf(x))}</a></li>`).join('')}</ul>`,
     ].join('\n'),
+  })
+}
+
+function guidesPage() {
+  return layout({
+    title: `${T.guidesTitle} — King Game`,
+    description: T.guidesLead,
+    path: '/guides',
+    body: `<h1>${T.guidesTitle}</h1>
+<p class="lead">${T.guidesLead}</p>
+${guideIds.map((id) => `<h2><a href="/game/${id}">${esc(nameOf(id))}</a></h2><p>${esc(GUIDES[id][LANG].lead)}</p>`).join('\n')}`,
   })
 }
 
@@ -142,4 +157,4 @@ ${section('terms', 4)}
 }
 
 /** Fixed pages by path. Keep in step with run_worker_first in wrangler.toml. */
-export const STATIC_PAGES = { '/about': aboutPage, '/privacy': privacyPage }
+export const STATIC_PAGES = { '/guides': guidesPage, '/about': aboutPage, '/privacy': privacyPage }
