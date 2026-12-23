@@ -316,7 +316,7 @@ export const GUIDES_EN = {
       ] },
       { h: 'Your first day', blocks: [
         { p: 'A full day lasts ten minutes: five of daylight and five of night. These steps will get you ready before sunset:' },
-        { img: '/guides/kingcraft-beach.webp', alt: 'Sandy beach with an animal by the water at sunrise', cap: 'Starting on a beach. The hearts are your health, and next to them is your food.' },
+        { img: '/guides/kingcraft-beach.webp', alt: 'Sandy beach with an animal by the water at sunrise', cap: 'Starting on a beach. The red bar is your health and the yellow one is your food.' },
         { ul: [
           'Break two or three logs from the nearest tree by hand.',
           'Open your bag, turn the logs into planks, then make a crafting table and sticks.',

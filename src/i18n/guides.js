@@ -1,5 +1,6 @@
 import { GUIDES_DE } from './guides.de.js'
 import { GUIDES_EN } from './guides.en.js'
+import { GUIDES_MORE } from './guides.more.js'
 
 /**
  * Long-form game guides, served as plain HTML at /game/<id> by worker/pages.js.
@@ -354,7 +355,7 @@ export const GUIDES = {
         ] },
         { h: 'خطة أول يوم', blocks: [
           { p: 'اليوم الكامل عشر دقائق: خمس للنهار وخمس لليل. هذه خطوات تكفيك قبل الغروب:' },
-          { img: '/guides/kingcraft-beach.webp', alt: 'شاطئ رملي وحيوان قرب الماء عند شروق الشمس، وشريط الأدوات أسفل الشاشة', cap: 'بداية على الشاطئ. القلوب صحتك، والشريط بجانبها هو الطعام.' },
+          { img: '/guides/kingcraft-beach.webp', alt: 'شاطئ رملي وحيوان قرب الماء عند شروق الشمس، وشريط الأدوات أسفل الشاشة', cap: 'بداية على الشاطئ. الشريط الأحمر صحتك، والأصفر هو الطعام.' },
           { ul: [
             'اقطع جذعين أو ثلاثة من أقرب شجرة، باليد.',
             'افتح الحقيبة وحوّل الجذوع إلى ألواح، ثم اصنع طاولة صناعة وعصيًا.',
@@ -492,6 +493,7 @@ export const GUIDES = {
 
 for (const [id, g] of Object.entries(GUIDES_DE)) GUIDES[id].de = g
 for (const [id, g] of Object.entries(GUIDES_EN)) GUIDES[id].en = g
+Object.assign(GUIDES, GUIDES_MORE)
 
 /** Public address on the contact page. */
 export const CONTACT_EMAIL = 'zwnt45602@gmail.com'

@@ -316,7 +316,7 @@ export const GUIDES_DE = {
       ] },
       { h: 'Plan für den ersten Tag', blocks: [
         { p: 'Ein ganzer Tag dauert zehn Minuten: fünf Minuten hell, fünf Minuten dunkel. Das schaffst du vor dem Abend:' },
-        { img: '/guides/kingcraft-beach.webp', alt: 'Sandstrand mit einem Tier am Wasser bei Sonnenaufgang', cap: 'Start am Strand. Die Herzen sind dein Leben, daneben siehst du dein Essen.' },
+        { img: '/guides/kingcraft-beach.webp', alt: 'Sandstrand mit einem Tier am Wasser bei Sonnenaufgang', cap: 'Start am Strand. Der rote Balken ist dein Leben, der gelbe dein Essen.' },
         { ul: [
           'Baue mit der Hand zwei oder drei Stämme vom nächsten Baum ab.',
           'Öffne die Tasche, mach Bretter daraus und baue eine Werkbank und Stöcke.',

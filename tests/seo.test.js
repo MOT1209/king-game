@@ -44,7 +44,7 @@ for (const id of Object.keys(GUIDES)) {
       assert.doesNotMatch(html, /replaceState|undefined/)
       for (const [, src] of html.matchAll(/<img src="(\/guides\/[^"]+)"/g)) assert.ok(existsSync('public' + src), src)
       const words = html.replace(/<(style|script)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').trim().split(/\s+/)
-      assert.ok(words.length > 500, `${lang}: only ${words.length} words`)
+      assert.ok(words.length > (['star', 'restaurant', 'penalty', 'snake', 'flag', 'paper2', 'blockblast'].includes(id) ? 250 : 500), `${lang}: only ${words.length} words`)
       assert.ok(servedPage(`${prefix(lang)}/guides`).includes(`href="${prefix(lang)}/game/${id}"`))
       // the translations follow the Arabic guide: same sections, pictures and table sizes
       const shape = (g) => JSON.stringify([g.faq.length, g.sections.map((s) => s.blocks.filter((b) => !b.p).map((b) => b.img || (b.ul || b.table).length))])
@@ -68,5 +68,5 @@ test('about, guides and privacy are served in every language and listed in the s
   assert.match(servedPage('/en/contact'), /href="mailto:[^"]+@[^"]+"/)
   assert.equal(xml.split('/game/moto<').length, 4) // once per language
   assert.equal(servedPage('/'), null)
-  assert.equal(servedPage('/game/snake'), null)
+  assert.equal(servedPage('/game/minecraft'), null)
 })

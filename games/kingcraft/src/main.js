@@ -114,7 +114,8 @@ const st = 16,
   Pf = 0.3,
   If = 0.9,
   Df = 0.2,
-  Nf = 0.1,
+  // Longest physics step. Bigger steps cut the jump short of one block on slow phones.
+  Nf = 1 / 60,
   Uf = 3.2,
   Of = 7,
   w = {
@@ -5943,6 +5944,7 @@ class HeldView {
   heldKey = "";
   swing = 0;
   bob = 0;
+  walk = 0;
   setItem(stack) {
     const key = stack?.item ?? "";
     if (key === this.heldKey) return;
@@ -5973,10 +5975,14 @@ class HeldView {
   }
   update(dt, { swinging, speed, light }) {
     // Swing: a quick down-and-back arc; repeats while the action is held.
-    ((this.swing = swinging || this.swing > 0 ? (this.swing + dt * 4) % 1 : 0),
-      (this.bob += dt * Math.min(speed, 6) * 1.6));
+    // It finishes the arc and then rests at 0.
+    const next = swinging || this.swing > 0 ? this.swing + dt * 4 : 0;
+    ((this.swing = next < 1 ? next : swinging ? next % 1 : 0),
+      (this.bob += dt * Math.min(speed, 6) * 1.6),
+      // Eased, so the hand does not snap when a jump starts or ends.
+      (this.walk += (Math.min(speed / 4.3, 1) - this.walk) * (1 - Math.exp(-dt * 10))));
     const sw = Math.sin(this.swing * Math.PI),
-      walk = Math.min(speed / 4.3, 1),
+      walk = this.walk,
       bx = Math.sin(this.bob) * 0.012 * walk,
       by2 = -Math.abs(Math.cos(this.bob)) * 0.016 * walk;
     // On phones the hotbar sits low over the hand, so lift it a little.
@@ -6079,40 +6085,29 @@ function Ry(i, t) {
     }
   return e;
 }
-// Sky dome with a top-to-horizon gradient, a warm glow around the sun at
-// dawn and dusk, and square pixel-art sun and moon that follow the day cycle.
-function skyPixelTexture(rows, palette) {
-  const c = document.createElement("canvas");
-  ((c.width = rows[0].length), (c.height = rows.length));
-  const g = c.getContext("2d");
-  rows.forEach((row, y) =>
-    [...row].forEach((ch, x) => {
-      ch !== "." && ((g.fillStyle = palette[ch]), g.fillRect(x, y, 1, 1));
-    }),
-  );
+// Round sun with a soft halo, and a crescent moon.
+function skyDiscTexture(core, halo, crescent) {
+  const N = 128,
+    c = document.createElement("canvas");
+  ((c.width = N), (c.height = N));
+  const g = c.getContext("2d"),
+    glow = g.createRadialGradient(N / 2, N / 2, N * 0.2, N / 2, N / 2, N / 2);
+  (glow.addColorStop(0, halo + "aa"), glow.addColorStop(1, halo + "00"));
+  const disc = document.createElement("canvas");
+  ((disc.width = N), (disc.height = N));
+  const d = disc.getContext("2d");
+  (d.beginPath(), d.arc(N / 2, N / 2, N * 0.27, 0, Math.PI * 2), (d.fillStyle = core), d.fill());
+  if (crescent)
+    ((d.globalCompositeOperation = "destination-out"),
+      d.beginPath(),
+      d.arc(N * 0.6, N * 0.42, N * 0.23, 0, Math.PI * 2),
+      d.fill());
+  ((g.fillStyle = glow), g.fillRect(0, 0, N, N), g.drawImage(disc, 0, 0));
   const t = new ic(c);
-  return ((t.magFilter = we), (t.minFilter = we), (t.colorSpace = on), t);
+  return ((t.colorSpace = on), t);
 }
-const SUN_ROWS = [
-    "oooooooo",
-    "oyyyyyyo",
-    "oywwwwyo",
-    "oywwwwyo",
-    "oywwwwyo",
-    "oywwwwyo",
-    "oyyyyyyo",
-    "oooooooo",
-  ],
-  MOON_ROWS = [
-    "gggggggg",
-    "gmmmmdmg",
-    "gmdmmmmg",
-    "gmmmmmmg",
-    "gmmmdmmg",
-    "gdmmmmmg",
-    "gmmmmmdg",
-    "gggggggg",
-  ];
+// Sky dome with a top-to-horizon gradient, a warm glow around the sun at
+// dawn and dusk, and a sun and moon that follow the day cycle.
 class SkyDome {
   constructor(scene) {
     ((this.material = new Sn({
@@ -6151,10 +6146,10 @@ void main(){
       return ((m.renderOrder = -9), (m.frustumCulled = !1), m);
     };
     ((this.sun = quad(
-      skyPixelTexture(SUN_ROWS, { o: "#f2b632", y: "#ffd94a", w: "#fff6c4" }),
+      skyDiscTexture("#fff3c9", "#ffc95a", !1),
     )),
       (this.moon = quad(
-        skyPixelTexture(MOON_ROWS, { g: "#b9bcc4", m: "#e4e6ea", d: "#a3a7b0" }),
+        skyDiscTexture("#eef4f6", "#9fc6d6", !0),
       )),
       scene.add(this.dome, this.sun, this.moon));
   }
@@ -6172,8 +6167,8 @@ void main(){
       // Glow only while the sun is near the horizon.
       (u.uGlow.value = Math.max(0, 1 - Math.abs(dir.y) * 3.2) * 0.85));
     for (const [m, d, size] of [
-      [this.sun, dir, 0.16],
-      [this.moon, dir.clone().multiplyScalar(-1), 0.11],
+      [this.sun, dir, 0.3],
+      [this.moon, dir.clone().multiplyScalar(-1), 0.24],
     ])
       (m.position.copy(camera.position).addScaledVector(d, r),
         m.scale.setScalar(r * size),
@@ -8353,6 +8348,7 @@ function pollGamepad(i, h, now, enabled, canFly, pause) {
 function _b() {
   return {
     held: new Set(),
+    jumpAt: null,
     locked: !1,
     flying: !1,
     sprintLatched: !1,
@@ -8376,6 +8372,18 @@ function ph(i, t, e) {
 function mh(i) {
   return Math.max(-1, Math.min(1, i));
 }
+// A jump press counts for at least one frame and for 150 ms, so a quick tap
+// between two slow frames, or just before landing, is not lost.
+function pressJump(i) {
+  i.jumpAt = performance.now();
+  i.jumpSeen = !1;
+}
+function wantsJump(i) {
+  const fresh =
+    i.jumpAt !== null && (!i.jumpSeen || performance.now() - i.jumpAt < 150);
+  ((i.jumpSeen = !0), fresh || (i.jumpAt = null));
+  return fresh || i.held.has("Space");
+}
 function vb(i) {
   const t = mh(
       ph(i, ["KeyW", "ArrowUp"], ["KeyS", "ArrowDown"]) + i.analogForward,
@@ -8386,7 +8394,7 @@ function vb(i) {
   return {
     forward: t,
     strafe: e,
-    jump: i.held.has("Space"),
+    jump: wantsJump(i),
     sneak: i.held.has("ShiftLeft") || i.held.has("ShiftRight"),
     sprint: t > 0 && i.sprintLatched,
     fly: i.flying,
@@ -8403,6 +8411,7 @@ function xb(i) {
 }
 function Fl(i) {
   (i.held.clear(),
+    (i.jumpAt = null),
     (i.sprintLatched = !1),
     (i.attack = !1),
     (i.usePresses = 0),
@@ -8449,6 +8458,7 @@ function qd(i, t, e, n, s, r, o) {
                 !n &&
                 (s - i.lastForwardTapMs <= pb && (i.sprintLatched = !0),
                 (i.lastForwardTapMs = s)),
+              t === "Space" && !n && pressJump(i),
               i.held.add(t))
             : (i.held.delete(t), t === "KeyW" && (i.sprintLatched = !1)),
           !0)
@@ -9441,10 +9451,10 @@ const Yb = 0.006,
 .bw-stick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:${ls * 2}px;height:${ls * 2}px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.3);pointer-events:auto}
 .bw-knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(255,255,255,.45)}
 .bw-pad{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:60px 68px;grid-template-rows:60px 68px;grid-template-areas:"a b" "s j";gap:8px;pointer-events:none;direction:ltr}
-.bw-tbtn{width:56px;height:56px;border-radius:4px;border:2px solid rgba(255,255,255,.55);box-shadow:inset 0 -3px 0 rgba(0,0,0,.35);background:rgba(0,0,0,.32);color:#eef;font:600 12px/1 var(--ui-font);pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;text-align:center;-webkit-tap-highlight-color:transparent}
+.bw-tbtn{width:56px;height:56px;border-radius:18px;border:1px solid rgba(255,255,255,.3);background:rgba(7,34,43,.55);color:#eef;font:600 12px/1 var(--ui-font);pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;text-align:center;-webkit-tap-highlight-color:transparent}
 .bw-tbtn:active{background:rgba(255,255,255,.28)}
 .bw-tbtn.ico{background-repeat:no-repeat;background-position:center;background-size:36px 36px;image-rendering:pixelated}
-.bw-tbtn.on{background-color:rgba(90,170,90,.6);border-color:#bff5b0}
+.bw-tbtn.on{background-color:rgba(245,179,43,.6);border-color:#f5b32b}
 .bw-tbtn.off{visibility:hidden}
 .bw-pad .bw-tbtn{width:100%;height:100%}
 .bw-pad .sprint,.bw-pad .fly{grid-area:a}
@@ -9662,7 +9672,7 @@ function xh(i, t, e, n) {
       void 0,
       "sneak",
     )),
-    b(c, et("game.touch_jump"), E, N, "jump"),
+    b(c, et("game.touch_jump"), () => (pressJump(t), E()), N, "jump"),
     {
       root: s,
       setVisible(v) {
@@ -10160,6 +10170,50 @@ const yh = "bw-ui-styles",
 .bw-window .bw-slot img{left:2px;top:2px;width:24px;height:24px}
 .bw-row{gap:10px}
 }
+/* King Craft look: deep teal surfaces, gold accents, rounded shapes. */
+.bw-crosshair{width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:2px solid #fff;border-radius:50%;background:none;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.bw-progress>i{background:#f5b32b}
+.bw-vitals{align-items:flex-end;margin-bottom:4px}
+.bw-vcol{gap:4px}
+.bw-icons{position:relative;height:10px;margin:0 0 0 18px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.bw-vcol.right .bw-icons{margin:0 18px 0 0}
+.bw-icons::before{content:"";position:absolute;left:-18px;top:-1px;width:12px;height:12px;border-radius:4px;transform:rotate(45deg)}
+.bw-vcol.right .bw-icons::before{left:auto;right:-18px}
+.bw-icons.food::before{border-radius:50%}
+.bw-icons.armor::before{border-radius:2px 2px 6px 6px;transform:none}
+.bw-icons.air::before{border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+.bw-icon{width:16px;height:10px;filter:none}
+.bw-vcol:not(.right) .bw-icon:first-child,.bw-vcol.right .bw-icon:last-child{border-radius:5px 0 0 5px}
+.bw-vcol:not(.right) .bw-icon:last-child,.bw-vcol.right .bw-icon:first-child{border-radius:0 5px 5px 0}
+.bw-icons.low .bw-icon:nth-child(n){animation:bw-pulse .7s ease-in-out infinite alternate}
+.bw-icons.hurt .bw-icon{filter:brightness(1.6)}
+@keyframes bw-pulse{to{opacity:.45}}
+.bw-itemname{text-shadow:0 1px 3px #000}
+.bw-hotbar{gap:5px;padding:6px;background:rgba(7,34,43,.72);border:0;border-radius:16px;box-shadow:none}
+.bw-hotbar .bw-slot{border:2px solid transparent;border-radius:11px;background:rgba(255,255,255,.1)}
+.bw-hotbar .bw-slot.sel{border:2px solid #f5b32b;outline:0;background:rgba(245,179,43,.24)}
+.bw-hotbar .bw-slot.sel img{left:4px;top:4px}
+.bw-hotbar .bw-slot .n{font-family:inherit}
+.bw-slot .d{border-radius:2px;overflow:hidden}
+.bw-toast{background:rgba(7,34,43,.9);border-radius:12px}
+.bw-inv{background:#0b2f3a;color:#dbe7ea;border:0;border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.45);padding:16px 18px}
+.bw-inv h2,.bw-inv-label{color:#dbe7ea}
+.bw-inv .bw-grid{gap:4px}
+.bw-inv .bw-slot{border:2px solid transparent;border-radius:9px;background:#174553}
+.bw-inv .bw-slot:hover{background:#22606f;border-color:#f5b32b}
+.bw-inv .bw-slot .n{font-family:inherit;text-shadow:0 1px 2px #000}
+.bw-inv-close{border:0;border-radius:50%;background:#174553;box-shadow:none}
+.bw-inv-figure{background:#07222b;border:0;border-radius:14px}
+.bw-tip{background:#07222b;border:1px solid #f5b32b;outline:0;border-radius:8px;text-shadow:none}
+.bw-menu h1{text-shadow:none;color:#f5b32b}
+.bw-logo{width:min(400px,82%);margin:0 auto 10px;image-rendering:auto;filter:drop-shadow(0 6px 18px rgba(0,0,0,.45))}
+.bw-title{background:linear-gradient(90deg,rgba(7,34,43,.25),rgba(7,34,43,.72) 50%,rgba(7,34,43,.25))}
+.bw-create-seed{background:#07222b;border:2px solid #2a6170;border-radius:12px}
+.bw-create-seed:focus{border-color:#f5b32b}
+.bw-world-row{background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px}
+.bw-world-info em{color:#4fe3f5}
+.bw-death h1{text-shadow:0 3px 14px rgba(0,0,0,.6);color:#fff}
+@media (max-height:500px){.bw-logo{width:min(230px,60%);margin-bottom:2px}.bw-inv{padding:9px 12px;border-radius:16px}.bw-inv .bw-grid{gap:2px}}
 `;
 function Cs() {
   if (document.getElementById(yh)) return;
@@ -10189,32 +10243,13 @@ function zl(i, t, e) {
 function Hl(i) {
   return i ? `${i.item}:${i.count}:${i.durability ?? ""}` : "-";
 }
-// HUD pixel icons (original 9x9 pixel art). Each grid row is 9 chars;
+// Pixel icons of the touch buttons. Each grid row is 9 chars;
 // "." is transparent, other chars index the palette.
 const HUD_PALETTE = {
   K: "#1b1414", R: "#e0262b", D: "#8f1015", W: "#ffffff", E: "#3a3232",
   M: "#c4622d", N: "#7d3a17", H: "#f2a46a", O: "#e8e2cf", A: "#c9cdd2",
   G: "#868c94", B: "#3f8fe0", L: "#b9dcff", S: "#8b8b8b",
 };
-const HUD_ICONS = {
-  heart: [".KK...KK.", "KRRK.KRRK", "KRWRKRRRK", "KRRRRRRRK", "KRRRRRRDK", ".KRRRRDK.", "..KRRDK..", "...KDK...", "....K...."],
-  food: ["....KKK..", "...KMMMK.", "..KMHMMNK", "..KMMMMNK", "..KMMMNNK", ".KKKMNNK.", "KOK.KKK..", "KOOK.....", ".KK......"],
-  armor: ["KK.....KK", "KAK...KAK", "KAAKKKAAK", ".KAAAAAK.", ".KAWAAAK.", ".KAAAAAK.", ".KAAAAGK.", ".KAAAAGK.", ".KKKKKKK."],
-  air: ["..KKKKK..", ".KBBBBBK.", "KBLLBBBBK", "KBLBBBBBK", "KBBBBBBBK", "KBBBBBBBK", "KBBBBBBBK", ".KBBBBBK.", "..KKKKK.."],
-};
-// Empty variant: keep the outline, fill the inside with a dark grey.
-function hudVariant(grid, mode) {
-  return grid.map((row) =>
-    [...row]
-      .map((c, x) => {
-        if (c === "." || c === "K") return c;
-        if (mode === "full") return c;
-        if (mode === "half" && x <= 4) return c;
-        return "E";
-      })
-      .join(""),
-  );
-}
 function hudIconUrl(grid) {
   const c = document.createElement("canvas");
   c.width = 9;
@@ -10269,12 +10304,20 @@ function playerFigure() {
   return (figureUrl = c.toDataURL());
 }
 let hudIconCss = null;
+// Health, food, armour and air: ten segments each that read as one bar.
+const HUD_BARS = { heart: "#e0426a", food: "#f5b32b", armor: "#9db4bb", air: "#4fe3f5" };
 function hudIconStyles() {
   if (hudIconCss) return hudIconCss;
-  const out = [];
-  for (const [name, grid] of Object.entries(HUD_ICONS))
-    for (const mode of ["full", "half", "empty"])
-      out.push(`.bw-icon.${name}.${mode}{background-image:${hudIconUrl(hudVariant(grid, mode))}}`);
+  const empty = "rgba(4,20,26,.72)",
+    out = [];
+  for (const [name, color] of Object.entries(HUD_BARS))
+    out.push(
+      `.bw-icon.${name}.full{background:${color}}`,
+      `.bw-icon.${name}.half{background:linear-gradient(90deg,${color} 50%,${empty} 50%)}`,
+      `.bw-vcol.right .bw-icon.${name}.half{background:linear-gradient(270deg,${color} 50%,${empty} 50%)}`,
+      `.bw-icon.${name}.empty{background:${empty}}`,
+      `.bw-icons.${name}::before{background:${color}}`,
+    );
   return (hudIconCss = out.join("\n"));
 }
 class hE {
@@ -11172,69 +11215,41 @@ class CE {
       (this.cursorEl.style.top = `${t.clientY}px`));
   }
 }
-// "KING CRAFT" logo: original 5x7 pixel letters with a stone face, a dark
-// extruded edge and a small gold crown, drawn once to a canvas.
-const LOGO_FONT = {
-  K: ["X...X", "X..X.", "X.X..", "XX...", "X.X..", "X..X.", "X...X"],
-  I: ["XXX", ".X.", ".X.", ".X.", ".X.", ".X.", "XXX"],
-  N: ["X...X", "XX..X", "X.X.X", "X..XX", "X...X", "X...X", "X...X"],
-  G: [".XXX.", "X...X", "X....", "X.XXX", "X...X", "X...X", ".XXX."],
-  C: [".XXX.", "X...X", "X....", "X....", "X....", "X...X", ".XXX."],
-  R: ["XXXX.", "X...X", "X...X", "XXXX.", "X.X..", "X..X.", "X...X"],
-  A: [".XXX.", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X"],
-  F: ["XXXXX", "X....", "X....", "XXXX.", "X....", "X....", "X...."],
-  T: ["XXXXX", "..X..", "..X..", "..X..", "..X..", "..X..", "..X.."],
-};
-const LOGO_CROWN = ["X..X..X", "XX.X.XX", "XXXXXXX", "XrXbXrX", "XXXXXXX"];
+// "KING CRAFT" logo: smooth gold letters under a round-tipped crown, drawn once.
 let logoUrl = null;
 function kingCraftLogo() {
   if (logoUrl) return logoUrl;
-  const text = "KING CRAFT",
-    P = 6, // canvas pixels per logo pixel
-    gap = 1,
-    widths = [...text].map((ch) => (ch === " " ? 3 : LOGO_FONT[ch][0].length)),
-    cols = widths.reduce((a, w) => a + w + gap, 0) - gap + 2,
-    crownRows = LOGO_CROWN.length + 1,
-    rows = crownRows + 7 + 2,
+  const W = 1000,
+    H = 300,
     c = document.createElement("canvas");
-  ((c.width = cols * P), (c.height = rows * P));
-  const g = c.getContext("2d");
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647),
-    cell = (x, y, color, shade = !0) => {
-      ((g.fillStyle = color), g.fillRect(x * P, y * P, P, P));
-      if (shade)
-        for (let i = 0; i < 3; i++) {
-          ((g.fillStyle = rnd() < 0.5 ? "rgba(0,0,0,.18)" : "rgba(255,255,255,.12)"),
-            g.fillRect(x * P + Math.floor(rnd() * (P - 2)), y * P + Math.floor(rnd() * (P - 2)), 2, 2));
-        }
-    },
-    faces = ["#d9d9d9", "#cfcfcf", "#c2c2c2", "#b3b3b3", "#a3a3a3", "#949494", "#848484"];
-  // Letters: draw the dark extrusion first, then the stone face on top.
-  for (const pass of ["edge", "face"]) {
-    let x0 = 0;
-    [...text].forEach((ch, i) => {
-      if (ch !== " ")
-        LOGO_FONT[ch].forEach((row, y) =>
-          [...row].forEach((v, x) => {
-            if (v !== "X") return;
-            pass === "edge"
-              ? cell(x0 + x + 1, crownRows + y + 1, "#262626", !1)
-              : cell(x0 + x + 1, crownRows + y, faces[y]);
-          }),
-        );
-      x0 += widths[i] + gap;
-    });
-  }
-  // Crown centred over "KING".
-  const kingW = widths.slice(0, 4).reduce((a, w) => a + w + gap, 0) - gap,
-    cx = 1 + Math.floor((kingW - LOGO_CROWN[0].length) / 2);
-  LOGO_CROWN.forEach((row, y) =>
-    [...row].forEach((v, x) => {
-      v !== "." &&
-        cell(cx + x, y, v === "r" ? "#d23b32" : v === "b" ? "#3f8fe0" : y < 2 ? "#ffd75a" : "#e6b93c", v === "X");
-    }),
-  );
+  ((c.width = W), (c.height = H));
+  const g = c.getContext("2d"),
+    gold = g.createLinearGradient(0, 120, 0, 270);
+  (gold.addColorStop(0, "#fff0bd"), gold.addColorStop(0.5, "#f5b32b"), gold.addColorStop(1, "#b9741a"));
+  // Crown: three arches with a jewel on each tip.
+  const cx = W / 2;
+  (g.beginPath(),
+    g.moveTo(cx - 74, 104),
+    g.lineTo(cx - 92, 40),
+    g.quadraticCurveTo(cx - 52, 84, cx - 42, 66),
+    g.quadraticCurveTo(cx - 14, 58, cx, 20),
+    g.quadraticCurveTo(cx + 14, 58, cx + 42, 66),
+    g.quadraticCurveTo(cx + 52, 84, cx + 92, 40),
+    g.lineTo(cx + 74, 104),
+    g.closePath(),
+    (g.fillStyle = "#f5b32b"),
+    g.fill());
+  for (const [x, y, col] of [[-92, 36, "#4fe3f5"], [0, 16, "#e0426a"], [92, 36, "#4fe3f5"]])
+    (g.beginPath(), g.arc(cx + x, y, 11, 0, Math.PI * 2), (g.fillStyle = col), g.fill());
+  ((g.font = "800 150px Cinzel, 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif"),
+    (g.textAlign = "center"),
+    (g.textBaseline = "alphabetic"),
+    (g.lineJoin = "round"),
+    (g.lineWidth = 16),
+    (g.strokeStyle = "#07222b"),
+    g.strokeText("King Craft", cx, 250, W - 40),
+    (g.fillStyle = gold),
+    g.fillText("King Craft", cx, 250, W - 40));
   return (logoUrl = c.toDataURL());
 }
 class LE {
@@ -11434,8 +11449,8 @@ function ja(i, t) {
 }
 const GE = `
 .bw-settings label{display:grid;grid-template-columns:minmax(84px,120px) minmax(90px,1fr) 44px;gap:10px;align-items:center;text-align:left;font-size:14px;min-height:44px}
-.bw-settings input[type=range]{width:100%;min-height:32px;accent-color:#6fbf4a}
-.bw-settings select{font:inherit;font-size:16px;padding:6px 8px;background:#3a3a3a;color:#f2f2f2;border:2px solid #111;box-shadow:inset 2px 2px 0 #6b6b6b,inset -2px -2px 0 #232323;border-radius:0}
+.bw-settings input[type=range]{width:100%;min-height:32px;accent-color:#f5b32b}
+.bw-settings select{font:inherit;font-size:16px;padding:6px 8px;background:#07222b;color:#eef6f8;border:1px solid #2a6170;border-radius:10px}
 .bw-settings small{grid-column:1/-1;opacity:.65;font-size:12px}
 .bw-settings .bw-tabs{display:flex;gap:4px;margin-bottom:8px}
 .bw-settings .bw-tabs .bw-btn{flex:1 1 0;min-width:0;padding:8px 4px;font-size:14px}
