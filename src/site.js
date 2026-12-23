@@ -26,10 +26,8 @@ export function shareLink(key) {
 
 export const MINER_IMG = '/icon-512.png'
 
-/** صور حقيقية من داخل كل لعبة (public/games) — تظهر أعلى بطاقة المكتبة */
-const COVER_FILE = { kingcraft: 'kingcraft.jpg', snake: 'snake.svg', flag: 'flag.svg', paper2: 'paper2.png', blockblast: 'blockblast.png', hotel: 'hotel.png' }
-export const gameCover = (key) =>
-  `${import.meta.env.BASE_URL || '/'}games/${COVER_FILE[key] || `${key}.webp`}`
+/** غلاف كل لعبة (public/games/<id>.webp) بأسلوب واحد، تُنتجه tools/covers */
+export const gameCover = (key) => `${import.meta.env.BASE_URL || '/'}games/${key}.webp`
 
 /**
  * زخرفة بطاقة المكتبة: تدرّج وإطار عند المرور. تخصّ الواجهة وحدها، وبطاقةٌ
