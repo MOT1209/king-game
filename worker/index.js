@@ -6,11 +6,13 @@
 import { gameMeta, gamePage, sitemap, ROBOTS } from './seo.js'
 
 let warnedNoKey = false
+// Keep in step with run_worker_first in wrangler.toml.
+const GODOT_WASM = new Set(['/games/hotel/index.wasm', '/games/referee/index.wasm'])
 
-// Godot's web engine (The King Hotel) is a 39.5 MB wasm file: over the 25 MiB
+// Godot's web engine (The King Hotel, The King Referee) is a 39.5 MB wasm file: over the 25 MiB
 // Workers static asset limit. The asset on disk is brotli-compressed
 // (index.wasm.br, ~9 MB); browsers get it decompressed through Content-Encoding.
-async function hotelWasm(request, url, env) {
+async function godotWasm(request, url, env) {
   const accept = request.headers.get('accept-encoding') || ''
   if (!accept.includes('br')) {
     return new Response('index.wasm is only served brotli-compressed: send "Accept-Encoding: br".', {
@@ -19,7 +21,7 @@ async function hotelWasm(request, url, env) {
     })
   }
   const assetUrl = new URL(url)
-  assetUrl.pathname = '/games/hotel/index.wasm.br'
+  assetUrl.pathname = url.pathname + '.br'
   const reqHeaders = { 'accept-encoding': 'identity' }
   // Forward the validator so the asset layer can answer 304 when nothing changed.
   const inm = request.headers.get('if-none-match')
@@ -42,10 +44,10 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     if (
-      url.pathname === '/games/hotel/index.wasm' &&
+      GODOT_WASM.has(url.pathname) &&
       (request.method === 'GET' || request.method === 'HEAD')
     ) {
-      return hotelWasm(request, url, env)
+      return godotWasm(request, url, env)
     }
     if (url.pathname === '/sitemap.xml') {
       return new Response(sitemap(), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } })

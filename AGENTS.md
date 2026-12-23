@@ -15,5 +15,5 @@
 `npm run dev` · `npm run build` · `npm test` · `npm run lint`
 
 ## تحذيرات
-- `worker/index.js` → `hotelWasm()` يقدّم `index.wasm.br` بترويسة `max-age=0, must-revalidate`؛ لا تجعلها `immutable`، ولا تحذف `/games/hotel/index.wasm` من `run_worker_first` في `wrangler.toml`.
+- `worker/index.js` → `godotWasm()` يقدّم `index.wasm.br` بترويسة `max-age=0, must-revalidate`؛ لا تجعلها `immutable`، ولا تحذف `/games/hotel/index.wasm` من `run_worker_first` في `wrangler.toml`.
 - نصوص الواجهة تُضاف للّغات الثلاث في `src/i18n`.

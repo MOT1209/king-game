@@ -115,6 +115,15 @@ export const GAME_CATALOG = [
     ensure: true,
     title: { ar: 'ركلات الجزاء الملكية 3D', en: 'Royal Penalty 3D', de: 'Königliches Elfmeterschießen 3D' },
   },
+  {
+    id: 'referee',
+    to: '/play/referee',
+    tags: ['3d', 'sport'],
+    emoji: '🟨',
+    // صفّها في public.games يُنشأ عند أول لعب
+    ensure: true,
+    title: { ar: 'الحكم الملك', en: 'The King Referee', de: 'The King Referee' },
+  },
 ]
 
 /** ألعاب قابلة للعب ليست بطاقات في المكتبة (طور داخل لعبة أخرى). */
