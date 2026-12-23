@@ -632,6 +632,9 @@ export default function HomePage() {
           </div>
           <div>{t('home.rights', { year: new Date().getFullYear() })}</div>
           <div className="mt-1 flex items-center gap-3">
+            <a href="/guides" className="text-amber-300/60 transition hover:text-amber-200">
+              {t('nav.guides')}
+            </a>
             <Link to="/policies" className="text-amber-300/60 transition hover:text-amber-200">
               {t('nav.policies')}
             </Link>

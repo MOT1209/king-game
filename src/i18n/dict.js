@@ -1292,6 +1292,7 @@ const ar = {
 
   // ── السياسات ────────────────────────────────────────────
   'nav.policies': 'السياسات',
+  'nav.guides': 'شرح الألعاب',
   'policies.title': 'السياسات والشروط',
   'policies.sub': 'قواعد واضحة للمنصة وللمطورين واللاعبين — مكتوبة بلغة بسيطة.',
   'policies.privacy.head': 'الخصوصية',
@@ -2657,6 +2658,7 @@ const de = {
 
   // ── Richtlinien ─────────────────────────────────────────
   'nav.policies': 'Richtlinien',
+  'nav.guides': 'Spielanleitungen',
   'policies.title': 'Richtlinien und Bedingungen',
   'policies.sub': 'Klare Regeln für Plattform, Entwickler und Spieler — einfach formuliert.',
   'policies.privacy.head': 'Datenschutz',
@@ -4016,6 +4018,7 @@ const en = {
 
   // ── Policies ────────────────────────────────────────────
   'nav.policies': 'Policies',
+  'nav.guides': 'Game guides',
   'policies.title': 'Policies and terms',
   'policies.sub': 'Clear rules for the platform, developers and players — written simply.',
   'policies.privacy.head': 'Privacy',

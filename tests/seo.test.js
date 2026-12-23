@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { gameMeta, gamePage, sitemap } from '../worker/seo.js'
 import { STATIC_PAGES, guidePage } from '../worker/pages.js'
 
@@ -30,16 +31,18 @@ test('sitemap lists the library without the retired game', () => {
   assert.doesNotMatch(xml, /\/game\/minecraft</)
 })
 
-test('a game with a guide is a readable page that does not jump into the game', () => {
-  const html = guidePage('moto', gameMeta('moto'))
-  assert.match(html, /<html lang="ar" dir="rtl">/)
-  assert.match(html, /<h1>سباق الدراجات 3D/)
-  assert.match(html, /class="btn" href="\/#\/play\/moto"/)
-  assert.doesNotMatch(html, /replaceState/)
-  assert.doesNotMatch(html, /undefined/)
-  const words = html.replace(/<(style|script)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').trim().split(/\s+/)
-  assert.ok(words.length > 500, `only ${words.length} words`)
-})
+for (const id of ['moto', 'arena', 'farm', 'hotel', 'kingcraft', 'referee']) {
+  test(`the ${id} guide is a readable page that does not jump into the game`, () => {
+    const html = guidePage(id, gameMeta(id))
+    assert.match(html, /<html lang="ar" dir="rtl">/)
+    assert.ok(html.includes(`class="btn" href="/#/play/${id}"`))
+    assert.doesNotMatch(html, /replaceState|undefined/)
+    for (const [, src] of html.matchAll(/<img src="(\/guides\/[^"]+)"/g)) assert.ok(existsSync('public' + src), src)
+    const words = html.replace(/<(style|script)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').trim().split(/\s+/)
+    assert.ok(words.length > 500, `only ${words.length} words`)
+    assert.ok(STATIC_PAGES['/guides']().includes(`href="/game/${id}"`))
+  })
+}
 
 test('about and privacy are served as text, and listed in the sitemap', () => {
   for (const [path, page] of Object.entries(STATIC_PAGES)) {
