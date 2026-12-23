@@ -493,23 +493,62 @@ export const GUIDES = {
 for (const [id, g] of Object.entries(GUIDES_DE)) GUIDES[id].de = g
 for (const [id, g] of Object.entries(GUIDES_EN)) GUIDES[id].en = g
 
+/** Public address on the contact page. */
+export const CONTACT_EMAIL = 'zwnt45602@gmail.com'
+
 /** Shared labels of the served pages. */
 export const PAGE_TEXT = {
   ar: {
     dir: 'rtl', home: 'الرئيسية', play: 'العب الآن', free: 'مجانًا في المتصفح، على الهاتف والحاسب',
-    allGames: 'كل الألعاب', about: 'عن المنصة', privacy: 'الخصوصية والشروط', games: 'ألعابنا', skip: 'انتقل إلى المحتوى',
+    allGames: 'كل الألعاب', about: 'عن المنصة', privacy: 'الخصوصية والشروط',
+    contact: {
+      title: 'تواصل معنا',
+      lead: 'لديك سؤال أو اقتراح، أو وجدت خطأ في لعبة؟ اكتب لنا على هذا البريد:',
+      head: 'اكتب لنا إذا',
+      items: [
+        'لم تعمل لعبة عندك. اذكر اسم اللعبة وجهازك والمتصفح، وأرفق صورة إن أمكن.',
+        'أردت حذف حسابك أو نتائجك. أرسل الطلب من البريد المرتبط بحسابك.',
+        'رأيت محتوى مخالفًا، أو كان في الموقع شيء يخصّك ولم توافق على نشره. أرسل الرابط.',
+        'كنت مطورًا وتريد نشر لعبتك على King Game.',
+      ],
+      safe: 'لن نطلب منك كلمة المرور أبدًا، فلا ترسلها إلى أحد.',
+    }, games: 'ألعابنا', skip: 'انتقل إلى المحتوى',
     guides: 'شرح الألعاب', guidesTitle: 'شرح الألعاب: أدلة ونصائح', more: 'شروحات أخرى',
     guidesLead: 'لكل لعبة هنا دليل مكتوب من قواعدها الفعلية: التحكم، والنقاط، وأفضل الخطط للبداية. اختر لعبة واقرأ، ثم العب.',
   },
   de: {
     dir: 'ltr', home: 'Startseite', play: 'Jetzt spielen', free: 'Kostenlos im Browser, auf Handy und PC',
-    allGames: 'Alle Spiele', about: 'Über uns', privacy: 'Datenschutz und Regeln', games: 'Unsere Spiele', skip: 'Zum Inhalt',
+    allGames: 'Alle Spiele', about: 'Über uns', privacy: 'Datenschutz und Regeln',
+    contact: {
+      title: 'Kontakt',
+      lead: 'Hast du eine Frage, eine Idee oder einen Fehler in einem Spiel gefunden? Schreib uns an diese Adresse:',
+      head: 'Schreib uns, wenn',
+      items: [
+        'ein Spiel bei dir nicht läuft. Nenne das Spiel, dein Gerät und den Browser. Ein Bild hilft uns.',
+        'du dein Konto oder deine Ergebnisse löschen möchtest. Schreib bitte von der E-Mail-Adresse deines Kontos.',
+        'du unerlaubte Inhalte siehst oder etwas auf der Seite dir gehört. Schick uns den Link.',
+        'du Spiele entwickelst und dein Spiel auf King Game zeigen möchtest.',
+      ],
+      safe: 'Wir fragen dich nie nach deinem Passwort. Schick es niemandem.',
+    }, games: 'Unsere Spiele', skip: 'Zum Inhalt',
     guides: 'Anleitungen', guidesTitle: 'Spielanleitungen und Tipps', more: 'Weitere Anleitungen',
     guidesLead: 'Zu jedem Spiel gibt es hier eine Anleitung nach den echten Regeln: Steuerung, Punkte und gute Pläne für den Anfang. Wähle ein Spiel, lies kurz und leg los.',
   },
   en: {
     dir: 'ltr', home: 'Home', play: 'Play now', free: 'Free in your browser, on phone and computer',
-    allGames: 'All games', about: 'About', privacy: 'Privacy and terms', games: 'Our games', skip: 'Skip to content',
+    allGames: 'All games', about: 'About', privacy: 'Privacy and terms',
+    contact: {
+      title: 'Contact us',
+      lead: 'Got a question or an idea, or found a bug in a game? Write to us at this address:',
+      head: 'Write to us if',
+      items: [
+        'a game does not work for you. Tell us the game, your device and your browser, and add a screenshot if you can.',
+        'you want your account or scores deleted. Please write from the email address of your account.',
+        'you see content that breaks the rules, or something on the site belongs to you. Send us the link.',
+        'you make games and would like to publish yours on King Game.',
+      ],
+      safe: 'We will never ask for your password, so do not send it to anyone.',
+    }, games: 'Our games', skip: 'Skip to content',
     guides: 'Game guides', guidesTitle: 'Game guides and tips', more: 'More guides',
     guidesLead: 'Each guide is written from the game’s real rules: controls, scoring and good opening plans. Pick a game, have a quick read, then play.',
   },

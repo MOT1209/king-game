@@ -65,6 +65,7 @@ test('about, guides and privacy are served in every language and listed in the s
     }
   }
   assert.match(servedPage('/de/privacy'), /Google AdSense/)
+  assert.match(servedPage('/en/contact'), /href="mailto:[^"]+@[^"]+"/)
   assert.equal(xml.split('/game/moto<').length, 4) // once per language
   assert.equal(servedPage('/'), null)
   assert.equal(servedPage('/game/snake'), null)

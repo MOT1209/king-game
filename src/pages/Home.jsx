@@ -638,6 +638,9 @@ export default function HomePage() {
             <Link to="/policies" className="text-amber-300/60 transition hover:text-amber-200">
               {t('nav.policies')}
             </Link>
+            <a href={lang === 'ar' ? '/contact' : `/${lang}/contact`} className="text-amber-300/60 transition hover:text-amber-200">
+              {t('nav.contact')}
+            </a>
             <Link to="/dev" className="text-white/35 transition hover:text-white/70">
               {t('nav.dev')}
             </Link>
