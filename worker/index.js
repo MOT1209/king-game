@@ -4,6 +4,9 @@
 // everything else is the static Vite build.
 
 import { gameMeta, gamePage, sitemap, ROBOTS } from './seo.js'
+import { STATIC_PAGES, guidePage, hasGuide } from './pages.js'
+
+const HTML = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' }
 
 let warnedNoKey = false
 // Keep in step with run_worker_first in wrangler.toml.
@@ -55,9 +58,15 @@ export default {
     if (url.pathname === '/robots.txt') {
       return new Response(ROBOTS, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
     }
+    if (Object.hasOwn(STATIC_PAGES, url.pathname)) {
+      return new Response(STATIC_PAGES[url.pathname](), { headers: HTML })
+    }
     const gameMatch = /^\/game\/([a-z0-9-]{1,40})\/?$/.exec(url.pathname)
     if (gameMatch && (request.method === 'GET' || request.method === 'HEAD')) {
       const meta = gameMeta(gameMatch[1])
+      if (meta && hasGuide(gameMatch[1])) {
+        return new Response(guidePage(gameMatch[1], meta), { headers: HTML })
+      }
       if (meta) {
         const indexUrl = new URL(url)
         indexUrl.pathname = '/'
