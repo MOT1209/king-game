@@ -2,7 +2,7 @@
 // (/game/<id>, texts in src/i18n/guides.js), /about and /privacy.
 import { GAME_CATALOG } from '../api/_lib/catalog.js'
 import { DICT } from '../src/i18n/dict.js'
-import { GUIDES, PAGE_TEXT } from '../src/i18n/guides.js'
+import { CONTACT_EMAIL, GUIDES, PAGE_TEXT } from '../src/i18n/guides.js'
 import { SITE, esc, gameMeta, headTags } from './seo.js'
 
 // Arabic pages live at the root, the others under /de and /en.
@@ -73,7 +73,7 @@ ${head}
 <main id="main" class="wrap">
 ${body}
 </main>
-<footer class="wrap"><nav><a href="/">${T.home}</a><a href="${at(lang, '/guides')}">${T.guides}</a><a href="${at(lang, '/about')}">${T.about}</a><a href="${at(lang, '/privacy')}">${T.privacy}</a></nav>
+<footer class="wrap"><nav><a href="/">${T.home}</a><a href="${at(lang, '/guides')}">${T.guides}</a><a href="${at(lang, '/about')}">${T.about}</a><a href="${at(lang, '/privacy')}">${T.privacy}</a><a href="${at(lang, '/contact')}">${T.contact.title}</a></nav>
 <nav class="langs">${PAGE_LANGS.map((l) => (l === lang ? `<span aria-current="true">${LANG_NAME[l]}</span>` : `<a href="${at(l, path)}" lang="${l}" hreflang="${l}">${LANG_NAME[l]}</a>`)).join('')}</nav></footer>
 </body>
 </html>`
@@ -151,6 +151,20 @@ ${games.map((g) => `<h3><a href="${hasGuide(g.id) ? at(lang, `/game/${g.id}`) : 
   })
 }
 
+function contactPage(lang) {
+  const C = PAGE_TEXT[lang].contact
+  return layout(lang, {
+    title: `${C.title} — King Game`,
+    description: `${C.lead} ${CONTACT_EMAIL}`,
+    path: '/contact',
+    body: `<h1>${esc(C.title)}</h1>
+<p class="lead">${esc(C.lead)}</p>
+<p class="lead"><a href="mailto:${CONTACT_EMAIL}" dir="ltr">${CONTACT_EMAIL}</a></p>
+<h2>${esc(C.head)}</h2>${list(C.items)}
+<p>${esc(C.safe)}</p>`,
+  })
+}
+
 function privacyPage(lang) {
   const D = DICT[lang]
   const section = (id, n) =>
@@ -169,7 +183,7 @@ ${section('terms', 4)}
 }
 
 /** Fixed pages by path. Keep in step with run_worker_first in wrangler.toml. */
-export const STATIC_PAGES = { '/guides': guidesPage, '/about': aboutPage, '/privacy': privacyPage }
+export const STATIC_PAGES = { '/guides': guidesPage, '/about': aboutPage, '/privacy': privacyPage, '/contact': contactPage }
 
 /** The served page for a path ('/de/about', '/game/moto'…), or null. */
 export function servedPage(pathname) {
