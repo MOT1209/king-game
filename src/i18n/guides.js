@@ -1,3 +1,6 @@
+import { GUIDES_DE } from './guides.de.js'
+import { GUIDES_EN } from './guides.en.js'
+
 /**
  * Long-form game guides, served as plain HTML at /game/<id> by worker/pages.js.
  * Every number here comes from the game's own code: update both together.
@@ -208,7 +211,7 @@ export const GUIDES = {
             ['جزر', '12', '34', '3 أيام', 'المستوى 1'],
             ['قمح', '18', '52', '3 أيام', 'المستوى 2'],
             ['طماطم', '30', '88', '4 أيام', 'المستوى 3'],
-            ['قرع', '28', '85', '4 أيام', 'المستوى 3'],
+            ['يقطين', '28', '85', '4 أيام', 'المستوى 3'],
             ['ذرة', '45', '135', '5 أيام', 'المستوى 5'],
           ] },
           { p: 'الأسعار بالذهب، وسعر البيع يتحرك كل يوم بنحو 10٪ صعودًا أو هبوطًا. إذا قسمت الربح على أيام النمو تجد الجزر أفضل من الفجل منذ اليوم الأول: نحو 7 ذهبات في اليوم للمربع مقابل 4 ونصف. والذرة تصل إلى 18، لكنها تربط مالك خمسة أيام.' },
@@ -238,7 +241,7 @@ export const GUIDES = {
             'اليوم 1: ازرع بذورك الأربع واسقها، واشترِ بالذهب مزيدًا من بذور الجزر.',
             'الأيام 2 إلى 4: احصد وبِع وأعد الزراعة فورًا. المربع الفارغ خسارة.',
             'عند المستوى 2: البئر أولًا، ثم الحظيرة ودجاجة.',
-            'عند المستوى 3: الطماطم والقرع، ثم أول توسعة للأرض.',
+            'عند المستوى 3: الطماطم واليقطين، ثم أول توسعة للأرض.',
           ] },
         ] },
       ],
@@ -487,6 +490,9 @@ export const GUIDES = {
   },
 }
 
+for (const [id, g] of Object.entries(GUIDES_DE)) GUIDES[id].de = g
+for (const [id, g] of Object.entries(GUIDES_EN)) GUIDES[id].en = g
+
 /** Shared labels of the served pages. */
 export const PAGE_TEXT = {
   ar: {
@@ -494,5 +500,17 @@ export const PAGE_TEXT = {
     allGames: 'كل الألعاب', about: 'عن المنصة', privacy: 'الخصوصية والشروط', games: 'ألعابنا', skip: 'انتقل إلى المحتوى',
     guides: 'شرح الألعاب', guidesTitle: 'شرح الألعاب: أدلة ونصائح', more: 'شروحات أخرى',
     guidesLead: 'لكل لعبة هنا دليل مكتوب من قواعدها الفعلية: التحكم، والنقاط، وأفضل الخطط للبداية. اختر لعبة واقرأ، ثم العب.',
+  },
+  de: {
+    dir: 'ltr', home: 'Startseite', play: 'Jetzt spielen', free: 'Kostenlos im Browser, auf Handy und PC',
+    allGames: 'Alle Spiele', about: 'Über uns', privacy: 'Datenschutz und Regeln', games: 'Unsere Spiele', skip: 'Zum Inhalt',
+    guides: 'Anleitungen', guidesTitle: 'Spielanleitungen und Tipps', more: 'Weitere Anleitungen',
+    guidesLead: 'Zu jedem Spiel gibt es hier eine Anleitung nach den echten Regeln: Steuerung, Punkte und gute Pläne für den Anfang. Wähle ein Spiel, lies kurz und leg los.',
+  },
+  en: {
+    dir: 'ltr', home: 'Home', play: 'Play now', free: 'Free in your browser, on phone and computer',
+    allGames: 'All games', about: 'About', privacy: 'Privacy and terms', games: 'Our games', skip: 'Skip to content',
+    guides: 'Game guides', guidesTitle: 'Game guides and tips', more: 'More guides',
+    guidesLead: 'Each guide is written from the game’s real rules: controls, scoring and good opening plans. Pick a game, have a quick read, then play.',
   },
 }

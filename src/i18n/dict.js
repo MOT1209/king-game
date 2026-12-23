@@ -75,7 +75,7 @@ const ar = {
   'game.flag.tag': 'معلومات',
   'game.flag.hint': 'اعرف الدولة · اختر العلم',
 
-  'game.paper2.sub': 'لعبة .io بأسلوب Paper.io: احتل المناطق، اقطع خطوط المنافسين، العب ضد بوتات ذكية أو مع أصدقائك، واجمع الجلود والعملات.',
+  'game.paper2.sub': 'لعبة احتلال مناطق: احتل المناطق، اقطع خطوط المنافسين، العب ضد بوتات ذكية أو مع أصدقائك، واجمع الجلود والعملات.',
   'game.paper2.tag': 'أونلاين',
   'game.paper2.hint': 'احتلال · منافسة · أونلاين',
   'game.blockblast.sub': 'لعبة ألغاز شبكية 8×8: اسحب القطع، أكمل الخطوط، واصنع الكومبو. أوضاع عادي وتحدي يومي وزمني وتحدي 100 قطعة.',
@@ -1453,7 +1453,7 @@ const de = {
   'game.flag.tag': 'Wissen',
   'game.flag.hint': 'Land erkennen · Flagge wählen',
 
-  'game.paper2.sub': 'Ein .io-Spiel im Paper.io-Stil: Erobere Gebiete, schneide Gegnerspuren ab, spiele gegen smarte Bots oder mit Freunden und sammle Skins und Münzen.',
+  'game.paper2.sub': 'Ein Spiel um Gebiete: Erobere Gebiete, schneide Gegnerspuren ab, spiele gegen smarte Bots oder mit Freunden und sammle Skins und Münzen.',
   'game.paper2.tag': 'Online',
   'game.paper2.hint': 'Erobern · Wettkampf · Online',
   'game.blockblast.sub': 'Ein 8×8-Blockpuzzle: Ziehe Steine, räume Linien ab und baue Combos. Klassisch, Tages-, Zeit- und 100-Steine-Modus.',
@@ -2260,7 +2260,7 @@ const de = {
   'arena.item.ruby': 'Rubin',
   'arena.combo': 'Kombo',
 
-  'mine.title': 'Mini Minecraft 3D',
+  'mine.title': 'King Cubes 3D',
   'mine.sub.target': 'Block: {name}',
   'mine.sub.aim': 'Richte das Fadenkreuz auf einen Block',
   'mine.loading.title': 'Welt wird gebaut…',
@@ -2814,7 +2814,7 @@ const en = {
   'game.flag.tag': 'Quiz',
   'game.flag.hint': 'Spot the country · Pick the flag',
 
-  'game.paper2.sub': 'A Paper.io-style .io game: capture territory, cut rival trails, play against smart bots or with friends, and collect skins and coins.',
+  'game.paper2.sub': 'A territory game: capture territory, cut rival trails, play against smart bots or with friends, and collect skins and coins.',
   'game.paper2.tag': 'Online',
   'game.paper2.hint': 'Capture · Compete · Online',
   'game.blockblast.sub': 'An 8×8 block puzzle: drag pieces, clear lines and build combos. Classic, daily, timed and 100-piece modes.',
@@ -3620,7 +3620,7 @@ const en = {
   'arena.item.ruby': 'Ruby',
   'arena.combo': 'Combo',
 
-  'mine.title': 'Mini Minecraft 3D',
+  'mine.title': 'King Cubes 3D',
   'mine.sub.target': 'Block: {name}',
   'mine.sub.aim': 'Aim the crosshair at a block',
   'mine.loading.title': 'Building the world…',

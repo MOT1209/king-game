@@ -4,7 +4,7 @@
 // everything else is the static Vite build.
 
 import { gameMeta, gamePage, sitemap, ROBOTS } from './seo.js'
-import { STATIC_PAGES, guidePage, hasGuide } from './pages.js'
+import { servedPage, servedPaths } from './pages.js'
 
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' }
 
@@ -53,20 +53,18 @@ export default {
       return godotWasm(request, url, env)
     }
     if (url.pathname === '/sitemap.xml') {
-      return new Response(sitemap(), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
+      return new Response(sitemap(servedPaths()), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
     }
     if (url.pathname === '/robots.txt') {
       return new Response(ROBOTS, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } })
     }
-    if (Object.hasOwn(STATIC_PAGES, url.pathname)) {
-      return new Response(STATIC_PAGES[url.pathname](), { headers: HTML })
-    }
+    const page = servedPage(url.pathname)
+    if (page) return new Response(page, { headers: HTML })
+    // /de/… and /en/… only hold served pages: anything else there goes home.
+    if (/^\/(de|en)(\/|$)/.test(url.pathname)) return Response.redirect(url.origin + '/', 302)
     const gameMatch = /^\/game\/([a-z0-9-]{1,40})\/?$/.exec(url.pathname)
     if (gameMatch && (request.method === 'GET' || request.method === 'HEAD')) {
       const meta = gameMeta(gameMatch[1])
-      if (meta && hasGuide(gameMatch[1])) {
-        return new Response(guidePage(gameMatch[1], meta), { headers: HTML })
-      }
       if (meta) {
         const indexUrl = new URL(url)
         indexUrl.pathname = '/'

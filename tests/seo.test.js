@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { gameMeta, gamePage, sitemap } from '../worker/seo.js'
-import { STATIC_PAGES, guidePage } from '../worker/pages.js'
+import { PAGE_LANGS, STATIC_PAGES, servedPage, servedPaths } from '../worker/pages.js'
+import { GUIDES } from '../src/i18n/guides.js'
 
 const INDEX = '<html><head><title>KING GAME — Alking.ai</title>\n<link rel="canonical" href="https://kinggame.dpdns.org/" />\n<meta name="description" content="old" />\n<meta property="og:title" content="HOME" /></head><body></body></html>'
 
@@ -31,25 +32,40 @@ test('sitemap lists the library without the retired game', () => {
   assert.doesNotMatch(xml, /\/game\/minecraft</)
 })
 
-for (const id of ['moto', 'arena', 'farm', 'hotel', 'kingcraft', 'referee']) {
-  test(`the ${id} guide is a readable page that does not jump into the game`, () => {
-    const html = guidePage(id, gameMeta(id))
-    assert.match(html, /<html lang="ar" dir="rtl">/)
-    assert.ok(html.includes(`class="btn" href="/#/play/${id}"`))
-    assert.doesNotMatch(html, /replaceState|undefined/)
-    for (const [, src] of html.matchAll(/<img src="(\/guides\/[^"]+)"/g)) assert.ok(existsSync('public' + src), src)
-    const words = html.replace(/<(style|script)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').trim().split(/\s+/)
-    assert.ok(words.length > 500, `only ${words.length} words`)
-    assert.ok(STATIC_PAGES['/guides']().includes(`href="/game/${id}"`))
+const prefix = (lang) => (lang === 'ar' ? '' : `/${lang}`)
+
+for (const id of Object.keys(GUIDES)) {
+  test(`the ${id} guide is readable in every language and does not jump into the game`, () => {
+    for (const lang of PAGE_LANGS) {
+      const html = servedPage(`${prefix(lang)}/game/${id}`)
+      assert.ok(html.includes(`<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`))
+      assert.ok(html.includes(`class="btn" href="/#/play/${id}"`))
+      assert.ok(html.includes(`rel="canonical" href="https://kinggame.dpdns.org${prefix(lang)}/game/${id}"`))
+      assert.doesNotMatch(html, /replaceState|undefined/)
+      for (const [, src] of html.matchAll(/<img src="(\/guides\/[^"]+)"/g)) assert.ok(existsSync('public' + src), src)
+      const words = html.replace(/<(style|script)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').trim().split(/\s+/)
+      assert.ok(words.length > 500, `${lang}: only ${words.length} words`)
+      assert.ok(servedPage(`${prefix(lang)}/guides`).includes(`href="${prefix(lang)}/game/${id}"`))
+      // the translations follow the Arabic guide: same sections, pictures and table sizes
+      const shape = (g) => JSON.stringify([g.faq.length, g.sections.map((s) => s.blocks.filter((b) => !b.p).map((b) => b.img || (b.ul || b.table).length))])
+      assert.equal(shape(GUIDES[id][lang]), shape(GUIDES[id].ar), lang)
+    }
   })
 }
 
-test('about and privacy are served as text, and listed in the sitemap', () => {
-  for (const [path, page] of Object.entries(STATIC_PAGES)) {
-    const html = page()
-    assert.doesNotMatch(html, /undefined/)
-    assert.ok(html.includes(`<link rel="canonical" href="https://kinggame.dpdns.org${path}" />`))
-    assert.ok(sitemap().includes(`https://kinggame.dpdns.org${path}<`))
+test('about, guides and privacy are served in every language and listed in the sitemap', () => {
+  const xml = sitemap(servedPaths())
+  for (const path of Object.keys(STATIC_PAGES)) {
+    for (const lang of PAGE_LANGS) {
+      const url = prefix(lang) + path
+      const html = servedPage(url)
+      assert.doesNotMatch(html, /undefined/)
+      assert.ok(html.includes(`<link rel="canonical" href="https://kinggame.dpdns.org${url}" />`))
+      assert.ok(xml.includes(`https://kinggame.dpdns.org${url}<`))
+    }
   }
-  assert.match(STATIC_PAGES['/privacy'](), /Google AdSense/)
+  assert.match(servedPage('/de/privacy'), /Google AdSense/)
+  assert.equal(xml.split('/game/moto<').length, 4) // once per language
+  assert.equal(servedPage('/'), null)
+  assert.equal(servedPage('/game/snake'), null)
 })

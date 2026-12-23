@@ -20,7 +20,7 @@ export const GAME_CATALOG = [
     to: '/play/minecraft',
     tags: ['3d', 'build'],
     emoji: '⛏️',
-    title: { ar: 'عالم المكعبات 3D', en: 'Mini Minecraft 3D', de: 'Mini Minecraft 3D' },
+    title: { ar: 'عالم المكعبات 3D', en: 'King Cubes 3D', de: 'King Cubes 3D' },
   },
   {
     id: 'kingcraft',
@@ -68,7 +68,7 @@ export const GAME_CATALOG = [
     emoji: '🐍',
     // صفّها في public.games يُنشأ عند أول لعب
     ensure: true,
-    title: { ar: 'ثعبان الساحة', en: 'Snake.io Arena', de: 'Snake.io Arena' },
+    title: { ar: 'ثعبان الملك', en: 'King Snake', de: 'King Snake' },
   },
   {
     id: 'flag',
@@ -95,7 +95,7 @@ export const GAME_CATALOG = [
     emoji: '🧩',
     // صفّها في public.games يُنشأ عند أول لعب
     ensure: true,
-    title: { ar: 'بلوك بلاست', en: 'Block Blast', de: 'Block Blast' },
+    title: { ar: 'ألغاز الملك', en: 'King Blocks', de: 'King Blocks' },
   },
   {
     id: 'hotel',

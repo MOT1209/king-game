@@ -3,11 +3,12 @@
 import { GAME_CATALOG } from '../api/_lib/catalog.js'
 import { DICT } from '../src/i18n/dict.js'
 import { GUIDES, PAGE_TEXT } from '../src/i18n/guides.js'
-import { SITE, esc, headTags } from './seo.js'
+import { SITE, esc, gameMeta, headTags } from './seo.js'
 
-const LANG = 'ar'
-const T = PAGE_TEXT[LANG]
-const D = DICT[LANG]
+// Arabic pages live at the root, the others under /de and /en.
+export const PAGE_LANGS = ['ar', 'de', 'en']
+const LANG_NAME = { ar: 'العربية', de: 'Deutsch', en: 'English' }
+const at = (lang, path) => (lang === 'ar' ? path : `/${lang}${path}`)
 
 const CSS = `
 :root{--bg:#07222b;--line:#1d4450;--text:#dbe7ea;--dim:#9db4bb;--gold:#f5b32b;--ink:#20160a}
@@ -42,17 +43,22 @@ th,td{text-align:start;padding:10px 12px 10px 0;border-bottom:1px solid var(--li
 [dir=rtl] th,[dir=rtl] td{padding:10px 0 10px 12px}
 th{color:var(--dim);font-weight:500;font-size:15px}
 footer{border-top:1px solid var(--line);margin-top:60px;padding-block:22px 40px;font-size:15px;color:var(--dim)}
-footer nav{display:flex;flex-wrap:wrap;gap:6px 22px}`
+footer nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.langs{margin-top:12px}`
 
-function layout({ title, description, path, head = '', body }) {
+function layout(lang, { title, description, path, head = '', body }) {
+  const T = PAGE_TEXT[lang]
+  const url = (l) => SITE + at(l, path)
   return `<!DOCTYPE html>
-<html lang="${LANG}" dir="${T.dir}">
+<html lang="${lang}" dir="${T.dir}">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}" />
-<link rel="canonical" href="${SITE}${path}" />
+<link rel="canonical" href="${url(lang)}" />
+${PAGE_LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${url(l)}" />`).join('\n')}
+<link rel="alternate" hreflang="x-default" href="${url('ar')}" />
 <meta name="google-adsense-account" content="ca-pub-4804302403615958" />
 <meta name="theme-color" content="#07222B" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -63,11 +69,12 @@ ${head}
 </head>
 <body>
 <a class="skip" href="#main">${T.skip}</a>
-<header class="wrap top"><a class="brand" href="/"><img src="/logo.svg" width="34" height="34" alt="" />King Game</a><nav><a href="/guides">${T.guides}</a><a href="/">${T.allGames}</a></nav></header>
+<header class="wrap top"><a class="brand" href="/"><img src="/logo.svg" width="34" height="34" alt="" />King Game</a><nav><a href="${at(lang, '/guides')}">${T.guides}</a><a href="/">${T.allGames}</a></nav></header>
 <main id="main" class="wrap">
 ${body}
 </main>
-<footer class="wrap"><nav><a href="/">${T.home}</a><a href="/guides">${T.guides}</a><a href="/about">${T.about}</a><a href="/privacy">${T.privacy}</a></nav></footer>
+<footer class="wrap"><nav><a href="/">${T.home}</a><a href="${at(lang, '/guides')}">${T.guides}</a><a href="${at(lang, '/about')}">${T.about}</a><a href="${at(lang, '/privacy')}">${T.privacy}</a></nav>
+<nav class="langs">${PAGE_LANGS.map((l) => (l === lang ? `<span aria-current="true">${LANG_NAME[l]}</span>` : `<a href="${at(l, path)}" lang="${l}" hreflang="${l}">${LANG_NAME[l]}</a>`)).join('')}</nav></footer>
 </body>
 </html>`
 }
@@ -91,18 +98,19 @@ function block(b) {
 
 export const hasGuide = (id) => Object.hasOwn(GUIDES, id)
 const guideIds = GAME_CATALOG.map((g) => g.id).filter(hasGuide)
-const nameOf = (id) => GAME_CATALOG.find((g) => g.id === id).title[LANG]
+const nameOf = (id, lang) => GAME_CATALOG.find((g) => g.id === id).title[lang]
 
 /** The guide of one game; `m` is gameMeta(id). */
-export function guidePage(id, m) {
-  const g = GUIDES[id][LANG]
+export function guidePage(id, m, lang = 'ar') {
+  const T = PAGE_TEXT[lang]
+  const g = GUIDES[id][lang]
   const cta = `<div class="cta"><a class="btn" href="${esc(m.route)}">${T.play}</a><span>${T.free}</span></div>`
-  const meta = { ...m, title: g.title, description: g.description }
-  return layout({
+  const meta = { ...m, title: g.title, description: g.description, url: SITE + at(lang, `/game/${id}`) }
+  return layout(lang, {
     title: `${g.title} — King Game`,
     description: g.description,
     path: `/game/${id}`,
-    head: headTags(meta, { name: m.title.replace(/ — King Game$/, ''), redirect: false }),
+    head: headTags(meta, { name: nameOf(id, lang), redirect: false }),
     body: [
       `<h1>${esc(g.title)}</h1>`,
       `<p class="lead">${esc(g.lead)}</p>`,
@@ -111,39 +119,43 @@ export function guidePage(id, m) {
       `<h2>${esc(g.faqTitle)}</h2>`,
       ...g.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`),
       cta,
-      `<h2>${T.more}</h2><ul>${guideIds.filter((x) => x !== id).map((x) => `<li><a href="/game/${x}">${esc(nameOf(x))}</a></li>`).join('')}</ul>`,
+      `<h2>${T.more}</h2><ul>${guideIds.filter((x) => x !== id).map((x) => `<li><a href="${at(lang, `/game/${x}`)}">${esc(nameOf(x, lang))}</a></li>`).join('')}</ul>`,
     ].join('\n'),
   })
 }
 
-function guidesPage() {
-  return layout({
+function guidesPage(lang) {
+  const T = PAGE_TEXT[lang]
+  return layout(lang, {
     title: `${T.guidesTitle} — King Game`,
     description: T.guidesLead,
     path: '/guides',
     body: `<h1>${T.guidesTitle}</h1>
 <p class="lead">${T.guidesLead}</p>
-${guideIds.map((id) => `<h2><a href="/game/${id}">${esc(nameOf(id))}</a></h2><p>${esc(GUIDES[id][LANG].lead)}</p>`).join('\n')}`,
+${guideIds.map((id) => `<h2><a href="${at(lang, `/game/${id}`)}">${esc(nameOf(id, lang))}</a></h2><p>${esc(GUIDES[id][lang].lead)}</p>`).join('\n')}`,
   })
 }
 
-function aboutPage() {
+function aboutPage(lang) {
+  const T = PAGE_TEXT[lang]
+  const D = DICT[lang]
   const games = GAME_CATALOG.filter((g) => g.id !== 'minecraft')
-  return layout({
+  return layout(lang, {
     title: `${D['about.title']} — King Game`,
     description: D['about.intro'],
     path: '/about',
     body: `<h1>${esc(D['about.title'])}</h1>
 <p class="lead">${esc(D['about.intro'])}</p>
 <h2>${T.games}</h2>
-${games.map((g) => `<h3><a href="/game/${g.id}">${esc(g.title[LANG])}</a></h3><p>${esc(D[`game.${g.id}.sub`])}</p>`).join('\n')}`,
+${games.map((g) => `<h3><a href="${hasGuide(g.id) ? at(lang, `/game/${g.id}`) : `/game/${g.id}`}">${esc(g.title[lang])}</a></h3><p>${esc(D[`game.${g.id}.sub`])}</p>`).join('\n')}`,
   })
 }
 
-function privacyPage() {
+function privacyPage(lang) {
+  const D = DICT[lang]
   const section = (id, n) =>
     `<h2>${esc(D[`policies.${id}.head`])}</h2>${list(Array.from({ length: n }, (_, i) => D[`policies.${id}.p${i + 1}`]))}`
-  return layout({
+  return layout(lang, {
     title: `${D['policies.title']} — King Game`,
     description: D['policies.sub'],
     path: '/privacy',
@@ -158,3 +170,17 @@ ${section('terms', 4)}
 
 /** Fixed pages by path. Keep in step with run_worker_first in wrangler.toml. */
 export const STATIC_PAGES = { '/guides': guidesPage, '/about': aboutPage, '/privacy': privacyPage }
+
+/** The served page for a path ('/de/about', '/game/moto'…), or null. */
+export function servedPage(pathname) {
+  const m = /^(?:\/(de|en))?(\/.+?)\/?$/.exec(pathname)
+  if (!m) return null
+  const lang = m[1] || 'ar'
+  if (Object.hasOwn(STATIC_PAGES, m[2])) return STATIC_PAGES[m[2]](lang)
+  const id = /^\/game\/([a-z0-9-]{1,40})$/.exec(m[2])?.[1]
+  return id && hasGuide(id) ? guidePage(id, gameMeta(id), lang) : null
+}
+
+/** Every served path, for the sitemap. */
+export const servedPaths = () =>
+  PAGE_LANGS.flatMap((l) => [...Object.keys(STATIC_PAGES), ...guideIds.map((id) => `/game/${id}`)].map((p) => at(l, p)))
