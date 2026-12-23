@@ -5,7 +5,7 @@ import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 
 const TABS = [
-  { id: 'privacy', icon: ShieldCheck, head: 'policies.privacy.head', items: ['p1', 'p2', 'p3', 'p4'] },
+  { id: 'privacy', icon: ShieldCheck, head: 'policies.privacy.head', items: ['p1', 'p2', 'p3', 'p4', 'p5'] },
   { id: 'content', icon: Scale, head: 'policies.content.head', items: ['p1', 'p2', 'p3', 'p4', 'p5'] },
   { id: 'terms', icon: FileText, head: 'policies.terms.head', items: ['p1', 'p2', 'p3', 'p4'] },
 ]
