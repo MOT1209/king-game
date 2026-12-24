@@ -241,6 +241,7 @@ function ct(i, t, e, n = {}) {
     plantedOn: n.plantedOn,
     particleTile: n.particleTile,
     emissiveTint: n.emissiveTint,
+    facing: n.facing,
   };
   return ((Hn[i] = s), s);
 }
@@ -705,43 +706,32 @@ ct(
     flammable: !0,
   },
 );
-ct(
-  w.FURNACE,
-  "furnace",
-  {
-    top: "furnace_top",
-    bottom: "furnace_top",
-    // Blocks have no direction, so every side shows the fire hole.
-    side: "furnace_front",
-  },
-  {
-    hardness: 2.4,
-    tool: "pickaxe",
-    tier: 1,
-    material: "stone",
-    interactive: "furnace",
-  },
-);
-ct(
-  w.FURNACE_LIT,
-  "furnace_lit",
-  {
-    top: "furnace_top",
-    bottom: "furnace_top",
-    side: "furnace_front_lit",
-  },
-  {
-    hardness: 2.4,
-    tool: "pickaxe",
-    tier: 1,
-    material: "stone",
-    interactive: "furnace",
-    lightEmit: 12,
-    drops: [{ item: "furnace", min: 1, max: 1 }],
-    creativeHidden: !0,
-    emissiveTint: [1, 0.7, 0.35],
-  },
-);
+// The side its fire hole faces (a face index: 0 +x, 1 -x, 4 +z, 5 -z) is part of a
+// furnace's block id. The burning furnace is always the next id.
+const FURNACE_IDS = { 5: w.FURNACE, 0: 89, 1: 91, 4: 93 };
+for (const [facing, id] of Object.entries(FURNACE_IDS))
+  for (const lit of [0, 1])
+    ct(
+      id + lit,
+      `furnace${lit ? "_lit" : ""}${id === w.FURNACE ? "" : `_${facing}`}`,
+      {
+        top: "furnace_top",
+        bottom: "furnace_top",
+        side: "furnace_side",
+        front: lit ? "furnace_front_lit" : "furnace_front",
+      },
+      {
+        facing: Number(facing),
+        hardness: 2.4,
+        tool: "pickaxe",
+        tier: 1,
+        material: "stone",
+        interactive: "furnace",
+        drops: [{ item: "furnace", min: 1, max: 1 }],
+        ...(lit && { lightEmit: 12, emissiveTint: [1, 0.7, 0.35] }),
+        creativeHidden: id + lit !== w.FURNACE,
+      },
+    );
 ct(
   w.CHEST,
   "chest",
@@ -1233,6 +1223,7 @@ const Yl = new Set([
     "air",
     "water",
     "furnace_lit",
+    ...[0, 1, 4].flatMap((facing) => [`furnace_${facing}`, `furnace_lit_${facing}`]),
     "door_open",
     "farmland_wet",
   ]),
@@ -3595,7 +3586,11 @@ function FS(i, t, e, n) {
   const o = Od(i, r, s);
   if (o) return { ok: !1, reason: o };
   if (Fe(s) && OS(r, n)) return { ok: !1, reason: "player" };
-  i.setBlock(r.x, r.y, r.z, s);
+  // A furnace is placed with its fire hole towards the player.
+  const l = n.x - r.x - 0.5,
+    c = n.z - r.z - 0.5,
+    u = Math.abs(l) > Math.abs(c) ? (l > 0 ? 0 : 1) : c > 0 ? 4 : 5;
+  i.setBlock(r.x, r.y, r.z, s === w.FURNACE ? FURNACE_IDS[u] : s);
   const a = e === "water_bucket" ? { item: "bucket", count: 1 } : null;
   return { ok: !0, x: r.x, y: r.y, z: r.z, blockId: s, give: a };
 }
@@ -5539,7 +5534,7 @@ function dc(i, t) {
         ? (s = n.top ?? n.all ?? n.side ?? n.front)
         : t === oc
           ? (s = n.bottom ?? n.all ?? n.side ?? n.front)
-          : t === ac
+          : t === (e.facing ?? ac)
             ? (s = n.front ?? n.side ?? n.all)
             : (s = n.side ?? n.all ?? n.front),
     s === void 0)
@@ -8261,9 +8256,8 @@ class fb {
     for (const [e, n, s, r] of this.containers.furnaces()) {
       const o = pS(r, t);
       if (!o.changed) continue;
-      const a = this.world.getBlock(e, n, s);
-      (a === w.FURNACE || a === w.FURNACE_LIT) &&
-        this.world.setBlock(e, n, s, o.lit ? w.FURNACE_LIT : w.FURNACE);
+      const a = FURNACE_IDS[ce(this.world.getBlock(e, n, s)).facing];
+      a && this.world.setBlock(e, n, s, a + (o.lit ? 1 : 0));
     }
     for (const e of this.world.chunks.values())
       for (let n = 0; n < sb; n++) {
@@ -10818,7 +10812,7 @@ class xE {
   paint(t, e) {
     const n = Ed(e) ? bd(e) : -1;
     if (n > 0) {
-      const r = dc(n, zo),
+      const r = dc(n, ce(n).facing ?? zo),
         o = (r % We) * wn,
         a = (We - 1 - Math.floor(r / We)) * wn;
       t.drawImage(this.atlas, o, a, wn, wn, 0, 0, Jr, Jr);
