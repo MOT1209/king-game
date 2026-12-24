@@ -1819,6 +1819,54 @@ const hr = [
       },
       babyScale: 0.9,
     },
+    {
+      id: "zombie",
+      category: "hostile",
+      model: "biped",
+      health: 20,
+      speed: 1.8,
+      hostileSpeed: 2.7,
+      damage: 3,
+      size: { w: 0.7, h: 1.9 },
+      drops: [
+        { item: "leather", min: 1, max: 1, chance: 0.5 },
+        { item: "mushroom_red", min: 1, max: 1, chance: 0.25 },
+      ],
+      xpDrop: 5,
+      spawnLightMax: 7,
+      spawnBiome: ["*"],
+      spawnSurface: !0,
+      spawnUnderground: !0,
+      minY: 2,
+      maxY: 90,
+      burnsInDaylight: !0,
+      colors: { body: 8007220, head: 10722223, accent: 10722223, legs: 4997172 },
+      babyScale: 0.9,
+    },
+    {
+      id: "creeper",
+      category: "hostile",
+      // Has no call of its own: the fuse is the only warning.
+      model: "creeper",
+      health: 16,
+      speed: 2,
+      hostileSpeed: 3.2,
+      damage: 12,
+      // Stops next to the player, burns its fuse (seconds) and blows up.
+      blast: { fuse: 1.5, crater: 2.3, reach: 4.5 },
+      size: { w: 0.8, h: 1.7 },
+      drops: [{ item: "ember_dust", min: 1, max: 2 }],
+      xpDrop: 6,
+      spawnLightMax: 7,
+      spawnBiome: ["*"],
+      spawnSurface: !0,
+      spawnUnderground: !0,
+      minY: 2,
+      maxY: 90,
+      burnsInDaylight: !1,
+      colors: { body: 6964336, head: 6964336, accent: 16751152, legs: 3810368 },
+      babyScale: 0.9,
+    },
   ],
   ox = new Map();
 for (const i of hr) ox.set(i.id, i);
@@ -2374,7 +2422,7 @@ function Ix(i, t, e) {
         : !1;
 }
 function Dx(i) {
-  return i.ranged ? i.ranged.range : Px(i);
+  return i.ranged ? i.ranged.range : i.blast ? 2.5 : Px(i);
 }
 function Nx(i, t, e) {
   const n = i.def,
@@ -2418,7 +2466,7 @@ function Ox(i) {
     case "approach":
       return t.hostileSpeed;
     case "attack":
-      return t.ranged ? 0 : t.hostileSpeed * 0.5;
+      return t.ranged || t.blast ? 0 : t.hostileSpeed * 0.5;
     default:
       return 0;
   }
@@ -2692,7 +2740,10 @@ class eS {
       }
       t.isBlockLoaded(Math.floor(l.x), Math.floor(l.z)) &&
         (this.update(t, l, e, n, o.has(l), s),
-        l.health <= 0 && this.kill(a, s));
+        l.health <= 0
+          ? this.kill(a, s)
+          : l.fuse >= l.def.blast?.fuse &&
+            (this.entities.splice(a, 1), s.explode?.(l)));
     }
   }
   damage(t, e, n, s) {
@@ -2835,8 +2886,13 @@ class eS {
       (e.y = g.y),
       (e.z = g.z),
       (e.onGround = g.onGround),
-      e.state === "attack" && e.attackCooldown <= 0 && n.alive)
+      a.blast)
     ) {
+      // The fuse burns only next to the player, so walking away puts it out.
+      const lit = e.state === "attack" && n.alive;
+      (lit && !e.fuse && o.fuseLit?.(e),
+        (e.fuse = Math.max(0, (e.fuse ?? 0) + (lit ? s : -s))));
+    } else if (e.state === "attack" && e.attackCooldown <= 0 && n.alive) {
       e.attackCooldown = a.ranged ? a.ranged.cooldown : Tx;
       const f = Math.hypot(l, c) || 1;
       if (a.ranged) {
@@ -6033,7 +6089,9 @@ class wy {
       // A dead mob tips onto its side, then shrinks away.
       const dead = a.deadAge !== void 0;
       ((l.group.rotation.z = dead ? Math.min(1, a.deadAge / 0.35) * (Math.PI / 2) : 0),
-        l.group.scale.setScalar(dead ? Math.max(0.01, Math.min(1, (0.9 - a.deadAge) / 0.3)) : 1));
+        l.group.scale.setScalar(
+          dead ? Math.max(0.01, Math.min(1, (0.9 - a.deadAge) / 0.3)) : 1 + (a.fuse ?? 0) * 0.12,
+        ));
       const d = dead ? 0 : Math.sin(a.walkPhase) * 0.6;
       l.legs.forEach((S, E) => {
         S.rotation.x = E % 2 === 0 ? d : -d;
@@ -6051,7 +6109,8 @@ class wy {
         b = a.hurtTime > 0;
       l.materials.forEach((S, E) => {
         (S.color.copy(l.colors[E]).multiplyScalar(m),
-          b && S.color.lerp(yy, 0.55));
+          b && S.color.lerp(yy, 0.55),
+          a.fuse > 0 && Math.sin(a.fuse * 24) > 0 && S.color.setScalar(2.2));
       });
     }
   }
@@ -7916,9 +7975,50 @@ class fb {
             (this.projectiles.shoot(o, a, l, c * this.damageScale(), !0),
             this.sound("place", "wood"));
         },
+        fuseLit: () => this.sound("fuse"),
+        explode: (o) => this.explode(o),
       },
     );
     this.creatureSounds(t);
+  }
+  // A creeper's blast: hurts the player nearby and digs a small hole in soft
+  // ground. Wood, stone, chests and everything else players build stays.
+  explode(t) {
+    const { crater: e, reach: n } = t.def.blast,
+      s = this.player.state,
+      r = s.position.x - t.x,
+      o = s.position.z - t.z,
+      a = Math.hypot(r, s.position.y - t.y, o);
+    if (a < n && !this.creative) {
+      const l = Math.hypot(r, o) || 1;
+      ((s.velocity.x += (r / l) * 9),
+        (s.velocity.z += (o / l) * 9),
+        (s.velocity.y = Math.max(s.velocity.y, 6)),
+        this.hurtPlayer(
+          Math.ceil(t.def.damage * (1 - a / n)) * this.damageScale(),
+          "mob",
+          t,
+        ));
+    }
+    const c = Math.ceil(e);
+    for (let l = -c; l <= c; l++)
+      for (let u = -c; u <= c; u++)
+        for (let h = -c; h <= c; h++) {
+          if (Math.hypot(l, u, h) > e) continue;
+          const d = {
+              x: Math.floor(t.x) + l,
+              y: Math.floor(t.y) + u,
+              z: Math.floor(t.z) + h,
+            },
+            p = this.world.getBlock(d.x, d.y, d.z),
+            { hardness: g, material: _ } = ce(p);
+          if (p === w.AIR || g < 0 || !["grass", "dirt", "sand", "snow", "plant"].includes(_)) continue;
+          this.world.setBlock(d.x, d.y, d.z, w.AIR);
+          for (const f of [{ ...d, id: p }, ...HS(this.world, d.x, d.y, d.z)])
+            this.rng.next() < 0.3 && this.dropBlock(f.id, f);
+        }
+    (this.particles.burst(t.x, t.y + 0.8, t.z, [16751152, 16769136, 6964336], this.rng, 40),
+      this.sound("explode", "stone", Math.max(0.2, 1 - a / 24)));
   }
   get playerAlive() {
     return !this.stats.dead;
@@ -8787,6 +8887,8 @@ const Lb = {
     shadewisp: "Shadewisp",
     rattler: "Rattler",
     rime_wisp: "Rime Wisp",
+    zombie: "Zombie",
+    creeper: "Creeper",
   },
   Pb = {
     bramblehog: "شوكي",
@@ -8800,6 +8902,8 @@ const Lb = {
     shadewisp: "وهج الظل",
     rattler: "قعقع",
     rime_wisp: "وهج الصقيع",
+    zombie: "زومبي",
+    creeper: "كريبر",
   };
 for (const i of hr)
   (Pe.set(`creature.${i.id}`, Lb[i.id] ?? Ze(i.id)),
@@ -9222,6 +9326,7 @@ E inventory · J encyclopedia · F fly (creative) · F3 debug · Esc pause`,
     "game.fact_damage": "Attack damage {value}",
     "game.fact_ranged": "Attacks from up to {range} blocks away",
     "game.fact_burns": "Burns in direct sunlight",
+    "game.fact_blast": "Explodes next to you and digs a small hole; back away to put out its fuse",
     "game.fact_found_in": "Found in: {places}",
     "game.fact_underground": "underground",
     "game.anywhere": "anywhere",
@@ -9377,6 +9482,7 @@ E للحقيبة · J للموسوعة · F للطيران (الإبداع) · F
     "game.fact_damage": "ضرر الهجوم {value}",
     "game.fact_ranged": "يهاجم من مسافة تصل إلى {range} كتلة",
     "game.fact_burns": "يحترق تحت أشعة الشمس المباشرة",
+    "game.fact_blast": "ينفجر قربك ويحفر حفرة صغيرة، وابتعادك يطفئ فتيله",
     "game.fact_found_in": "يوجد في: {places}",
     "game.fact_underground": "تحت الأرض",
     "game.anywhere": "في كل مكان",
@@ -9822,6 +9928,14 @@ function Zb(i, t = "stone") {
       return [0, 0.06, 0.11, 0.19].map((d) => sNoise(2600 * p, "bandpass", 6, 0.03, 0.42, d + sndRand(0, 0.015)));
     case "mob_wisp":
       return [sTone("sine", 600 * p, 900 * p, 0.5, 0.07), sTone("sine", 900 * p, 1350 * p, 0.45, 0.05, 0.05)];
+    case "fuse":
+      return [sNoise(4200, "highpass", 0.7, 1.3, 0.2), sTone("sawtooth", 180, 420, 1.3, 0.03)];
+    case "explode":
+      return [
+        sNoise(180, "lowpass", 0.7, 0.9, 0.9),
+        sNoise(700 * p, "lowpass", 0.6, 0.35, 0.5),
+        sTone("sine", 95 * p, 32, 0.6, 0.6),
+      ];
     case "mob_hurt":
       return [sTone("triangle", 520 * p, 260 * p, 0.14, 0.2), sNoise(1500, "bandpass", 1, 0.08, 0.18)];
     default:
@@ -12012,7 +12126,8 @@ function XE(i, t) {
   ];
   (i.damage > 0 && e.push($t("game.fact_damage", t, { value: i.damage })),
     i.ranged && e.push($t("game.fact_ranged", t, { range: i.ranged.range })),
-    i.burnsInDaylight && e.push($t("game.fact_burns", t)));
+    i.burnsInDaylight && e.push($t("game.fact_burns", t)),
+    i.blast && e.push($t("game.fact_blast", t)));
   const n = i.spawnBiome.includes("*")
     ? [$t("game.anywhere", t)]
     : i.spawnBiome.map((s) => zb(s, t));
