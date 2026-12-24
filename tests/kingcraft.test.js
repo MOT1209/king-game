@@ -25,6 +25,9 @@ test('kingcraft models match the icon strip and the creatures in the game', () =
   assert.equal(strip.readUInt32BE(16), slots.length * 16)
 
   const src = fs.readFileSync(`${dir}main.js`, 'utf8')
+  const faces = fs.readFileSync(`${dir}models.js`, 'utf8').match(/BLOCK_FACES = \[([^\]]*)\]/)[1].match(/\w+/g)
+  for (const face of faces) assert.ok(src.includes(`"${face}"`), face)
+  assert.equal(fs.readFileSync(`${dir}assets/blocks.png`).readUInt32BE(16), faces.length * 32)
   for (const [id, legs] of [['woolback', 4], ['hornbleat', 4], ['bramblehog', 4], ['cluckhen', 2], ['zombie', 2], ['rattler', 2], ['creeper', 4]]) {
     assert.ok(src.includes(`id: "${id}"`), id)
     assert.equal(nodes.filter((node) => node.name.startsWith(`${id}_leg_`)).length, legs, id)

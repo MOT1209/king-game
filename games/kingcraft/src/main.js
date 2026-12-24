@@ -32,7 +32,7 @@ import {
   Vector3 as k,
   WebGLRenderer as Kv,
 } from 'three'
-import { creatureModel, drawItemIcon, itemMesh, loadModels } from './models.js'
+import { creatureModel, drawBlockTile, drawItemIcon, itemMesh, loadModels } from './models.js'
 
 const st = 16,
   Yt = 96,
@@ -83,7 +83,8 @@ const st = 16,
   Cc = 1.6,
   ti = 15,
   We = 16,
-  wn = 16,
+  // Atlas pixels per tile; painted tiles are 16 px and scaled up, Blender ones are 32 px.
+  wn = 32,
   Cf = 60,
   Lf = 2,
   Li = {
@@ -710,8 +711,8 @@ ct(
   {
     top: "furnace_top",
     bottom: "furnace_top",
-    side: "furnace_side",
-    front: "furnace_front",
+    // Blocks have no direction, so every side shows the fire hole.
+    side: "furnace_front",
   },
   {
     hardness: 2.4,
@@ -727,8 +728,7 @@ ct(
   {
     top: "furnace_top",
     bottom: "furnace_top",
-    side: "furnace_side",
-    front: "furnace_front_lit",
+    side: "furnace_front_lit",
   },
   {
     hardness: 2.4,
@@ -4523,7 +4523,7 @@ class CM {
     }
   }
 }
-const Z = wn,
+const Z = 16,
   LM = [
     [2, 2],
     [13, 2],
@@ -5517,10 +5517,15 @@ function my(i) {
 }
 function gy() {
   const i = document.createElement("canvas");
-  ((i.width = We * Z), (i.height = We * Z));
+  ((i.width = We * wn), (i.height = We * wn));
   const t = i.getContext("2d");
   if (!t) throw new Error("Unable to acquire 2D context for atlas canvas");
-  return ((t.imageSmoothingEnabled = !1), my(t), i);
+  const e = document.createElement("canvas");
+  ((e.width = We * Z), (e.height = We * Z), my(e.getContext("2d")));
+  ((t.imageSmoothingEnabled = !1), t.drawImage(e, 0, 0, i.width, i.height));
+  for (let n = 0; n < kl.length; n++)
+    drawBlockTile(t, kl[n].name, (n % We) * wn, (We - 1 - Math.floor(n / We)) * wn, wn);
+  return i;
 }
 function dc(i, t) {
   const e = ce(i);
@@ -6319,7 +6324,7 @@ class Py {
     if (this.ctx) {
       const c = this.ctx.getImageData(o, a, wn, wn).data;
       for (const [u, h] of Ly) {
-        const d = (h * wn + u) * 4;
+        const d = ((h * wn + u) * wn) / Z * 4;
         c[d + 3] < 128 || l.push((c[d] << 16) | (c[d + 1] << 8) | c[d + 2]);
       }
     }
@@ -12470,6 +12475,10 @@ async function JE() {
   let g = OE(p, d);
   gh(g.language);
   let _ = Eh(g, d);
+  // Before the game is created, because it builds the block atlas.
+  await loadModels().catch(($) =>
+    console.warn("Models could not be loaded, using painted ones:", $),
+  );
   const f = new fb(i, n, {
     mode: s,
     quality: g.quality,
@@ -12479,9 +12488,6 @@ async function JE() {
   u && f.restore(u);
   const m = Number(e.get("time"));
   e.has("time") && Number.isFinite(m) && m >= 0 && m < 1 && n.setTimeOfDay(m);
-  await loadModels().catch(($) =>
-    console.warn("Models could not be loaded, using painted ones:", $),
-  );
   const b = new xE(f.atlasCanvas);
   f.attachIcons(b);
   const S = new hE(t, b),
