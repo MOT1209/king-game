@@ -32,6 +32,7 @@ import {
   Vector3 as k,
   WebGLRenderer as Kv,
 } from 'three'
+import { creatureModel, drawItemIcon, itemMesh, loadModels } from './models.js'
 
 const st = 16,
   Yt = 96,
@@ -5714,13 +5715,16 @@ class My {
       n.has(s) || (this.scene.remove(r), this.sprites.delete(s));
     for (const s of t) {
       let r = this.sprites.get(s);
-      r ||
-        ((r = new Jv(this.material(s.item))),
-        r.scale.setScalar(xy),
-        this.scene.add(r),
-        this.sprites.set(s, r));
+      if (!r) {
+        const mesh = itemMesh(s.item);
+        ((r = mesh ?? new Jv(this.material(s.item))),
+          r.scale.setScalar(mesh ? 0.42 : xy),
+          this.scene.add(r),
+          this.sprites.set(s, r));
+      }
       const o = Math.sin(e * 3 + s.x * 1.7 + s.z) * Sy;
       r.position.set(s.x, s.y + 0.05 + o, s.z);
+      r.isMesh && (r.rotation.y = e * 1.2 + s.x);
     }
   }
   dispose() {
@@ -6019,7 +6023,7 @@ class wy {
       }
     for (const a of t) {
       let l = this.models.get(a);
-      l || ((l = Ey(a.def)), this.models.set(a, l), this.scene.add(l.group));
+      l || ((l = creatureModel(a.def.id, a.id, a.def.size.h) ?? Ey(a.def)), this.models.set(a, l), this.scene.add(l.group));
       const c = a.x - e.x,
         u = a.z - e.z;
       if (((l.group.visible = c * c + u * u <= n * n), !l.group.visible))
@@ -10701,6 +10705,7 @@ class xE {
       t.drawImage(this.atlas, o, a, wn, wn, 0, 0, Jr, Jr);
       return;
     }
+    if (drawItemIcon(t, e, Jr)) return;
     const s = li(e);
     if (s) {
       const r = gE[s.kind];
@@ -12359,6 +12364,9 @@ async function JE() {
   u && f.restore(u);
   const m = Number(e.get("time"));
   e.has("time") && Number.isFinite(m) && m >= 0 && m < 1 && n.setTimeOfDay(m);
+  await loadModels().catch(($) =>
+    console.warn("Models could not be loaded, using painted ones:", $),
+  );
   const b = new xE(f.atlasCanvas);
   f.attachIcons(b);
   const S = new hE(t, b),
