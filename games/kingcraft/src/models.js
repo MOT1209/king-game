@@ -10,16 +10,29 @@ import {
   NearestFilter,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import blocksUrl from './assets/blocks.png?url'
 import iconsUrl from './assets/icons.png?url'
 import modelsUrl from './assets/models.glb?url'
 
 // Side length of one inventory icon in the strip.
 const ICON_TILE = 16
+// Faces in the strip, left to right (BLOCK_FACES in export_game.py), and their size.
+const BLOCK_TILE = 32
+const BLOCK_FACES = [
+  'crafting_table_top',
+  'crafting_table_side',
+  'crafting_table_front',
+  'furnace_top',
+  'furnace_side',
+  'furnace_front',
+  'furnace_front_lit',
+]
 // Swing order: neighbours move in opposite directions, diagonal legs together.
 const LEG_ORDER = ['leg_front_left', 'leg_front_right', 'leg_back_right', 'leg_back_left', 'leg_left', 'leg_right']
 
 let models = null
 let icons = null
+let blocks = null
 
 // Darken sides and undersides like the terrain does, because the materials are unlit.
 function bakeFaceShade(geometry) {
@@ -34,9 +47,8 @@ function bakeFaceShade(geometry) {
 }
 
 export async function loadModels() {
-  const image = new Image()
-  image.src = iconsUrl
-  const [gltf] = await Promise.all([new GLTFLoader().loadAsync(modelsUrl), image.decode()])
+  const [image, faces] = [iconsUrl, blocksUrl].map((url) => Object.assign(new Image(), { src: url }))
+  const [gltf] = await Promise.all([new GLTFLoader().loadAsync(modelsUrl), image.decode(), faces.decode()])
   const unlit = new Map()
   gltf.scene.traverse((node) => {
     if (!node.isMesh) return
@@ -56,6 +68,13 @@ export async function loadModels() {
   })
   models = gltf.scene
   icons = image
+  blocks = faces
+}
+
+// Draw a block face over its tile in the atlas, if it was modelled in Blender.
+export function drawBlockTile(ctx, name, x, y, size) {
+  const slot = BLOCK_FACES.indexOf(name)
+  if (blocks && slot >= 0) ctx.drawImage(blocks, slot * BLOCK_TILE, 0, BLOCK_TILE, BLOCK_TILE, x, y, size, size)
 }
 
 // A new mesh for a dropped item; geometry and material are shared, so do not dispose them.
