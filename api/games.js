@@ -3,6 +3,7 @@
 // hardcoded frontend array, so adding or hiding a game is a server-side change.
 // No personal data, no auth.
 import { serviceHeaders } from './_lib/auth.js'
+import { handleMcp } from './_lib/mcp.js'
 import { GAME_CATALOG, gameById } from './_lib/catalog.js'
 
 // Anything else that appears in public.games comes from the dashboard or a
@@ -24,6 +25,8 @@ const card = (id, status, row) => {
 const fallback = () => GAME_CATALOG.map((g) => card(g.id, 'published'))
 
 export default async function handler(req, res) {
+  // The MCP server shares this function: Vercel's free plan allows 12, all in use.
+  if (req.query?.mcp) return handleMcp(req, res, String(req.query.mcp))
   res.setHeader('Access-Control-Allow-Origin', '*')
   if (req.method === 'OPTIONS') {
     res.status(204).end()

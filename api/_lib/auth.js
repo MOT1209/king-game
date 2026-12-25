@@ -1,5 +1,6 @@
 // Server-side identity. Never trusts a token's claims without verifying it.
 import { createHmac, createPublicKey, timingSafeEqual, verify } from 'node:crypto'
+import { roleCan } from '../../shared/permissions.js'
 
 function b64urlDecode(s) {
   const b = s.replace(/-/g, '+').replace(/_/g, '/')
@@ -51,8 +52,11 @@ async function verifyAsymmetric(header, parts) {
  *  - Anything else, or when a local check is not possible: Supabase itself
  *    validates the token (/auth/v1/user).
  *  - With nothing configured: fails closed (null).
+ *
+ * Tokens issued to a connected AI app (they carry client_id) are refused unless
+ * allowOAuth is set: only /mcp accepts them, never the admin or data API.
  */
-export async function getAuthUser(req) {
+export async function getAuthUser(req, { allowOAuth = false } = {}) {
   const h = req.headers?.authorization || req.headers?.Authorization || ''
   const m = /^Bearer\s+(.+)$/i.exec(String(h))
   if (!m) return null
@@ -63,6 +67,7 @@ export async function getAuthUser(req) {
     const header = JSON.parse(b64urlDecode(parts[0]))
     const payload = JSON.parse(b64urlDecode(parts[1]))
     if (!payload?.sub) return null
+    if (payload.client_id && !allowOAuth) return null
     if (!payload.exp || payload.exp * 1000 < Date.now()) return null
     const alg = header?.alg
 
@@ -107,6 +112,25 @@ export async function isAdminUser(user) {
     if (!r.ok) return false
     const rows = await r.json()
     return rows?.[0]?.role === 'admin' || rows?.[0]?.role === 'owner'
+  } catch {
+    return false
+  }
+}
+
+/** May this user review and publish developer games? Owner, or admin with studio.manage. */
+export async function canReviewGames(user) {
+  if (!user) return false
+  const emails = String(process.env.ADMIN_EMAILS || process.env.VITE_ADMIN_EMAILS || '')
+    .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+  if (user.email && emails.includes(String(user.email).toLowerCase())) return true
+  try {
+    const { url, headers } = serviceHeaders()
+    if (!url || !headers.apikey) return false
+    const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role,permissions,suspended`, { headers })
+    if (!r.ok) return false
+    const p = (await r.json())?.[0]
+    if (!p || (p.suspended && p.role !== 'owner')) return false
+    return roleCan(p.role, p.permissions, 'studio.manage')
   } catch {
     return false
   }

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   BookOpen,
   Code2,
   Copy,
+  Plug,
   Check,
   Upload,
   Link2,
@@ -21,18 +22,20 @@ import {
   ExternalLink,
   SquarePen,
 } from 'lucide-react'
-import { auth } from '../lib/auth'
 import { db } from '../lib/db'
 import { storage } from '../lib/storage'
 import { useLiveShared } from '../lib/useLive'
 import { KING_SDK_SNIPPET, SDK_SCRIPT_TAG, EXAMPLE_GAME_URL, ENGINES, ENGINE_MAP, injectSdk, withSandboxShims, STUDIO_GROUP } from '../kingSdk'
 import { useI18n } from '../i18n'
+import { CONNECT } from '../i18n/connect'
+import { SDK_GUIDE } from '../../shared/sdkGuide.js'
+import { setReturnTo } from '../lib/returnTo'
 import CrownMark from '../components/CrownMark'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useLeaderboard } from '../hooks/useLeaderboard'
 import { useAccount } from '../hooks/useAccount'
 
-const MAX_HTML = 8 * 1024 * 1024
+const MAX_HTML = 4 * 1024 * 1024
 const DRAFT_KEY = 'king:devDraft'
 
 // الإطار المعزول نفسه المستخدم في صفحة اللعب: بلا allow-same-origin
@@ -75,18 +78,20 @@ function readDraft() {
 }
 
 export default function Dev({ embedded = false }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const C = CONNECT[lang] || CONNECT.en
   usePageMeta({
     title: t('dev.header.title'),
     description: t('guide.sub'),
   })
 
+  const navigate = useNavigate()
   const account = useAccount()
   const me = account.user
   const isOwner = account.isOwner
   // رابط تبويب «المطورون» في الإدارة يظهر لمن يستطيع فتحه
   const canOpenStudio = isOwner || account.can('studio.manage')
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState('')
 
   const [form, setForm] = useState({
     name: '',
@@ -208,11 +213,11 @@ export default function Dev({ embedded = false }) {
     setForm((f) => ({ ...f, engine: id, mode: meta && meta.mode === 'url' ? 'url' : f.mode }))
   }
 
-  async function copySdk(text = KING_SDK_SNIPPET) {
+  async function copySdk(text = KING_SDK_SNIPPET, which = 'sdk') {
     try {
       await navigator.clipboard.writeText(text)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setCopied(which)
+      setTimeout(() => setCopied(''), 2000)
     } catch {
       setError(t('dev.sdk.copyFail'))
     }
@@ -226,6 +231,7 @@ export default function Dev({ embedded = false }) {
     try {
       const text = await file.text()
       const res = injectSdk(text)
+      if (new Blob([res.html]).size > MAX_HTML) return setError(t('dev.err.fileSize'))
       setHtml(res.html)
       setInjected(res.injected)
       setFileName(file.name)
@@ -282,7 +288,8 @@ export default function Dev({ embedded = false }) {
     setError('')
     setDone('')
     if (!me) {
-      auth.signIn()
+      setReturnTo('/dev')
+      navigate('/login')
       return
     }
     const msg = validate(3)
@@ -406,6 +413,18 @@ export default function Dev({ embedded = false }) {
           </Link>
         </header>
       )}
+
+      {/* الربط بالذكاء الاصطناعي */}
+      <section className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl border border-amber-400/30 bg-amber-400/[0.07] p-5">
+        <Plug className="h-6 w-6 shrink-0 text-amber-300" aria-hidden="true" />
+        <div className="min-w-[14rem] flex-1">
+          <h2 className="font-display text-lg text-white/95">{C.cardTitle}</h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-white/65">{C.cardText}</p>
+        </div>
+        <Link to="/connect" className="pad-btn inline-flex min-h-[44px] items-center rounded-2xl bg-amber-400 px-5 text-[13.5px] font-extrabold text-[#20160a]">
+          {C.cardButton}
+        </Link>
+      </section>
 
       {/* شريط الخطوات */}
       <div className="panel rounded-2xl p-2">
@@ -740,7 +759,7 @@ export default function Dev({ embedded = false }) {
 
         {!me && (
           <button
-            onClick={() => auth.signIn()}
+            onClick={() => { setReturnTo('/dev'); navigate('/login') }}
             className="pad-btn mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 px-3 py-2.5 text-[12px] text-white/75"
           >
             <LogIn className="h-3.5 w-3.5" />
@@ -760,8 +779,8 @@ export default function Dev({ embedded = false }) {
             onClick={() => copySdk(SDK_SCRIPT_TAG)}
             className="pad-btn inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[12px] font-bold text-amber-200"
           >
-            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? t('dev.sdk.copied') : t('dev.sdk.copyLine')}
+            {copied === 'sdk' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied === 'sdk' ? t('dev.sdk.copied') : t('dev.sdk.copyLine')}
           </button>
         </div>
         <div className="px-5 py-4">
@@ -778,6 +797,15 @@ export default function Dev({ embedded = false }) {
             <Rocket className="h-3.5 w-3.5 text-amber-300" />
             {t('dev.sdk.example')}
           </a>
+          <button
+            type="button"
+            onClick={() => copySdk(SDK_GUIDE, 'ai')}
+            className="pad-btn ms-2 mt-3 inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[12px] font-bold text-amber-200"
+          >
+            {copied === 'ai' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied === 'ai' ? C.copied : C.aiCopy}
+          </button>
+          <p className="mt-2 text-[12px] leading-relaxed text-white/50">{C.aiHint}</p>
           <details className="mt-3">
             <summary className="cursor-pointer text-[11.5px] text-white/45 hover:text-white/70">{t('dev.sdk.full')}</summary>
             <p className="mt-2 text-[11.5px] leading-relaxed text-white/45">{t('dev.sdk.desc')}</p>
@@ -857,7 +885,7 @@ export default function Dev({ embedded = false }) {
                     </span>
                     <span className="col-span-2 flex flex-wrap items-center gap-1 text-[10px] text-white/30">
                       <Clock3 className="h-3 w-3" />
-                      {t('dev.mine.sent', { d: String(s.createdAt || '—').slice(0, 10) })}
+                      {t('dev.mine.sent', { d: String(s.submittedAt || '—').slice(0, 10) })}
                       {s.reviewedAt && <span>· {t('dev.mine.reviewed', { d: String(s.reviewedAt).slice(0, 10) })}</span>}
                     </span>
                   </div>

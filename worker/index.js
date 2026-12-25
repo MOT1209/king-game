@@ -6,6 +6,16 @@
 import { gameMeta, gamePage, sitemap, ROBOTS } from './seo.js'
 import { servedPage, servedPaths } from './pages.js'
 
+// Public addresses of the MCP server → the API function behind them.
+const MCP_ROUTES = {
+  '/mcp': 'rpc',
+  '/mcp/upload': 'upload',
+  '/.well-known/oauth-protected-resource': 'metadata',
+  '/.well-known/oauth-protected-resource/mcp': 'metadata',
+}
+// Pages of the app (which routes by #) that need a plain address.
+const APP_PATHS = new Set(['/connect', '/oauth/consent'])
+
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' }
 
 let warnedNoKey = false
@@ -80,11 +90,19 @@ export default {
         }
       }
     }
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
+    if (APP_PATHS.has(url.pathname)) return Response.redirect(`${url.origin}/#${url.pathname}${url.search}`, 302)
+    const mcp = Object.hasOwn(MCP_ROUTES, url.pathname) ? MCP_ROUTES[url.pathname] : null
+    // A sign-in discovery file we do not have must be a 404, not the site's index.html.
+    if (!mcp && /^\/\.well-known\/(oauth-|openid-)/.test(url.pathname)) return new Response('Not found', { status: 404 })
+    if (!mcp && !url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
 
     const origin = String(env.API_ORIGIN || '').replace(/\/$/, '')
     if (!origin) return new Response('API origin not configured', { status: 502 })
 
+    if (mcp) {
+      url.pathname = '/api/games'
+      url.searchParams.set('mcp', mcp)
+    }
     const target = origin + url.pathname + url.search
     const headers = new Headers(request.headers)
     headers.delete('host')

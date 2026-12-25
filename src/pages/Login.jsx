@@ -7,6 +7,7 @@ import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
 import { auth, OAUTH_PROVIDERS } from '../lib/auth'
+import { takeReturnTo } from '../lib/returnTo'
 
 export default function Login() {
   const { t } = useI18n()
@@ -67,7 +68,7 @@ export default function Login() {
       } else {
         await auth.signIn({ email, password })
       }
-      navigate('/profile', { replace: true })
+      navigate(takeReturnTo(), { replace: true })
     } catch (err) {
       setError(err?.message || 'Sign-in failed')
     } finally {
