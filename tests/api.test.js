@@ -38,7 +38,8 @@ test('writes need an identity; shared writes need a signed-in user', async () =>
 
 test('bad collection names and client-set _createdBy are rejected', async () => {
   assert.equal((await d({ action: 'select', collection: '../x' }, A)).code, 400)
-  const r = await d({ action: 'insert', collection: 'c', data: { _createdBy: 'evil', n: 1 } }, A)
+  const r = await d({ action: 'insert', collection: 'saves', data: { _createdBy: 'evil', n: 1 } }, A)
+  assert.equal(r.out.n, 1)
   assert.equal('_createdBy' in r.out, false)
 })
 
@@ -126,19 +127,20 @@ test('clientIp trusts the Worker header only with the matching PROXY_KEY', () =>
 
 test('shared writes honour expect, and update writes only data', async () => {
   const jwt = (sub) => {
-    const head = `${b64({ alg: 'HS256' })}.${b64({ sub, exp: 9999999999 })}`
+    const head = `${b64({ alg: 'HS256' })}.${b64({ sub, email: 'boss@king.test', exp: 9999999999 })}`
     return `${head}.${createHmac('sha256', 's3cret').update(head).digest('base64url')}`
   }
   process.env.SUPABASE_JWT_SECRET = 's3cret'
+  process.env.ADMIN_EMAILS = 'boss@king.test' // the library is written by its staff only
   const me = { authorization: `Bearer ${jwt('slot-owner')}` }
-  await d({ action: 'insertShared', collection: 'slots', id: 's1', data: { takenBy: null, seats: 2 } }, me)
-  const ok = await d({ action: 'updateShared', collection: 'slots', id: 's1', data: { takenBy: 'a' }, expect: { takenBy: null } }, me)
+  await d({ action: 'insertShared', collection: 'library', id: 's1', data: { takenBy: null, seats: 2 } }, me)
+  const ok = await d({ action: 'updateShared', collection: 'library', id: 's1', data: { takenBy: 'a' }, expect: { takenBy: null } }, me)
   assert.equal(ok.code, 200)
   assert.equal(ok.out.action, undefined, 'request fields must not leak into the record')
-  const late = await d({ action: 'updateShared', collection: 'slots', id: 's1', data: { takenBy: 'b' }, expect: { takenBy: null } }, me)
+  const late = await d({ action: 'updateShared', collection: 'library', id: 's1', data: { takenBy: 'b' }, expect: { takenBy: null } }, me)
   assert.equal(late.code, 409)
-  assert.equal((await d({ action: 'incrementShared', collection: 'slots', id: 's1', field: 'seats', by: -1, expect: { takenBy: 'b' } }, me)).code, 409)
-  assert.equal((await d({ action: 'deleteShared', collection: 'slots', id: 's1', expect: { takenBy: 'a' } }, me)).code, 200)
+  assert.equal((await d({ action: 'incrementShared', collection: 'library', id: 's1', field: 'seats', by: -1, expect: { takenBy: 'b' } }, me)).code, 409)
+  assert.equal((await d({ action: 'deleteShared', collection: 'library', id: 's1', expect: { takenBy: 'a' } }, me)).code, 200)
 })
 
 test('ES256 tokens are verified with the project public key', async () => {

@@ -1,6 +1,7 @@
 import { serviceHeaders } from './_lib/auth.js'
 import { isGameIdShape } from './_lib/games.js'
 import { profilesFor } from './_lib/players.js'
+import { clientIp, rateLimited } from './_lib/guard.js'
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -8,6 +9,8 @@ export default async function handler(req, res) {
     res.status(204).end()
     return
   }
+  // Without PROXY_KEY every player behind the Worker shares one address, and a limit would hit all of them.
+  if (process.env.PROXY_KEY && rateLimited(`board:${clientIp(req)}`, 240, 60_000)) return res.status(429).json({ error: 'Too many requests' })
   const game = String(req.query?.game || '')
   const limit = Math.min(200, Math.max(1, Number(req.query?.limit) || 50))
   if (game && !isGameIdShape(game)) return res.status(400).json({ error: 'Invalid game id' })

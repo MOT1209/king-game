@@ -7,7 +7,8 @@
 // A game goes public at once unless the review agent (reviewAgent.js) finds a
 // danger in it: then it waits for a person.
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { getAuthUser, serviceHeaders } from './auth.js'
+import { getAuthUser, isSuspended, serviceHeaders } from './auth.js'
+import { bookUpload } from './fileQuota.js'
 import { clientIp, parseBody, rateLimited } from './guard.js'
 import { storeGet, storeSet } from './store.js'
 import { checkGame, MAX_GAME_BYTES, withSdk } from './gameCheck.js'
@@ -159,6 +160,7 @@ const TOOLS = {
     required: ['kind'],
     run: async (a, user) => {
       if (!['game', 'cover'].includes(a.kind)) throw new ToolError("kind must be 'game' or 'cover'.")
+      if (await isSuspended(user.id)) throw new ToolError('This account cannot upload files.')
       const { id, ticket } = makeTicket(user.id, a.kind)
       return {
         upload_id: id,
@@ -268,6 +270,7 @@ async function submitGame(a, user) {
     if (bytes.length > MAX_GAME_BYTES) throw new ToolError('Not sent. The file is over 4 MB once King SDK is added.')
     sdkAdded = ready.added
     warnings = check.warnings
+    if (!(await bookUpload(user, bytes.length))) throw new ToolError('Upload limit reached for this account. Try again tomorrow.')
     // always a new file: the published version must not change before approval
     data.htmlUrl = await saveFile('f_' + randomUUID().replace(/-/g, ''), user.id, 'game.html', 'text/html', bytes)
     data.playUrl = ''
@@ -357,6 +360,8 @@ async function upload(req, res) {
   if (!bytes) return res.status(413).json({ error: game ? 'The game is over 4 MB' : 'The cover is over 2 MB' })
   const type = game ? (/<!doctype html|<html|<head|<body|<script/i.test(bytes.slice(0, 2048).toString('utf8')) ? 'text/html' : '') : imageType(bytes)
   if (!type) return res.status(415).json({ error: game ? 'Not an HTML file' : 'The cover must be PNG, JPEG or WebP' })
+  if (await isSuspended(t.u)) return res.status(403).json({ error: 'This account cannot upload files' })
+  if (!(await bookUpload({ id: t.u }, bytes.length))) return res.status(413).json({ error: 'Upload limit reached for this account' })
   await saveFile(t.f, t.u, game ? 'game.html' : 'cover', type, bytes)
   return res.status(200).json({ ok: true, upload_id: t.f, sizeKB: Math.round(bytes.length / 1024) })
 }

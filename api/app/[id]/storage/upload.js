@@ -1,5 +1,6 @@
 import { storeSet as kvSet } from '../../../_lib/store.js'
-import { getAuthUser } from '../../../_lib/auth.js'
+import { getAuthUser, isSuspended } from '../../../_lib/auth.js'
+import { bookUpload } from '../../../_lib/fileQuota.js'
 import { cors, clientIp, rateLimited } from '../../../_lib/guard.js'
 
 const MAX_BYTES = 4 * 1024 * 1024 // Vercel's request body limit is ~4.5MB
@@ -72,6 +73,7 @@ async function handler(req, res) {
   if (declared > MAX_BYTES + 4096) { res.status(413).json({ error: 'File too large' }); return }
 
   try {
+    if (await isSuspended(user.id)) { res.status(403).json({ error: 'This account is suspended' }); return }
     const chunks = []
     let total = 0
     for await (const chunk of req) {
@@ -87,6 +89,7 @@ async function handler(req, res) {
     // Trust the bytes, not the declared type.
     const type = Object.keys(MAGIC).find((t) => MAGIC[t](file.data))
     if (!type) { res.status(415).json({ error: 'Unsupported file type' }); return }
+    if (!(await bookUpload(user, file.data.length))) { res.status(413).json({ error: 'Upload limit reached' }); return }
     file.contentType = type
     file.filename = String(file.filename || 'file').replace(/[^\w.\- ]/g, '_').slice(0, 100)
 

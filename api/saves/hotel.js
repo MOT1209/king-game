@@ -7,8 +7,8 @@
 // 401 on the save and the game keeps their save on the device only.
 import { getAuthUser, serviceHeaders } from '../_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody } from '../_lib/guard.js'
-import { storeGet, storeSet } from '../_lib/store.js'
-import { accountName } from '../_lib/players.js'
+import { storeGet, storeUpdate } from '../_lib/store.js'
+import { accountName, neutralName } from '../_lib/players.js'
 
 export const MAX_SAVE_BYTES = 64 * 1024
 // Numbers come from the player's own browser, so they are only checked for plausibility (see the report to the owner):
@@ -44,7 +44,7 @@ export function boardNumbers(save) {
 
 /** Account name for the board, or null for a suspended account. Never the e-mail address. */
 async function boardName(user) {
-  const fallback = `لاعب-${String(user.id).replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase()}`
+  const fallback = neutralName(user.id)
   const { url, headers } = serviceHeaders()
   if (!url || !headers.apikey) return fallback
   try {
@@ -57,10 +57,8 @@ async function boardName(user) {
   }
 }
 
-async function readBoard() {
-  const board = await storeGet(BOARD_KEY)
-  return board && typeof board.players === 'object' && board.players ? board.players : {}
-}
+const playersOf = (board) => (board && typeof board.players === 'object' && board.players ? board.players : {})
+const readBoard = async () => playersOf(await storeGet(BOARD_KEY))
 
 /** Players sorted for one board (earned: high first, speed: fast first), zero entries left out. */
 function ranked(players, metric) {
@@ -73,18 +71,28 @@ function ranked(players, metric) {
 async function publishBoard(user, save) {
   const { earned, speed } = boardNumbers(save)
   if (!earned && !speed) return
-  const players = await readBoard()
-  const cur = players[user.id]
-  const nextEarned = Math.max(cur?.earned || 0, earned)
-  const nextSpeed = cur?.speed && speed ? Math.min(cur.speed, speed) : cur?.speed || speed || 0
-  if (cur && nextSpeed === (cur.speed || 0) && nextEarned < (cur.earned || 0) * REFRESH_FACTOR && Date.now() - Date.parse(cur.at) < REFRESH_MS) return
+  // the player's new row, or null when the stored one is good enough
+  const nextRow = (cur) => {
+    const nextEarned = Math.max(cur?.earned || 0, earned)
+    const nextSpeed = cur?.speed && speed ? Math.min(cur.speed, speed) : cur?.speed || speed || 0
+    if (cur && nextSpeed === (cur.speed || 0) && nextEarned < (cur.earned || 0) * REFRESH_FACTOR && Date.now() - Date.parse(cur.at) < REFRESH_MS) return null
+    return { earned: nextEarned, speed: nextSpeed, at: new Date().toISOString() }
+  }
+  if (!nextRow((await readBoard())[user.id])) return
   const name = await boardName(user)
   if (!name) return
-  players[user.id] = { name, earned: nextEarned, speed: nextSpeed, at: new Date().toISOString() }
+  await storeUpdate(BOARD_KEY, (board) => {
+    const players = playersOf(board)
+    const row = nextRow(players[user.id])
+    return row ? { players: trimBoard({ ...players, [user.id]: { name, ...row } }, user.id) } : undefined
+  })
+}
+
+/** Keeps the best players of both boards, and always the one who just played. */
+function trimBoard(players, uid) {
   const keep = new Set([...ranked(players, 'earned').slice(0, BOARD_KEEP), ...ranked(players, 'speed').slice(0, BOARD_KEEP)].map(([id]) => id))
-  keep.add(user.id)
-  const out = Object.fromEntries(Object.entries(players).filter(([id]) => keep.has(id)))
-  await storeSet(BOARD_KEY, { players: out })
+  keep.add(uid)
+  return Object.fromEntries(Object.entries(players).filter(([id]) => keep.has(id)))
 }
 
 async function sendBoard(res, user) {
@@ -128,14 +136,16 @@ export default async function handler(req, res) {
   if (!validSave(save)) return res.status(400).json({ error: 'Invalid save' })
   if (Buffer.byteLength(JSON.stringify(save)) > MAX_SAVE_BYTES) return res.status(413).json({ error: 'Save too large' })
   // Same rule as the game: the save with more play time wins, so an old tab can never overwrite newer progress.
-  if (stored?.save && Number(stored.save.play_time) > save.play_time) {
-    return res.status(409).json({ error: 'A newer save exists', save: stored.save })
-  }
+  let newer = null
   try {
-    await storeSet(keyOf(user.id), { save, updatedAt: new Date().toISOString() })
+    await storeUpdate(keyOf(user.id), (now) => {
+      newer = now?.save && Number(now.save.play_time) > save.play_time ? now.save : null
+      return newer ? undefined : { save, updatedAt: new Date().toISOString() }
+    })
   } catch {
     return res.status(503).json({ error: 'Storage unavailable' })
   }
+  if (newer) return res.status(409).json({ error: 'A newer save exists', save: newer })
   try {
     await publishBoard(user, save)
   } catch {} // the board is best effort: a failed write must not fail the save

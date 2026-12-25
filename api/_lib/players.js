@@ -8,6 +8,9 @@ export function accountName(p) {
   return String(p.display_name || p.username || '').trim().slice(0, 40)
 }
 
+/** Shown when an account has no name. Never made from the e-mail address. */
+export const neutralName = (id) => `لاعب-${String(id || '').replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase()}`
+
 /** Map user_id -> { name, avatar, role, suspended } for the ids in `rows`. Never throws. */
 export async function profilesFor(base, headers, rows) {
   const ids = [...new Set((rows || []).map((r) => r && r.user_id).filter((id) => UUID.test(String(id || ''))))]
