@@ -5,6 +5,8 @@ import { useI18n } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { gameTitleIn } from '../site'
 import { useFrameScore } from '../hooks/useFrameScore'
+import { useFrameSave } from '../hooks/useCloudSave'
+import SaveStatus from '../components/SaveStatus'
 
 export default function GameMine() {
   const { t, lang } = useI18n()
@@ -20,6 +22,8 @@ export default function GameMine() {
   const [failed, setFailed] = useState(false)
   const [nonce, setNonce] = useState(0)
   const flash = useFrameScore(frameRef, gkey)
+  // العوالم واحدة للبطاقتين. اللعبة تُفتح بعد وضع حفظ اللاعب في مكانه على الجهاز
+  const cloud = useFrameSave('kingcraft')
 
   usePageMeta({
     title: `${title} | King Game`,
@@ -34,7 +38,9 @@ export default function GameMine() {
   // If the iframe never fires onLoad (offline / blocked asset) show a retry
   // instead of an endless loader. 15s is enough for the ~700KB three.js build.
   useEffect(() => {
+    if (!cloud.mounted) return undefined
     fatalRef.current = false
+    setReady(false)
     setFailed(false)
     const timer = window.setTimeout(() => {
       setReady((wasReady) => {
@@ -43,7 +49,7 @@ export default function GameMine() {
       })
     }, 15000)
     return () => window.clearTimeout(timer)
-  }, [src])
+  }, [src, cloud.mounted])
 
   // جسر King Craft: اللعبة تنادي ready/error داخل الإطار، والنقاط يلتقطها useFrameScore.
   useEffect(() => {
@@ -97,6 +103,7 @@ export default function GameMine() {
         </Link>
         <div className="min-w-0 flex-1 truncate text-center text-[14px] font-bold text-white/85">{title}</div>
         <div className="flex shrink-0 items-center gap-2">
+          <SaveStatus cloud={cloud} />
           <a
             href={src}
             target="_blank"
@@ -124,7 +131,7 @@ export default function GameMine() {
         >
           <ArrowRight className="h-4 w-4 ltr:rotate-180" />
         </Link>
-        <iframe
+        {cloud.mounted && <iframe
           key={src}
           ref={frameRef}
           title={title}
@@ -140,7 +147,7 @@ export default function GameMine() {
           allow="fullscreen; pointer-lock; autoplay"
           allowFullScreen
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
-        />
+        />}
 
         {flash && (
           <div className="pointer-events-none absolute inset-x-4 bottom-6 z-20 mx-auto max-w-xs rounded-2xl border border-amber-400/30 bg-[#0A2A34]/95 px-4 py-2.5 text-center text-[12px] text-amber-100 shadow-2xl">

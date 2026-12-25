@@ -24,6 +24,8 @@ const NAME_RE = /^[A-Za-z0-9_.-]{1,64}$/
 const UID_RE = /^[A-Za-z0-9:_-]{6,128}$/
 const MAX_ROWS = 2000
 const MAX_RECORD_BYTES = 64 * 1024
+// King SDK promises developer games 200 KB (src/pages/Play.jsx), plus the wrapper around it
+const MAX_SDK_SAVE_BYTES = 210 * 1024
 const MAX_BATCH = 50
 const MAX_LIMIT = 1000
 // The shared collections. staff: who may change every row. members: what any
@@ -76,14 +78,14 @@ async function readCol(key) {
 function now() { return new Date().toISOString() }
 function genId() { return 'r_' + globalThis.crypto.randomUUID().replace(/-/g, '') }
 
-function clean(data) {
+function clean(data, max = MAX_RECORD_BYTES) {
   const out = {}
   if (!data || typeof data !== 'object' || Array.isArray(data)) return out
   for (const [k, v] of Object.entries(data)) {
     if (DANGEROUS.has(k) || k.startsWith('_') || k === 'id') continue
     out[k] = v
   }
-  if (JSON.stringify(out).length > MAX_RECORD_BYTES) throw new HttpError(413, 'Record too large')
+  if (JSON.stringify(out).length > max) throw new HttpError(413, 'Record too large')
   return out
 }
 
@@ -261,6 +263,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
   }
   const canTouch = (row) => !shared || anyone || admin || (row && row._createdBy === user.id && rule.members.includes('update'))
 
+  const limit = !shared && collection === 'saves' ? MAX_SDK_SAVE_BYTES : MAX_RECORD_BYTES
   // Runs again on fresh rows when another instance wrote the collection meanwhile.
   const change = (rows, save) => {
     const stamp = (extra = {}) => ({ ...extra, ...(shared ? { _createdBy: user.id } : {}) })
@@ -270,7 +273,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
       const id = String(body.id || genId()).slice(0, 128)
       const idx = rows.findIndex((r) => r.id === id)
       if (idx >= 0 && !canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
-      const record = { id, ...clean(body.data), ...stamp(), ...expires, _createdAt: now(), _updatedAt: now() }
+      const record = { id, ...clean(body.data, limit), ...stamp(), ...expires, _createdAt: now(), _updatedAt: now() }
       if (idx >= 0) rows[idx] = record; else rows.push(record)
       save(rows)
       return record
@@ -284,7 +287,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
         const id = String(idField && r?.[idField] != null ? r[idField] : genId()).slice(0, 128)
         const idx = rows.findIndex((x) => x.id === id)
         if (idx >= 0 && !canTouch(rows[idx])) continue
-        const record = { id, ...clean(r), ...stamp(), ...expires, _createdAt: now(), _updatedAt: now() }
+        const record = { id, ...clean(r, limit), ...stamp(), ...expires, _createdAt: now(), _updatedAt: now() }
         if (idx >= 0) rows[idx] = record; else rows.push(record)
         inserted.push(record)
       }
@@ -298,7 +301,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
       if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
       if (!meetsExpect(rows[idx], body.expect)) throw new HttpError(409, 'EXPECT_FAILED')
       const prev = rows[idx]
-      const data = clean(body.data)
+      const data = clean(body.data, limit)
       if (shared && collection === 'community' && !agent && data.status) {
         // A reviewer said no (the agent never rejects): a new version goes to a person again.
         if (data.status === 'pending' && (prev.status === 'rejected' || (prev.status === 'needs_changes' && !prev.agent))) data.manual = true
@@ -326,7 +329,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
       const idx = rows.findIndex((r) => r.id === id)
       if (idx >= 0 && !canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
       const prev = idx >= 0 ? rows[idx] : {}
-      const record = { ...prev, ...clean(body.data), id, ...expires, _updatedAt: now() }
+      const record = { ...prev, ...clean(body.data, limit), id, ...expires, _updatedAt: now() }
       if (idx < 0) { record._createdAt = now(); if (shared) record._createdBy = user.id }
       if (idx >= 0) rows[idx] = record; else rows.push(record)
       save(rows)

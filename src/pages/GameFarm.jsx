@@ -73,6 +73,9 @@ import {
   storeCount,
 } from '../game/farmLogic'
 import { db } from '../lib/db'
+import SaveStatus from '../components/SaveStatus'
+import { useCloudSave } from '../hooks/useCloudSave'
+import { cloudChanged } from '../lib/cloudSave'
 import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { submitScore } from '../hooks/useLeaderboard'
@@ -279,42 +282,22 @@ export default function GameFarm() {
     tRef.current = t
   }, [t])
 
-  useEffect(() => {
-    let alive = true
-    const now = Date.now()
-    const local = readBackup()
-    db.get('farm', 'main')
-      .then((row) => {
-        if (!alive) return
-        let source = migrateFarm(row, now)
-        // نسخة الجهاز أحدث (حفظ فشل سابقًا/لعب بلا خادم) → نأخذها بدل ضياع التقدّم
-        if (local) {
-          const backup = migrateFarm(local, now)
-          if (Number(backup.dayStartedAt) > Number(source.dayStartedAt)) source = backup
-        }
-        const caught = catchUp(source, now)
-        apply(caught.farm)
-        setLoaded(true)
-        if (caught.days > 0) window.setTimeout(() => flash(tRef.current('farm.msg.offline', { n: caught.days })), 900)
-      })
-      .catch(() => {
-        if (!alive) return
-        // فشل الخادم لا يمسح الحفظ: نكمل من النسخة المحلية بدل حالة جديدة
-        const caught = catchUp(migrateFarm(local, now), now)
-        apply(caught.farm)
-        setLoaded(true)
-        if (caught.days > 0) window.setTimeout(() => flash(tRef.current('farm.msg.offline', { n: caught.days })), 900)
-      })
-    return () => {
-      alive = false
-    }
-  }, [apply, flash])
+  // الحفظ السحابي يضع النسخة الصحيحة على الجهاز (حساب اللاعب أو جهازه)، ثم نقرؤها من هنا
+  const cloud = useCloudSave('farm', {
+    onLoaded: () => {
+      const now = Date.now()
+      const caught = catchUp(migrateFarm(readBackup(), now), now)
+      apply(caught.farm)
+      setLoaded(true)
+      if (caught.days > 0) window.setTimeout(() => flash(tRef.current('farm.msg.offline', { n: caught.days })), 900)
+    },
+  })
 
   /* حفظ تلقائي + حفظ فوري عند مغادرة الصفحة */
   const saveNow = useCallback(() => {
     if (!loaded) return
     writeBackup(farmRef.current)
-    db.upsert('farm', farmRef.current, 'main').catch(() => {})
+    cloudChanged('farm')
   }, [loaded])
 
   useEffect(() => {
@@ -578,6 +561,7 @@ export default function GameFarm() {
                 {t('farm.day', { n: farm.day })} · {t('season.' + season)} · {t('farm.level', { n: level.level })}
               </div>
             </div>
+            <SaveStatus cloud={cloud} className="!h-8 !rounded-lg !px-2" />
             <button
               onClick={() => {
                 setMenuView('main')

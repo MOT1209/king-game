@@ -1,10 +1,10 @@
 /**
  * ملف اللاعب في سباق الدراجات: المحفظة، الكراج، التطويرات، المهام اليومية، الإعدادات.
  *
- * يُحفظ في مجموعة 'moto' الخاصة باللاعب (حسابه أو جهازه) عبر db، مع نسخة محلية
- * فورية. شبح «مسار اليوم» كبير الحجم فيبقى في localStorage على الجهاز فقط.
+ * يُحفظ فورًا على الجهاز، ثم في حساب اللاعب عبر الحفظ السحابي (useCloudSave).
+ * شبح «مسار اليوم» كبير الحجم فيبقى في localStorage على الجهاز فقط.
  */
-import { db } from '../lib/db'
+import { cloudChanged } from '../lib/cloudSave'
 
 const LOCAL_KEY = 'king:moto:profile'
 const GHOST_KEY = 'king:moto:ghost'
@@ -129,25 +129,6 @@ export function loadLocal() {
   }
 }
 
-export async function loadProfile() {
-  const local = loadLocal()
-  try {
-    const row = await db.get('moto', 'profile')
-    if (row && typeof row === 'object') {
-      const remote = freshen(merge(DEFAULT_PROFILE, row))
-      // الأحدث يفوز: نقارن رصيد العملات + إجمالي المكتسب، لا عدد الجولات،
-      // حتى لا تبتلع نسخة قديمة كثيرة الجولات رصيدًا أكبر حُفظ على جهاز آخر.
-      const wealth = (p) => (Number(p.coins) || 0) + (Number(p.stats.totalCoins) || 0)
-      const best = wealth(remote) >= wealth(local) ? remote : local
-      saveLocal(best)
-      return best
-    }
-  } catch {
-    /* بلا اتصال: النسخة المحلية */
-  }
-  return local
-}
-
 function saveLocal(p) {
   try {
     localStorage.setItem(LOCAL_KEY, JSON.stringify(p))
@@ -156,13 +137,9 @@ function saveLocal(p) {
   }
 }
 
-let saveTimer = null
-export function saveProfile(p) {
+export function saveProfile(p, opts) {
   saveLocal(p)
-  if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => {
-    db.upsert('moto', p, 'profile').catch(() => {})
-  }, 600)
+  cloudChanged('moto', opts)
 }
 
 export function lookOf(p) {

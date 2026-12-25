@@ -8,6 +8,8 @@ import { createArena3D } from '../game/arena3d'
 import { loadArenaSettings, saveArenaSettings, vibrate } from '../game/arenaSettings'
 import { sound } from '../lib/sound'
 import { db } from '../lib/db'
+import SaveStatus from '../components/SaveStatus'
+import { useCloudSave } from '../hooks/useCloudSave'
 import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { submitScore, ensurePlayerName } from '../hooks/useLeaderboard'
@@ -15,7 +17,7 @@ import { usePageMeta } from '../hooks/usePageMeta'
 import { bumpPlayCount } from '../lib/backend'
 import { scoreNoticeKey } from '../lib/pendingScores'
 import { runParams, finishRun, buyItem, buyUpgrade, lookOf, todayKey } from '../game/arenaLogic'
-import { loadLocal, loadProfile, saveProfile } from '../game/arenaProfile'
+import { loadLocal, saveProfile } from '../game/arenaProfile'
 import ArenaMenu from './arena/ArenaMenu'
 
 const GAME_ID = 'arena'
@@ -76,20 +78,18 @@ export default function GameArena() {
       .catch(() => {})
   }, [])
 
-  useEffect(() => {
-    let alive = true
-    loadProfile().then((p) => {
-      if (alive) setProfile(p)
-    })
-    return () => {
-      alive = false
-    }
-  }, [])
+  const cloud = useCloudSave(GAME_ID, {
+    onLoaded: () => {
+      const p = loadLocal()
+      profileRef.current = p
+      setProfile(p)
+    },
+  })
 
-  const updateProfile = (next) => {
+  const updateProfile = (next, opts) => {
     profileRef.current = next
     setProfile(next)
-    saveProfile(next)
+    saveProfile(next, opts)
   }
 
   // الفارس في القائمة يلبس ما اختاره اللاعب
@@ -144,7 +144,7 @@ export default function GameArena() {
       }
       setSavedName(ensurePlayerName())
       const res = finishRun(profileRef.current, { coins: s.coins || 0, wave: s.wave || 1, score: sc, mode: run.mode, day: run.day, rule: run.rule })
-      updateProfile(res.profile)
+      updateProfile(res.profile, { now: true })
       setEarned(res.earned)
       setDailyNew(res.dailyBest)
     }
@@ -275,6 +275,8 @@ export default function GameArena() {
             </div>
           </div>
         )}
+
+        <SaveStatus cloud={cloud} hidden={phase === 'playing'} className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] start-3 z-[45]" />
 
         {ready && phase === 'playing' && (
           <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-3 p-3 pt-[calc(env(safe-area-inset-top,0px)+0.6rem)]">

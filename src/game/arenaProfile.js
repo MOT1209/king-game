@@ -1,9 +1,9 @@
 /**
- * ساحة الملك — حفظ الملف الدائم: نسخة فورية على الجهاز، ونسخة في مجموعة 'arena'
- * الخاصة باللاعب (حسابه أو جهازه) عبر db. المنطق نفسه في arenaLogic.js.
+ * ساحة الملك — حفظ الملف الدائم: نسخة فورية على الجهاز، ثم الحفظ السحابي (useCloudSave).
+ * المنطق نفسه في arenaLogic.js.
  */
-import { db } from '../lib/db'
-import { mergeProfile, freshen, wealth, DEFAULT_PROFILE } from './arenaLogic'
+import { cloudChanged } from '../lib/cloudSave'
+import { mergeProfile, freshen, DEFAULT_PROFILE } from './arenaLogic'
 
 const LOCAL_KEY = 'king:arena:profile'
 
@@ -23,28 +23,7 @@ function saveLocal(p) {
   }
 }
 
-/** يقرأ نسخة الحساب ويختار الأغنى بينها وبين نسخة الجهاز */
-export async function loadProfile() {
-  const local = loadLocal()
-  try {
-    const row = await db.get('arena', 'profile')
-    if (row && typeof row === 'object') {
-      const remote = freshen(mergeProfile(row))
-      const best = wealth(remote) >= wealth(local) ? remote : local
-      saveLocal(best)
-      return best
-    }
-  } catch {
-    /* بلا اتصال: النسخة المحلية */
-  }
-  return local
-}
-
-let saveTimer = null
-export function saveProfile(p) {
+export function saveProfile(p, opts) {
   saveLocal(p)
-  if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => {
-    db.upsert('arena', p, 'profile').catch(() => {})
-  }, 600)
+  cloudChanged('arena', opts)
 }

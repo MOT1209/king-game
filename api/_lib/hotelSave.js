@@ -5,10 +5,10 @@
 //   GET  /api/saves/hotel?board=1    public top 10 of both boards + the caller's rank when signed in
 // Stored in the shared key/value store: save:hotel:<account id> and board:hotel. Guests have no account, so they get
 // 401 on the save and the game keeps their save on the device only.
-import { getAuthUser, serviceHeaders } from '../_lib/auth.js'
-import { cors, clientIp, rateLimited, parseBody } from '../_lib/guard.js'
-import { storeGet, storeUpdate } from '../_lib/store.js'
-import { accountName, neutralName } from '../_lib/players.js'
+import { getAuthUser, serviceHeaders } from './auth.js'
+import { cors, clientIp, rateLimited, parseBody } from './guard.js'
+import { storeGet, storeUpdate } from './store.js'
+import { accountName, neutralName } from './players.js'
 
 export const MAX_SAVE_BYTES = 64 * 1024
 // Numbers come from the player's own browser, so they are only checked for plausibility (see the report to the owner):

@@ -5,13 +5,17 @@ import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useFrameScore } from '../hooks/useFrameScore'
+import { useFrameSave } from '../hooks/useCloudSave'
+import SaveStatus from './SaveStatus'
 
 /** لعبة HTML مستقلة من public/games تعمل داخل الموقع بإطار كامل الشاشة. */
-export default function EmbeddedGame({ id, path, background }) {
+export default function EmbeddedGame({ id, path, background, statusClass = 'left-3 top-3' }) {
   const { t, lang } = useI18n()
   const title = gameTitleIn(id, lang)
   const frameRef = useRef(null)
   const flash = useFrameScore(frameRef, id)
+  // اللعبة تُفتح بعد أن يوضع حفظ اللاعب في مكانه على الجهاز
+  const cloud = useFrameSave(id)
 
   usePageMeta({
     title: `${title} | King Game`,
@@ -21,13 +25,14 @@ export default function EmbeddedGame({ id, path, background }) {
 
   return (
     <div className="fixed inset-0" style={{ background }}>
-      <iframe
+      {cloud.mounted && <iframe
         ref={frameRef}
         src={`${import.meta.env.BASE_URL || '/'}games/${path}`}
         title={title}
         className="h-full w-full border-0"
         allow="autoplay; fullscreen"
-      />
+      />}
+      <SaveStatus cloud={cloud} className={`absolute z-10 ${statusClass}`} />
       <Link
         to="/"
         aria-label={t('moto.back')}
