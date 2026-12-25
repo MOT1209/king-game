@@ -16,11 +16,15 @@ export async function profilesFor(base, headers, rows) {
   const ids = [...new Set((rows || []).map((r) => r && r.user_id).filter((id) => UUID.test(String(id || ''))))]
   if (!ids.length) return {}
   try {
-    const r = await fetch(`${base}/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,display_name,username,avatar_url,role,suspended`, { headers })
-    if (!r.ok) return {}
-    const list = await r.json()
+    // 100 ids per request: a longer list does not fit in an address
+    const parts = []
+    for (let i = 0; i < ids.length; i += 100) parts.push(ids.slice(i, i + 100))
+    const lists = await Promise.all(parts.map(async (part) => {
+      const r = await fetch(`${base}/rest/v1/profiles?id=in.(${part.join(',')})&select=id,display_name,username,avatar_url,role,suspended`, { headers })
+      return r.ok ? r.json() : []
+    }))
     const map = {}
-    for (const p of Array.isArray(list) ? list : []) {
+    for (const p of lists.flat()) {
       map[p.id] = { name: accountName(p), avatar: p.avatar_url || '', role: p.role || 'user', suspended: p.suspended === true }
     }
     // Like the site itself (src/lib/auth.js): when the profile has no photo or name,

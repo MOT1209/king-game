@@ -9,7 +9,8 @@ import { useI18n, siteText } from '../i18n'
 import { usePlays } from '../hooks/useGamePlays'
 import LangSwitch from '../components/LangSwitch'
 import NotificationsBell from '../components/NotificationsBell'
-import { useLeaderboard } from '../hooks/useLeaderboard'
+import { useAllBoards } from '../hooks/useLeaderboard'
+import { hasBoard } from '../../shared/scoreRules.js'
 import Logo from '../components/Logo'
 import Avatar from '../components/Avatar'
 import DailyChallenge from '../components/DailyChallenge'
@@ -125,7 +126,6 @@ export default function HomePage() {
   const navigate = useNavigate()
   const { data } = useLiveShared('site')
   const { data: lib, loading: libLoading } = useLiveShared('library', { order: '-publishedAt' })
-  const { rows: board } = useLeaderboard(null, 200)
   const playsMap = usePlays()
   const hidden = useHiddenGames()
   const libReady = useLibraryReady()
@@ -169,21 +169,18 @@ export default function HomePage() {
     }
   }, [])
 
-  /** أفضل نتيجة عالمية لكل لعبة — لترتيب «الأعلى نتيجة» */
-  const globalBest = useMemo(() => {
-    const map = {}
-    for (const r of board || []) {
-      if (!r || !r.game) continue
-      const n = Number(r.score) || 0
-      if (!map[r.game] || n > map[r.game]) map[r.game] = n
-    }
-    return map
-  }, [board])
 
   const query = q.trim().toLowerCase()
   // الألعاب التي أخفاها المالك من لوحة الإدارة — لا تظهر في المكتبة
   // المكتبة من الخادم (ترتيب + حالة)، والزخرفة من site.js
   const library = useGameLibrary()
+  /** أفضل نتيجة عالمية لكل لعبة — لترتيب «الأعلى نتيجة» */
+  const boardKeys = useMemo(
+    () => [...library.map((g) => g.key), ...(lib || []).filter((g) => g && g.id).map((g) => 'g:' + g.id)].filter(hasBoard).slice(0, 60),
+    [library, lib],
+  )
+  const { boards } = useAllBoards(boardKeys, 1)
+  const globalBest = useMemo(() => Object.fromEntries(Object.entries(boards).map(([k, rows]) => [k, rows[0]?.score || 0])), [boards])
   // نص اللعبة من القاموس، وإلا عنوانها من الخادم: لعبة جديدة بلا ترجمة تُقرأ باسمها
   const gtext = useCallback((g, part) => gameText(t, g, part), [t])
 

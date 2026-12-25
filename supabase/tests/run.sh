@@ -10,7 +10,12 @@ psql -X -q -d postgres -c "drop database if exists $DB" -c "create database $DB"
 run tests/local_stub.sql
 for f in migrations/*.sql; do run "$f"; done
 run migrations/0005_phase2_security.sql   # re-run is safe
+run migrations/0006_leaderboards.sql      # re-run is safe
 run tests/0005_policies.sql
+run tests/0006_leaderboards.sql
+run rollback/0006_leaderboards_down.sql
+run migrations/0006_leaderboards.sql
+run tests/0006_leaderboards.sql
 run rollback/0005_phase2_security_down.sql
 run migrations/0005_phase2_security.sql   # up again after the rollback
 run tests/0005_policies.sql

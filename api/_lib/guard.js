@@ -72,12 +72,13 @@ function mac(payload) {
   return createHmac('sha256', secret()).update(payload).digest('base64url')
 }
 
-export function signPlayToken(game) {
-  const payload = Buffer.from(JSON.stringify({ g: game, t: Date.now(), n: Math.random().toString(36).slice(2, 10) })).toString('base64url')
+/** `uid`: the account that opened the game, or null for a guest. */
+export function signPlayToken(game, uid = null) {
+  const payload = Buffer.from(JSON.stringify({ g: game, t: Date.now(), n: Math.random().toString(36).slice(2, 10), ...(uid ? { u: uid } : {}) })).toString('base64url')
   return `${payload}.${mac(payload)}`
 }
 
-/** Returns { game, startedAt, id } or null. */
+/** Returns { game, startedAt, id, uid } or null. */
 export function verifyPlayToken(token) {
   try {
     if (!secret()) return null
@@ -88,7 +89,7 @@ export function verifyPlayToken(token) {
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null
     const d = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
     if (!d?.g || !Number.isFinite(d.t)) return null
-    return { game: d.g, startedAt: d.t, id: sig }
+    return { game: d.g, startedAt: d.t, id: sig, uid: d.u || null }
   } catch {
     return null
   }

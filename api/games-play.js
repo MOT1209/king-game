@@ -1,4 +1,4 @@
-import { serviceHeaders } from './_lib/auth.js'
+import { getAuthUser, serviceHeaders } from './_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody, signPlayToken, canSign } from './_lib/guard.js'
 import { isGameIdShape, resolveGame, ensureGameRow } from './_lib/games.js'
 
@@ -15,7 +15,7 @@ export default async function handler(req, res) {
 
   const ip = clientIp(req)
   const limited = rateLimited(`play:${ip}`, 30, 60_000)
-  const token = canSign() ? signPlayToken(game) : null
+  const token = canSign() ? signPlayToken(game, (await getAuthUser(req))?.id) : null
   if (limited) return res.status(200).json({ ok: true, counted: false, token })
 
   const { url, headers } = serviceHeaders()

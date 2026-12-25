@@ -18,8 +18,11 @@ import {
   Languages,
   Loader2,
 } from 'lucide-react'
-import { gameCover, gameText } from '../site'
+import { gameCover, gameText, gameTitleIn } from '../site'
 import { useMyBoards } from '../hooks/useMyBoards'
+import { fetchProgress } from '../lib/backend'
+import { ACHIEVEMENTS } from '../../shared/achievements.js'
+import { hasBoard } from '../../shared/scoreRules.js'
 import { useI18n, LANG_LABEL } from '../i18n'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
@@ -81,7 +84,29 @@ export default function Profile() {
   }, [saved])
 
   // أفضل نتيجة وترتيب في كل لعبة + الشارات: لوحة لكل لعبة على حدة
-  const { library, standing, stats, badges } = useMyBoards(0, 100)
+  const mine = useMyBoards(0, 100)
+  const library = useMemo(() => mine.library.filter((g) => hasBoard(g.key)), [mine.library])
+  // الحساب: الأرقام والشارات من الخادم، والشارة المكتسبة تبقى. الزائر: من اللوحات على هذا الجهاز.
+  const [progress, setProgress] = useState(null)
+  const uid = acct.user && !String(acct.user.id || '').startsWith('guest:') ? acct.user.id : ''
+  useEffect(() => {
+    setProgress(null)
+    if (!uid) return undefined
+    let alive = true
+    fetchProgress().then((p) => alive && setProgress(p))
+    return () => {
+      alive = false
+    }
+  }, [uid])
+  const standing = progress ? progress.standing : mine.standing
+  const stats = progress ? progress.stats : mine.stats
+  const badges = progress
+    ? ACHIEVEMENTS.map((a) => {
+        const got = progress.achievements.find((x) => x.key === a.key)
+        return { key: a.key, emoji: a.emoji, earned: !!got?.at, at: got?.at, progress: got?.progress || [0, 1] }
+      })
+    : mine.badges
+  const recent = progress?.recent || []
   const bests = useMemo(() => Object.fromEntries(Object.entries(standing).map(([k, v]) => [k, v.score])), [standing])
   const ranks = useMemo(() => Object.fromEntries(Object.entries(standing).map(([k, v]) => [k, v.rank])), [standing])
   const played = library.filter((g) => (bests[g.key] || 0) > 0)
@@ -264,6 +289,7 @@ export default function Profile() {
               )
             })}
           </ul>
+          {!uid && <p className="mt-2 text-[11px] leading-relaxed text-white/45">{t('badges.guest')}</p>}
         </section>
 
         <section className="mt-6">
@@ -273,6 +299,13 @@ export default function Profile() {
               { label: t('account.stats.games'), value: `${played.length}/${library.length}` },
               { label: t('account.stats.total'), value: totalPoints },
               { label: t('account.stats.rank'), value: bestRank ? '#' + bestRank : '—' },
+              ...(progress
+                ? [
+                    { label: t('account.stats.rounds'), value: stats.rounds },
+                    { label: t('account.stats.streak'), value: stats.streak },
+                    { label: t('account.stats.crowns'), value: stats.crowns },
+                  ]
+                : []),
             ].map((s) => (
               <div key={s.label} className="panel rounded-2xl px-3 py-3 text-center">
                 <div className="font-display text-xl leading-tight text-amber-200">{s.value}</div>
@@ -310,6 +343,21 @@ export default function Profile() {
             })}
           </div>
         </section>
+
+        {recent.length > 0 && (
+          <section className="mt-6">
+            <h2 className="mb-3 font-display text-lg text-white/95">{t('account.recent')}</h2>
+            <ul className="panel divide-y divide-white/[0.06] rounded-2xl px-3">
+              {recent.map((r) => (
+                <li key={r.id} className="flex items-center gap-3 py-2.5 text-[12.5px]">
+                  <span className="min-w-0 flex-1 truncate text-white/85">{gameTitleIn(r.game, lang) || t('home.community.tagFallback')}</span>
+                  <span className="text-[11px] text-white/40">{new Date(r.at).toLocaleDateString(lang)}</span>
+                  <span className="w-16 text-end font-display text-[15px] tabular-nums text-amber-200">{Number(r.score).toLocaleString('en')}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="panel mt-4 rounded-3xl p-4">
           <div className="mb-2 flex items-center gap-2 text-[12px] text-white/60">

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { auth } from '../lib/auth'
-import { fetchLeaderboard, recordScore } from '../lib/backend'
+import { fetchBoards, fetchLeaderboard, recordScore } from '../lib/backend'
 
 export const LB_COLLECTION = 'game_results'
 const NAME_KEY = 'king:playerName'
@@ -105,32 +105,43 @@ export function useLiveTick(ms = 20000) {
   return tick
 }
 
-/** since=YYYY-MM-DD for a period: 'today', 'week', or '' (all time). UTC, like the server. */
+/** since=YYYY-MM-DD for a period: 'today', 'week' (7 days), 'month' (from the 1st), or '' (all time). UTC, like the server. */
 export function sinceFor(period) {
   if (period === 'today') return new Date().toISOString().slice(0, 10)
   if (period === 'week') return new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10)
+  if (period === 'month') return new Date().toISOString().slice(0, 8) + '01'
   return ''
 }
 
+/**
+ * One game: one row per player, best first. `total`: players on the board; `mine`: { rank, score } of the
+ * signed-in account, also when it is below `limit`. Without a game: the highest results of all games, every one of them.
+ */
 export function useLeaderboard(game = null, limit = 200, since = '', tick = 0) {
   const [rows, setRows] = useState([])
+  const [info, setInfo] = useState({ total: 0, me: null })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [updatedAt, setUpdatedAt] = useState(0)
   const lastKey = useRef('')
   useEffect(() => {
     let alive = true
-    const key = `${game}|${limit}|${since}`
+    const key = `${game}|${since}`
     // a live refresh keeps the list on screen; a new game or period shows loading
     if (lastKey.current !== key) {
       lastKey.current = key
       setRows([])
+      setInfo({ total: 0, me: null })
       setLoading(true)
     }
-    fetchLeaderboard(game, limit, since)
-      .then((list) => {
+    const read = game
+      ? fetchBoards([game], limit, since).then((b) => b[game])
+      : fetchLeaderboard(null, limit, since).then((list) => ({ rows: list, total: 0, me: null }))
+    read
+      .then((b) => {
         if (!alive) return
-        setRows(Array.isArray(list) ? list : [])
+        setRows(Array.isArray(b.rows) ? b.rows : [])
+        setInfo({ total: b.total || 0, me: b.me || null })
         setError(null)
         setUpdatedAt(Date.now())
       })
@@ -154,7 +165,7 @@ export function useLeaderboard(game = null, limit = 200, since = '', tick = 0) {
         .sort((a, b) => b.score - a.score),
     [rows, game],
   )
-  return { rows: sorted, loading, error, updatedAt }
+  return { rows: sorted, total: info.total, mine: info.me, loading, error, updatedAt }
 }
 
 /** Who a row belongs to: the account if there is one, else the typed name. */
@@ -176,11 +187,13 @@ export function bestPerPlayer(rows) {
 }
 
 /**
- * All games at once: one fetch per game, so a game with small numbers
+ * All games at once, each with its own list, so a game with small numbers
  * (farm) is not pushed out by a game with big ones (bike racing).
+ * places: { [game]: { total, me } }, see useLeaderboard.
  */
 export function useAllBoards(gameKeys, perGame = 60, since = '', tick = 0) {
   const [boards, setBoards] = useState({})
+  const [places, setPlaces] = useState({})
   const [loading, setLoading] = useState(true)
   const keyList = gameKeys.join(',')
   const lastKey = useRef('')
@@ -190,26 +203,26 @@ export function useAllBoards(gameKeys, perGame = 60, since = '', tick = 0) {
     if (lastKey.current !== key) {
       lastKey.current = key
       setBoards({})
+      setPlaces({})
       setLoading(true)
     }
-    Promise.all(
-      keyList.split(',').filter(Boolean).map((g) =>
-        fetchLeaderboard(g, perGame, since)
-          .then((list) => [g, Array.isArray(list) ? list : []])
-          .catch(() => [g, []]),
-      ),
-    )
-      .then((pairs) => {
+    const games = keyList.split(',').filter(Boolean)
+    if (!games.length) return undefined // the library is not loaded yet
+    fetchBoards(games, perGame, since)
+      .then((all) => {
         if (!alive) return
         const out = {}
-        for (const [g, list] of pairs) {
-          const rows = list
+        const where = {}
+        for (const g of games) {
+          const rows = (all[g]?.rows || [])
             .filter((r) => r && r.game === g && Number(r.score) > 0)
             .map((r) => ({ id: r.id, game: g, name: r.name || '', avatar: r.avatar || '', account: !!(r.account || r.playerKey), playerKey: r.playerKey || null, score: Number(r.score) || 0, at: r.at || '' }))
             .sort((a, b) => b.score - a.score)
           out[g] = bestPerPlayer(rows)
+          where[g] = { total: Math.max(all[g]?.total || 0, out[g].length), me: all[g]?.me || null }
         }
         setBoards(out)
+        setPlaces(where)
       })
       .finally(() => {
         if (alive) setLoading(false)
@@ -218,5 +231,5 @@ export function useAllBoards(gameKeys, perGame = 60, since = '', tick = 0) {
       alive = false
     }
   }, [keyList, perGame, since, tick])
-  return { boards, loading }
+  return { boards, places, loading }
 }

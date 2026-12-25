@@ -7,6 +7,7 @@ import { db } from '../lib/db'
 import { auth } from '../lib/auth'
 import { useI18n } from '../i18n'
 import Avatar from './Avatar'
+import { hasBoard } from '../../shared/scoreRules.js'
 import {
   useLeaderboard,
   useAllBoards,
@@ -23,8 +24,15 @@ import {
 } from '../hooks/useLeaderboard'
 
 const ALL = 'all'
-const PERIODS = ['all', 'week', 'today']
+const PERIODS = ['all', 'month', 'week', 'today']
+const MORE = 20
+const MAX_SHOWN = 200
 const LIVE_MS = 20000
+/** الألعاب التي ترسل نتائج: فندق الملك له لوحته داخل اللعبة، والحكم الملك بلا نتيجة */
+function useBoardGames() {
+  const library = useGameLibrary()
+  return useMemo(() => library.filter((g) => hasBoard(g.key)), [library])
+}
 const gameOf = (games, key) => (games || []).find((g) => g.key === key)
 const num = (v) => Number(v || 0).toLocaleString()
 
@@ -40,7 +48,7 @@ const num = (v) => Number(v || 0).toLocaleString()
 export default function Leaderboard({ game = null, title, compact = false, focusGame = null }) {
   const { t } = useI18n()
   // المكتبة من الخادم: التبويبات وبطاقات الملوك تتبع كتالوج /api/games
-  const library = useGameLibrary()
+  const library = useBoardGames()
   const [tab, setTab] = useState(() => focusGame || (library.some((g) => g.key === preferredBoardTab()) ? preferredBoardTab() : ALL))
   const [period, setPeriod] = useState('all')
   const [picked, setPicked] = useState(null)
@@ -379,7 +387,10 @@ function AllGames({ me, t, hidden, games, onOpen, onPick, since, tick }) {
 
 function GameBoard({ game, me, t, compact, onPick, since, tick }) {
   const games = useGameLibrary()
-  const { rows: raw, loading } = useLeaderboard(game, 200, since, tick)
+  const first = compact ? 5 : 10
+  const [shown, setShown] = useState(first)
+  useEffect(() => setShown(first), [game, since, first])
+  const { rows: raw, total, mine, loading } = useLeaderboard(game, Math.max(50, shown), since, tick)
   const rows = useMemo(() => bestPerPlayer(raw), [raw])
 
   const [deviceBest, setDeviceBest] = useState(0)
@@ -395,9 +406,12 @@ function GameBoard({ game, me, t, compact, onPick, since, tick }) {
   }, [game])
 
   const myIndex = rows.findIndex((r) => isMyRow(r, me.key, me.name))
-  const myRow = myIndex >= 0 ? rows[myIndex] : null
+  // أبعد من القائمة: الخادم يعطي صفّ الحساب وترتيبه
+  const myRow = myIndex >= 0 ? rows[myIndex] : me.signedIn && mine ? mine : null
+  const myRank = myIndex >= 0 ? myIndex + 1 : myRow ? myRow.rank : 0
+  const players = Math.max(total, rows.length)
   const bestShown = since ? (myRow ? myRow.score : 0) : Math.max(myRow ? myRow.score : 0, deviceBest)
-  const top = rows.slice(0, compact ? 5 : 10)
+  const top = rows.slice(0, shown)
   const g = gameOf(games, game)
   const gameTitle = shortTitle(gameText(t, g || { key: game }))
 
@@ -418,15 +432,15 @@ function GameBoard({ game, me, t, compact, onPick, since, tick }) {
           <div className="min-w-0 flex-1">
             <div className="text-[10px] text-white/40">{t('lb.rank')}</div>
             <div className="font-display text-lg leading-tight text-white/85">
-              {myIndex >= 0 ? t('lb.myRank', { n: myIndex + 1 }) : t('lb.notRanked')}
-              <span className="ms-2 text-[11px] text-white/35">/ {t('lb.players', { n: rows.length })}</span>
+              {myRank ? t('lb.myRank', { n: myRank }) : t('lb.notRanked')}
+              <span className="ms-2 text-[11px] text-white/35">/ {t('lb.players', { n: players })}</span>
             </div>
           </div>
-          {myRow && <ShareButton t={t} rank={myIndex + 1} game={gameTitle} gameKey={game} score={myRow.score} />}
+          {myRow && <ShareButton t={t} rank={myRank} game={gameTitle} gameKey={game} score={myRow.score} />}
         </div>
       </div>
 
-      <GapMeter rows={rows} top={top} myIndex={myIndex} t={t} />
+      {(myIndex >= 0 || !myRow) && <GapMeter rows={rows} top={rows.slice(0, 10)} myIndex={myIndex} t={t} />}
 
       {loading && top.length === 0 ? (
         <Skeleton />
@@ -435,15 +449,24 @@ function GameBoard({ game, me, t, compact, onPick, since, tick }) {
       ) : (
         <>
           {!compact && <Podium rows={top.slice(0, 3)} me={me} t={t} onPick={onPick} />}
-          <div className="mt-5 mb-1.5 text-[10.5px] tracking-wide text-white/45">{t('lb.top10')}</div>
+          <div className="mt-5 mb-1.5 text-[10.5px] tracking-wide text-white/45">{shown > 10 ? t('lb.topN', { n: top.length }) : t('lb.top10')}</div>
           <ul className="flex flex-col gap-1.5">
             {top.map((r, i) =>
               !compact && i < 3 ? null : <Row key={r.id} row={r} rank={i + 1} mine={isMyRow(r, me.key, me.name)} t={t} onPick={onPick} delay={i * 40} />,
             )}
           </ul>
-          {myRow && myIndex >= top.length && (
+          {!compact && shown < Math.min(players, MAX_SHOWN) && (
+            <button
+              type="button"
+              onClick={() => setShown((n) => Math.min(MAX_SHOWN, n + MORE))}
+              className="mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.03] py-2.5 text-[12px] font-bold text-amber-100/80 transition hover:border-amber-300/35 hover:bg-white/[0.06]"
+            >
+              {t('lb.more')}
+            </button>
+          )}
+          {myRow && myRank > top.length && (
             <ul className="mt-2 border-t border-dashed border-amber-400/30 pt-2">
-              <Row row={myRow} rank={myIndex + 1} mine t={t} onPick={onPick} />
+              <Row row={myRow} rank={myRank} mine t={t} onPick={onPick} />
             </ul>
           )}
         </>
@@ -636,9 +659,9 @@ function Row({ row, rank, mine, t, onPick, delay = 0 }) {
 /* ---------- بطاقة اللاعب ---------- */
 
 function PlayerCard({ row, me, t, onClose }) {
-  const games = useGameLibrary()
+  const games = useBoardGames()
   const keys = useMemo(() => games.map((g) => g.key), [games])
-  const { boards, loading } = useAllBoards(keys, 60)
+  const { boards, places, loading } = useAllBoards(keys, MAX_SHOWN)
   const key = rowOwner(row)
   const mine = isMyRow(row, me.key, me.name)
 
@@ -653,9 +676,9 @@ function PlayerCard({ row, me, t, onClose }) {
       games.map((g) => {
         const list = boards[g.key] || []
         const i = list.findIndex((r) => rowOwner(r) === key)
-        return { game: g, rank: i >= 0 ? i + 1 : 0, score: i >= 0 ? list[i].score : 0, of: list.length }
+        return { game: g, rank: i >= 0 ? i + 1 : 0, score: i >= 0 ? list[i].score : 0, of: places[g.key]?.total || list.length }
       }),
-    [boards, key, games],
+    [boards, places, key, games],
   )
   const played = stats.filter((s) => s.rank > 0)
   const crowns = stats.filter((s) => s.rank === 1).length
