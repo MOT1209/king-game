@@ -113,8 +113,11 @@ export default function Dev({ embedded = false }) {
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
   const [showPreview, setShowPreview] = useState(false)
+  // اللعبة التي يحدّثها المطوّر: { id, name, htmlUrl } — وإلا فالإرسال لعبة جديدة
+  const [editing, setEditing] = useState(null)
 
 
+  const formTop = useRef(null)
   const htmlInput = useRef(null)
   const coverInput = useRef(null)
   const draftReady = useRef(false)
@@ -163,6 +166,7 @@ export default function Dev({ embedded = false }) {
     if (typeof d.rights === 'boolean') setRights(d.rights)
     if (typeof d.coverUrl === 'string') setCoverUrl(d.coverUrl)
     if (typeof d.fileName === 'string') setFileName(d.fileName)
+    if (d.editing && typeof d.editing.id === 'string') setEditing(d.editing)
     if (typeof d.step === 'number' && d.step >= 1 && d.step <= 3) setStep(d.step)
   }, [])
 
@@ -172,12 +176,12 @@ export default function Dev({ embedded = false }) {
     try {
       localStorage.setItem(
         DRAFT_KEY,
-        JSON.stringify({ form, rights, coverUrl, fileName, step, at: new Date().toISOString() }),
+        JSON.stringify({ form, rights, coverUrl, fileName, step, editing, at: new Date().toISOString() }),
       )
     } catch {
       /* التخزين ممتلئ أو معطّل — لا نوقف المستخدم */
     }
-  }, [form, rights, coverUrl, fileName, step])
+  }, [form, rights, coverUrl, fileName, step, editing])
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
 
@@ -188,6 +192,7 @@ export default function Dev({ embedded = false }) {
       /* ignore */
     }
     setForm({ name: '', desc: '', engine: 'html5', tag: '', mode: 'file', playUrl: '', sdkOk: false })
+    setEditing(null)
     setHtml('')
     setFileName('')
     setInjected(false)
@@ -256,6 +261,9 @@ export default function Dev({ embedded = false }) {
     }
   }
 
+  // تحديث بلا ملف جديد يُبقي ملف اللعبة الحالي
+  const keepsFile = !!(editing && editing.htmlUrl && form.mode === 'file' && !html)
+
   /* تحقق كل خطوة على حدة — رسالة دقيقة بدل «املأ الحقول» */
   function validate(target) {
     if (target >= 1) {
@@ -263,7 +271,7 @@ export default function Dev({ embedded = false }) {
       if (form.desc.trim().length < 10) return t('dev.err.desc')
     }
     if (target >= 2) {
-      if (form.mode === 'file' && !html) return t('dev.err.noFile')
+      if (form.mode === 'file' && !html && !keepsFile) return t('dev.err.noFile')
       if (form.mode === 'url') {
         const url = form.playUrl.trim()
         if (!/^https:\/\/.+\..+/i.test(url)) return t('dev.err.url')
@@ -298,34 +306,40 @@ export default function Dev({ embedded = false }) {
     setBusy(true)
     try {
       let htmlUrl = ''
-      if (form.mode === 'file') {
+      if (form.mode === 'file' && !keepsFile) {
         const blob = new Blob([html], { type: 'text/html' })
         const { url } = await storage.upload(blob, `${slugify(form.name)}-${Date.now()}.html`)
         htmlUrl = url
       }
 
-      await db.insertShared(
-        'community',
-        {
-          name: form.name.trim(),
-          desc: form.desc.trim(),
-          engine: form.engine,
-          tag: form.tag.trim().slice(0, 16) || t('home.community.tagFallback'),
-          cover: coverUrl,
-          playUrl: form.mode === 'url' ? form.playUrl.trim() : '',
-          htmlUrl,
-          sdk: form.mode === 'file' ? (injected ? 'auto' : 'manual') : 'declared',
-          author: (me.displayName || me.email || 'dev').slice(0, 40),
-          authorId: me.id,
-          status: 'pending',
-          submittedAt: new Date().toISOString(),
-        },
-        undefined,
-        { groupId: STUDIO_GROUP, visibleTo: 'creator-and-admin' },
-      )
+      const data = {
+        name: form.name.trim(),
+        desc: form.desc.trim(),
+        engine: form.engine,
+        tag: form.tag.trim().slice(0, 16) || t('home.community.tagFallback'),
+        cover: coverUrl,
+        status: 'pending',
+        submittedAt: new Date().toISOString(),
+      }
+      if (!keepsFile) {
+        data.playUrl = form.mode === 'url' ? form.playUrl.trim() : ''
+        data.htmlUrl = htmlUrl
+        data.sdk = form.mode === 'file' ? (injected ? 'auto' : 'manual') : 'declared'
+      }
+      if (editing) {
+        await db.updateShared('community', editing.id, { ...data, reviewNote: '' })
+      } else {
+        await db.insertShared(
+          'community',
+          { ...data, author: (me.displayName || me.email || 'dev').slice(0, 40), authorId: me.id },
+          undefined,
+          { groupId: STUDIO_GROUP, visibleTo: 'creator-and-admin' },
+        )
+      }
 
       reload()
-      setDone(t('dev.ok.submitted'))
+      setDone(t(editing ? 'dev.upd.done' : 'dev.ok.submitted'))
+      setEditing(null)
       setForm({ name: '', desc: '', engine: form.engine, tag: '', mode: form.mode, playUrl: '', sdkOk: false })
       setHtml('')
       setFileName('')
@@ -361,6 +375,7 @@ export default function Dev({ embedded = false }) {
   }
 
   function startUpdate(sub) {
+    setEditing({ id: sub.id, name: sub.name || '', htmlUrl: sub.htmlUrl || '' })
     setForm({
       name: sub.name || '',
       desc: sub.desc || '',
@@ -378,6 +393,7 @@ export default function Dev({ embedded = false }) {
     setStep(1)
     setError('')
     setDone('')
+    formTop.current?.scrollIntoView({ block: 'start' })
   }
 
   const inputCls =
@@ -461,7 +477,18 @@ export default function Dev({ embedded = false }) {
         </ol>
       </div>
 
-      <div className="panel mt-4 rounded-3xl p-5">
+      <div ref={formTop} className="panel mt-4 scroll-mt-4 rounded-3xl p-5">
+        {editing && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-300/30 bg-cyan-300/[0.07] px-4 py-3">
+            <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-cyan-50">
+              <b>{t('dev.upd.title', { n: editing.name })}</b>
+              {editing.htmlUrl && form.mode === 'file' && <span className="block text-[12px] text-white/60">{t('dev.upd.keep')}</span>}
+            </p>
+            <button type="button" onClick={clearDraft} className="pad-btn min-h-[40px] rounded-xl border border-white/15 bg-white/5 px-3 text-[12px] text-white/75">
+              {t('dev.upd.cancel')}
+            </button>
+          </div>
+        )}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-lg text-white/95">{stepLabels[step - 1]}</h2>
           <span className="text-[10.5px] text-white/35">{t('dev.wiz.of', { n: step })}</span>
@@ -902,6 +929,12 @@ export default function Dev({ embedded = false }) {
                         className="pad-btn mt-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-bold text-amber-200"
                       >
                         {t('dev.mine.resubmit')}
+                      </button>
+                      <button
+                        onClick={() => startUpdate(s)}
+                        className="pad-btn ms-2 mt-2 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] text-white/70 transition hover:bg-white/10"
+                      >
+                        {t('dev.mine.update')}
                       </button>
                     </div>
                   )}
