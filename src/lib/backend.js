@@ -35,6 +35,43 @@ function localScores(game) {
   }
 }
 
+/** Reads boards with one row per player: { [game]: { rows, total, me } }. `me` is the account's own place. */
+export async function fetchBoards(games, limit = 60, since = '') {
+  const own = (g, rows) => mergeScoreRows(rows, localScores(g), { game: g, since, limit })
+  try {
+    const q = new URLSearchParams({ best: '1', games: games.join(','), limit: String(limit) })
+    if (since) q.set('since', since)
+    const data = await apiFetch(`/api/leaderboard?${q.toString()}`)
+    if (data?.boards) return Object.fromEntries(games.map((g) => [g, { ...data.boards[g], rows: own(g, data.boards[g]?.rows) }]))
+  } catch {}
+  const lists = await Promise.all(games.map((g) => fetchLeaderboard(g, limit, since).catch(() => [])))
+  return Object.fromEntries(games.map((g, i) => [g, { rows: lists[i], total: 0, me: null }]))
+}
+
+/** The signed-in player's statistics, recent results and achievements, or null. */
+export async function fetchProgress() {
+  try {
+    const data = await apiFetch('/api/profile?view=progress')
+    return Array.isArray(data?.achievements) ? data : null
+  } catch {
+    return null
+  }
+}
+
+/** Tells the page which achievements this score unlocked (UnlockToast shows them). */
+function announce(saved) {
+  if (saved?.unlocked?.length) window.dispatchEvent(new CustomEvent('king:unlocked', { detail: saved.unlocked }))
+}
+
+/** One id per finished round: the server records a round once, however often it is sent. */
+function newRunId() {
+  try {
+    return crypto.randomUUID()
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+  }
+}
+
 export async function fetchLeaderboard(game = null, limit = 100, since = '') {
   // 1) Vercel API (server-validated, RLS-safe)
   try {
@@ -95,10 +132,11 @@ function retryPending(game, step = 0) {
         await auth.getToken().catch(() => null) // restores the session, so the owner is known
         const entry = pendingFor(localStorage, game, scoreOwner())
         if (!entry) return
-        const { score, name, meta } = entry
-        await apiFetch('/api/scores', { method: 'POST', body: { game, score, playerName: name, token: playTokens.get(game) || null, ...(meta ? { meta } : {}) } })
+        const { score, name, meta, runId } = entry
+        const saved = await apiFetch('/api/scores', { method: 'POST', body: { game, score, runId, playerName: name, token: playTokens.get(game) || null, ...(meta ? { meta } : {}) } })
         dropPending(localStorage, game)
         forgetLocalRow(entry.localId)
+        announce(saved)
       } catch (err) {
         if (canRetry(err)) retryPending(game, step + 1)
         else dropPending(localStorage, game)
@@ -112,9 +150,11 @@ export async function recordScore(game, score, playerName, meta = null) {
   const value = Math.round(Number(score) || 0)
   if (!game || !Number.isFinite(value) || value <= 0 || value > MAX_SCORE) return null
   const name = String(playerName || '').trim().slice(0, 18) || 'Player'
-  const payload = { game, score: value, playerName: name, token: playTokens.get(game) || null, ...(meta ? { meta } : {}) }
+  const runId = newRunId()
+  const payload = { game, score: value, runId, playerName: name, token: playTokens.get(game) || null, ...(meta ? { meta } : {}) }
   try {
     const saved = await apiFetch('/api/scores', { method: 'POST', body: payload })
+    announce(saved)
     return { ...saved, status: saved && saved.offline ? 'local' : 'sent' }
   } catch (err) {
     // Local fallback so gameplay never blocks.
@@ -124,7 +164,7 @@ export async function recordScore(game, score, playerName, meta = null) {
       const row = { id: `local-${Date.now()}`, game, name, score: value, at: new Date().toISOString().slice(0, 10) }
       list.push(row)
       localStorage.setItem('king:scores', JSON.stringify(list.slice(-500)))
-      const queued = canRetry(err) && queueScore(localStorage, { game, score: value, name, meta, owner: scoreOwner(), localId: row.id, at: Date.now() })
+      const queued = canRetry(err) && queueScore(localStorage, { game, score: value, name, meta, runId, owner: scoreOwner(), localId: row.id, at: Date.now() })
       return { ...row, status: queued ? 'pending' : 'local' }
     } catch {
       return null

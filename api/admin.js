@@ -1,6 +1,7 @@
 // Admin dashboard API: /api/admin?action=…
 // Owner: everything. Admin: only the permissions the owner granted. Players: nothing.
 // Every change is written to public.admin_audit.
+import { revokeUnlocks } from './_lib/progress.js'
 import { getAuthUser, serviceHeaders } from './_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody } from './_lib/guard.js'
 import { profilesFor } from './_lib/players.js'
@@ -236,6 +237,7 @@ const actions = {
     const { rows } = await d.req(`/rest/v1/game_results?id=eq.${body.id}`, { method: 'DELETE', prefer: 'return=representation' })
     const s = rows?.[0]
     if (!s) throw new HttpError(404, 'Score not found')
+    if (s.user_id) await revokeUnlocks(s.user_id, s.id).catch((e) => console.error('revoke:', e))
     await audit(d, me, 'score.delete', s.id, { game: s.game_id, score: s.score, player: s.player_name })
     return { ok: true }
   },

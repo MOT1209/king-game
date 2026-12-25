@@ -228,7 +228,7 @@ test('daily bike track: own game id with its games row, run metadata whitelisted
     Date.now = () => realNow() + 60_000
     const r = await call(scores, { body: { game: 'moto-daily', score: 900, token: p.out.token, meta: { reason: 'pit', distance: 812.4, mode: 'daily', evil: 'x' } } })
     assert.equal(r.code, 200)
-    const insert = sent.find((s) => s.method === 'POST' && s.url.endsWith('/rest/v1/game_results'))
+    const insert = sent.find((s) => s.method === 'POST' && s.url.includes('/rest/v1/game_results'))
     assert.deepEqual(JSON.parse(insert.body).metadata, { reason: 'pit', distance: 812, mode: 'daily' })
   } finally {
     globalThis.fetch = realFetch

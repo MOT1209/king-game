@@ -1,15 +1,28 @@
 import { getAuthUser, serviceHeaders } from './_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody } from './_lib/guard.js'
+import { playerProgress } from './_lib/progress.js'
 
 export default async function handler(req, res) {
   if (cors(req, res, { methods: 'GET, PUT, OPTIONS' })) return
-  if (rateLimited(`profile:${clientIp(req)}`, 60, 60_000)) return res.status(429).json({ error: 'Too many requests' })
+  const progress = req.method === 'GET' && req.query?.view === 'progress'
+  if (!progress && rateLimited(`profile:${clientIp(req)}`, 60, 60_000)) return res.status(429).json({ error: 'Too many requests' })
   const { url, headers } = serviceHeaders()
   if (!url || !headers.apikey) return res.status(503).json({ error: 'Backend not configured' })
   const user = await getAuthUser(req)
   if (!user) return res.status(401).json({ error: 'Unauthorized' })
   const base = url.replace(/\/$/, '')
 
+  // Own statistics, ranks, recent results and achievements
+  if (progress) {
+    if (rateLimited(`progress:${user.id}`, 30, 60_000)) return res.status(429).json({ error: 'Too many requests' })
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      return res.status(200).json(await playerProgress(base, headers, user.id))
+    } catch (e) {
+      console.error('progress:', e)
+      return res.status(503).json({ error: 'Statistics unavailable' })
+    }
+  }
   if (req.method === 'GET') {
     const r = await fetch(`${base}/rest/v1/profiles?id=eq.${user.id}&select=*`, { headers })
     const rows = await r.json()

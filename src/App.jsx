@@ -33,6 +33,7 @@ import ResetPassword from './pages/ResetPassword'
 import Login from './pages/Login'
 import LangSwitch from './components/LangSwitch'
 import NotificationsBell from './components/NotificationsBell'
+import UnlockToast from './components/UnlockToast'
 import Avatar from './components/Avatar'
 import Logo from './components/Logo'
 import { LanguageProvider, useI18n, siteText } from './i18n'
@@ -125,6 +126,7 @@ function Shell() {
 
   return (
     <div className="flex h-full w-full" style={{ backgroundColor: '#07222B' }}>
+      <UnlockToast />
       {!bare && (
         <aside className="hidden shrink-0 flex-col gap-1 border-e border-cyan-300/10 bg-[#082731] px-4 py-6 md:flex md:w-64">
           <Brand />
