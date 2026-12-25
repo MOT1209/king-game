@@ -1,9 +1,9 @@
 /**
- * رحلة النجوم — حفظ الملف الدائم على الجهاز وفي مجموعة 'star' الخاصة باللاعب،
+ * رحلة النجوم — حفظ الملف الدائم على الجهاز، ثم الحفظ السحابي (useCloudSave)،
  * على نمط arenaProfile.js. المنطق نفسه في starLogic.js.
  */
-import { db } from '../lib/db'
-import { mergeProfile, revision } from './starLogic'
+import { cloudChanged } from '../lib/cloudSave'
+import { mergeProfile } from './starLogic'
 
 const LOCAL_KEY = 'king:star:profile'
 
@@ -23,23 +23,7 @@ function saveLocal(p) {
   }
 }
 
-/** الأحدث بين نسخة الحساب ونسخة الجهاز */
-export async function loadProfile() {
-  let remote = null
-  try {
-    const row = await db.get('star', 'profile')
-    if (row) remote = mergeProfile(row)
-  } catch {
-    /* بلا اتصال: النسخة المحلية */
-  }
-  // تُقرأ بعد الانتظار: قد تنتهي جولة أو يحدث شراء أثناء التحميل
-  const local = loadLocal()
-  if (!remote || revision(remote) <= revision(local)) return local
-  saveLocal(remote)
-  return remote
-}
-
-export function saveProfile(p) {
+export function saveProfile(p, opts) {
   saveLocal(p)
-  db.upsert('star', p, 'profile').catch(() => {})
+  cloudChanged('star', opts)
 }

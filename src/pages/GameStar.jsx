@@ -5,9 +5,11 @@ import GameCanvas3D from '../components/GameCanvas3D'
 import GameTouchPad from '../components/GameTouchPad'
 import { createStar3D } from '../game/star3d'
 import { BOSS_EVERY, UPGRADES, WEAPON_TIME, buyUpgrade, dailyMissions, finishRun, mergeProfile, runParams, upgradePrice } from '../game/starLogic'
-import { loadLocal, loadProfile, saveProfile } from '../game/starProfile'
+import { loadLocal, saveProfile } from '../game/starProfile'
 import { sound } from '../lib/sound'
 import { db } from '../lib/db'
+import SaveStatus from '../components/SaveStatus'
+import { useCloudSave } from '../hooks/useCloudSave'
 import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { ensurePlayerName, submitScore } from '../hooks/useLeaderboard'
@@ -101,13 +103,7 @@ export default function GameStar() {
       .catch(() => {})
   }, [])
 
-  useEffect(() => {
-    let live = true
-    loadProfile().then((p) => live && keepProfile(p))
-    return () => {
-      live = false
-    }
-  }, [])
+  const cloud = useCloudSave(GAME_ID, { onLoaded: () => keepProfile(loadLocal()) })
 
   useEffect(() => {
     const id = window.setTimeout(() => setWaited(true), 9000)
@@ -142,7 +138,7 @@ export default function GameStar() {
     const sc = Number(s.score) || 0
     const res = finishRun(profileRef.current, { ...s, level: s.wave })
     keepProfile(res.profile)
-    saveProfile(res.profile)
+    saveProfile(res.profile, { now: true })
     setResult(res)
     if (sc > bestRef.current) {
       bestRef.current = sc
@@ -233,6 +229,8 @@ export default function GameStar() {
             </div>
           </div>
         )}
+
+        <SaveStatus cloud={cloud} hidden={phase === 'playing'} className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] start-3 z-[45]" />
 
         {ready && phase === 'playing' && (
           <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-3 p-3 pt-[calc(env(safe-area-inset-top,0px)+0.6rem)]">

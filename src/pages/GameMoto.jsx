@@ -10,11 +10,13 @@ import { createBike3D } from '../game/bike3d'
 import { createEngineSound } from '../game/motoAudio'
 import { challengeUrl, readChallenge, scoreCard, shareResult } from '../game/motoShare'
 import {
-  loadLocal, loadProfile, saveProfile, lookOf, buyItem, equipItem, buyUpgrade, finishRun, claimMission,
+  loadLocal, saveProfile, lookOf, buyItem, equipItem, buyUpgrade, finishRun, claimMission,
   dailySeed, todayKey, loadGhost, saveGhost, missionDef,
 } from '../game/motoProfile'
 import MotoMenu from './moto/MotoMenu'
 import { db } from '../lib/db'
+import SaveStatus from '../components/SaveStatus'
+import { useCloudSave } from '../hooks/useCloudSave'
 import { sound, music } from '../lib/sound'
 import { bumpPlayCount } from '../lib/backend'
 import { scoreNoticeKey } from '../lib/pendingScores'
@@ -141,24 +143,26 @@ export default function GameMoto() {
     full: true,
   })
 
-  const setProfile = useCallback((p) => {
+  const setProfile = useCallback((p, opts) => {
     if (!p) return
     profileRef.current = p
     setProfileState(p)
-    saveProfile(p)
+    saveProfile(p, opts)
   }, [])
+
+  const cloud = useCloudSave(GAME_ID, {
+    onLoaded: () => {
+      const p = loadLocal()
+      profileRef.current = p
+      setProfileState(p)
+    },
+  })
 
   useEffect(() => {
     profileRef.current = profile
   }, [profile])
 
   useEffect(() => {
-    let alive = true
-    loadProfile().then((p) => {
-      if (!alive) return
-      profileRef.current = p
-      setProfileState(p)
-    })
     db.get('scores', GAME_ID)
       .then((row) => {
         const b = row ? Number(row.best) || 0 : 0
@@ -169,7 +173,6 @@ export default function GameMoto() {
     const offMute = sound.onMute((m) => setMuted(m))
     engineRef.current = createEngineSound()
     return () => {
-      alive = false
       offMute()
       engineRef.current?.dispose()
     }
@@ -226,7 +229,7 @@ export default function GameMoto() {
     }
     const prevDaily = (profileRef.current || loadLocal()).daily.best
     const { profile: next, earned, completed } = finishRun(profileRef.current || loadLocal(), run)
-    setProfile(next)
+    setProfile(next, { now: true })
     let isBest = false
     if (runMode === 'endless' && sc > bestRef.current) {
       isBest = true
@@ -527,6 +530,8 @@ export default function GameMoto() {
             onSettings={changeSettings}
           />
         )}
+
+        <SaveStatus cloud={cloud} hidden={phase !== 'menu' && phase !== 'over'} className="absolute left-1/2 top-[calc(env(safe-area-inset-top,0px)+0.75rem)] z-[45] -translate-x-1/2" />
 
         {/* شريط المعلومات */}
         {ready && (phase === 'playing' || phase === 'paused') && (

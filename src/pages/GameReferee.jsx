@@ -5,6 +5,8 @@ import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { godotStatus } from '../lib/godotFrame'
+import { useFrameSave } from '../hooks/useCloudSave'
+import SaveStatus from '../components/SaveStatus'
 
 const GAME_ID = 'referee'
 const GAME_URL = `${import.meta.env.BASE_URL || '/'}games/referee/index.html`
@@ -18,6 +20,8 @@ export default function GameReferee() {
   const [failed, setFailed] = useState(false)
   const [nonce, setNonce] = useState(0)
   const [percent, setPercent] = useState(0)
+  // اللعبة تُفتح بعد أن يوضع حفظ اللاعب في مكانه على الجهاز
+  const cloud = useFrameSave(GAME_ID)
 
   usePageMeta({
     title: `${title} | King Game`,
@@ -28,6 +32,8 @@ export default function GameReferee() {
   // تحميل صفحة الإطار لا يعني جهوز اللعبة: المحرك (~8 MB) يُنزَّل بعدها. نقرأ حالته من
   // صفحة Godot نفسها، ونعلن الفشل إن أبلغت عنه أو لم تُفتح الصفحة أصلًا خلال 45 ثانية.
   useEffect(() => {
+    if (!cloud.mounted) return undefined
+    setReady(false)
     setFailed(false)
     setPercent(0)
     const started = Date.now()
@@ -50,11 +56,11 @@ export default function GameReferee() {
       window.clearInterval(timer)
     }, 300)
     return () => window.clearInterval(timer)
-  }, [nonce])
+  }, [nonce, cloud.mounted])
 
   return (
     <div className="fixed inset-0 bg-[#0b0f14]">
-      <iframe
+      {cloud.mounted && <iframe
         key={nonce}
         ref={frameRef}
         src={`${GAME_URL}?v=${nonce}`}
@@ -62,7 +68,8 @@ export default function GameReferee() {
         className="h-full w-full border-0"
         allow="autoplay; fullscreen; gamepad"
         allowFullScreen
-      />
+      />}
+      <SaveStatus cloud={cloud} className="absolute left-3 top-[8.75rem] z-10" />
       <Link
         to="/"
         aria-label={t('moto.back')}

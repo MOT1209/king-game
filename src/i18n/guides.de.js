@@ -355,7 +355,7 @@ export const GUIDES_DE = {
     ],
     faqTitle: 'Häufige Fragen',
     faq: [
-      ['Wo wird meine Welt gespeichert?', 'In deinem Browser auf diesem Gerät. Löschst du die Browserdaten, kann die Welt weg sein.'],
+      ['Wo wird meine Welt gespeichert?', 'Ohne Konto: in deinem Browser auf diesem Gerät. Löschst du die Browserdaten, kann die Welt weg sein. Mit Anmeldung liegen deine Welten auch in deinem Konto, und du findest sie auf deinen anderen Geräten.'],
       ['Kann ich mehrere Welten haben?', 'Ja. Unter „Welten“ im Menü kannst du wechseln oder eine Welt löschen.'],
       ['Das Spiel ist langsam. Was kann ich tun?', 'Stelle Sichtweite und Bildqualität niedriger ein. Die Sichtweite hilft am meisten.'],
     ],

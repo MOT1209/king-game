@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
-import saves, { MAX_SAVE_BYTES, boardNumbers } from '../api/saves/hotel.js'
+import saves, { MAX_SAVE_BYTES, boardNumbers } from '../api/_lib/hotelSave.js'
 import { createHotelBridge, fetchHotelBoard } from '../src/lib/hotelCloud.js'
 
 process.env.SUPABASE_JWT_SECRET = 'test-secret'

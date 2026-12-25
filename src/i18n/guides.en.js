@@ -355,7 +355,7 @@ export const GUIDES_EN = {
     ],
     faqTitle: 'Questions and answers',
     faq: [
-      ['Where is my world saved?', 'In your browser on this device. If you clear your browser data, the world may be lost.'],
+      ['Where is my world saved?', 'Without an account: in your browser on this device, so clearing your browser data may lose it. When you sign in, your worlds are also kept in your account and appear on your other devices.'],
       ['Can I have more than one world?', 'Yes. Open “Worlds” in the menu to switch between them or delete one.'],
       ['The game is slow. What can I do?', 'Lower the view distance and image quality in the settings. View distance helps the most.'],
     ],

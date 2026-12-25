@@ -45,6 +45,9 @@ import {
   upgradeCost,
 } from '../game/restaurantLogic'
 import { db } from '../lib/db'
+import SaveStatus from '../components/SaveStatus'
+import { useCloudSave } from '../hooks/useCloudSave'
+import { cloudChanged } from '../lib/cloudSave'
 import { useI18n } from '../i18n'
 import { gameTitleIn } from '../site'
 import { submitScore } from '../hooks/useLeaderboard'
@@ -131,32 +134,26 @@ export default function GameRestaurant() {
     setRest(next)
   }, [])
 
-  const saveNow = useCallback(() => {
+  const saveNow = useCallback((opts) => {
     if (!loadedRef.current) return
     try {
       localStorage.setItem(BACKUP_KEY, JSON.stringify(restRef.current))
     } catch {
       /* ignore */
     }
-    db.upsert(GAME_ID, restRef.current, 'main').catch(() => {})
+    cloudChanged(GAME_ID, opts)
   }, [])
 
-  /* التحميل: نسخة الجهاز + السحابة، نأخذ الأحدث تقدّمًا (مجموع الخدمة + الكسب) */
+  /* الحفظ السحابي يضع النسخة الصحيحة على الجهاز (حساب اللاعب أو جهازه)، ثم نقرؤها من هنا */
+  const cloud = useCloudSave(GAME_ID, {
+    onLoaded: () => {
+      applyRest(readBackup() || freshRestaurant())
+      loadedRef.current = true
+    },
+  })
+
   useEffect(() => {
     let alive = true
-    const local = readBackup()
-    if (local) applyRest(local)
-    db.get(GAME_ID, 'main')
-      .then((row) => {
-        if (!alive) return
-        const cloud = migrateRestaurant(row)
-        const score = (s) => (s.stats.served || 0) * 1000 + (s.stats.earned || 0)
-        applyRest(local && score(local) >= score(cloud) ? local : cloud)
-        loadedRef.current = true
-      })
-      .catch(() => {
-        if (alive) loadedRef.current = true
-      })
     db.get('scores', GAME_ID)
       .then((row) => {
         const b = row ? Number(row.best) || 0 : 0
@@ -167,7 +164,7 @@ export default function GameRestaurant() {
     return () => {
       alive = false
     }
-  }, [applyRest])
+  }, [])
 
   useEffect(() => {
     const onHide = () => {
@@ -221,7 +218,7 @@ export default function GameRestaurant() {
   const finishShift = useCallback(() => {
     const ended = endShift(restRef.current)
     applyRest(ended)
-    saveNow()
+    saveNow({ now: true })
     const sc = restaurantScore(ended)
     setFinalScore(sc)
     if (sc > bestRef.current) {
@@ -411,6 +408,7 @@ export default function GameRestaurant() {
           setReady(true)
         }}
       >
+        <SaveStatus cloud={cloud} hidden={phase === 'playing'} className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] start-3 z-[45]" />
         {/* ── الشريط العلوي ── */}
         <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-2 p-3 pt-[calc(env(safe-area-inset-top,0px)+0.6rem)]">
           <Link
