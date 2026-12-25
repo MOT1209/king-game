@@ -13,6 +13,19 @@ export function sortByPlays(list, playsOf) {
 }
 
 /**
+ * Order the merged library (platform + developer games together).
+ * - plays / best: one ranking across both kinds.
+ * - new: games with a publish date first, newest on top, then the platform
+ *   games, which have no date, in their catalog order.
+ */
+export function sortLibrary(list, sort) {
+  if (sort === 'plays') return sortByPlays(list, (g) => g.plays)
+  if (sort === 'best') return [...list].sort((a, b) => (Number(b.top) || 0) - (Number(a.top) || 0))
+  const time = (g) => Date.parse(g.publishedAt) || 0
+  return [...list].sort((a, b) => time(b) - time(a))
+}
+
+/**
  * Which number a library card shows for the active sort.
  * - plays sort: always the play count (even 0), so cards sum to the total.
  * - best sort: points only, never a play count.

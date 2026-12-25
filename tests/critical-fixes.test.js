@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { sortByPlays, cardMetric, totalPlays } from '../src/lib/libraryMetrics.js'
+import { sortByPlays, sortLibrary, cardMetric, totalPlays } from '../src/lib/libraryMetrics.js'
 import { mergeScoreRows } from '../src/lib/scoreRows.js'
 import { GAME_CATALOG } from '../api/_lib/catalog.js'
 
@@ -35,6 +35,19 @@ test('most-played sort ranks and labels by play count only', () => {
   const total = totalPlays(library, playsMap, new Set(), [])
   const shown = games.reduce((n, g) => n + cardMetric('plays', g.score, g.plays).value, 0)
   assert.equal(shown, total)
+})
+
+test('developer games are ranked together with platform games', () => {
+  const list = [
+    { key: 'moto', plays: 20, top: 1002 },
+    { key: 'farm', plays: 5, top: 50 },
+    { key: 'g:old', plays: 4, top: 166, publishedAt: '2026-12-01T00:00:00Z' },
+    { key: 'g:new', plays: 9, top: 0, publishedAt: '2026-12-25T00:00:00Z' },
+  ]
+  const keys = (sort) => sortLibrary(list, sort).map((g) => g.key)
+  assert.deepEqual(keys('new'), ['g:new', 'g:old', 'moto', 'farm'])
+  assert.deepEqual(keys('plays'), ['moto', 'g:new', 'farm', 'g:old'])
+  assert.deepEqual(keys('best'), ['moto', 'g:old', 'farm', 'g:new'])
 })
 
 test('locally saved scores stay visible next to server rows', () => {

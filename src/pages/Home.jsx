@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Gamepad2, Search, X, UserRound, LogIn, Shuffle, Clock } from 'lucide-react'
+import { Play, Trophy, Sparkles, Layers, ArrowRight, Rocket, Search, X, UserRound, LogIn, Shuffle, Clock } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'
 import { db } from '../lib/db'
-import { HERO_IMG, STATUS_META, SITE_ID, mergeSite, gameCover, gameText } from '../site'
+import { HERO_IMG, STATUS_META, SITE_ID, mergeSite, gameArt, gameCover, gameText } from '../site'
 import { engineLabel } from '../kingSdk'
 import { useI18n, siteText } from '../i18n'
 import { usePlays } from '../hooks/useGamePlays'
@@ -17,7 +17,7 @@ import InstallApp from '../components/InstallApp'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { useAccount } from '../hooks/useAccount'
 import { useHiddenGames, useGameLibrary, useLibraryReady } from '../hooks/useGameStatus'
-import { sortByPlays, cardMetric, totalPlays as sumPlays } from '../lib/libraryMetrics'
+import { sortLibrary, cardMetric, totalPlays as sumPlays } from '../lib/libraryMetrics'
 
 const CATS = ['all', '3d', 'race', 'sport', 'build', 'farm', 'sim', 'fight', 'arcade', 'space', 'quiz', 'puzzle']
 /** الوسوم التي لها اسم في القاموس — تُستخدم لشارة التصنيف على البطاقة */
@@ -55,45 +55,64 @@ function communityMatches(game, cat) {
   return words.some((w) => hay.includes(w))
 }
 
-function CommunityCard({ game, best, sort, t }) {
-  const [ok, setOk] = useState(true)
+/** بطاقة واحدة لكل ألعاب المكتبة: ألعاب المنصة وألعاب المطورين بالشكل نفسه. */
+function GameCard({ game, sort, index, t }) {
+  const [coverOk, setCoverOk] = useState(true)
+  const m = cardMetric(sort, game.score, game.plays)
   return (
     <Link
-      to={'/game/' + game.id}
-      className="panel group relative flex flex-col overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1 hover:border-amber-400/40"
+      to={game.to}
+      className={`panel group relative flex flex-col overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1 hover:border-amber-400/40 reveal ${game.ring}`}
+      style={{ animationDelay: `${index * 90}ms` }}
     >
-      <div className="relative h-24 overflow-hidden bg-gradient-to-br from-cyan-500/30 via-teal-500/15 to-transparent">
-        {game.cover && ok ? (
+      <div className="relative aspect-[16/9] overflow-hidden bg-[#05161d]">
+        {game.cover && coverOk ? (
           <img
             src={game.cover}
-            alt=""
-            onError={() => setOk(false)}
-            className="h-full w-full object-cover opacity-90 transition duration-500 group-hover:scale-105"
+            alt={game.title}
+            loading="lazy"
+            onError={() => setCoverOk(false)}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
           />
         ) : (
-          <div className="grid h-full place-items-center text-4xl opacity-70">🎮</div>
+          <div className="grid h-full place-items-center bg-gradient-to-br from-cyan-500/30 via-teal-500/15 to-transparent text-5xl">
+            {game.emoji}
+          </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#07222B] to-transparent" />
-        <span className="absolute start-3 top-3 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[10px] text-white/70">
-          {game.tag || t('home.community.tagFallback')}
+        <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#07222B] to-transparent sm:h-14" />
+        <span className="absolute start-3 top-3 hidden h-10 w-10 place-items-center rounded-xl border sm:grid border-white/15 bg-black/55 text-xl backdrop-blur">
+          {game.emoji}
+        </span>
+        <span className="absolute end-3 top-3 hidden rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] text-white/80 sm:block backdrop-blur">
+          {game.badge}
         </span>
       </div>
-      <div className="flex flex-1 flex-col p-3 sm:p-4">
-        <h3 className="flex-1 font-display text-[15px] leading-snug text-white/95 sm:flex-none sm:text-lg">{game.name}</h3>
-        <p className="mt-1 hidden flex-1 text-[12px] sm:line-clamp-2 leading-relaxed text-white/50">{game.desc}</p>
-        <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] text-white/40">
-          <span className="flex items-center gap-1.5">
+      <div className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${game.accent} opacity-40`} />
+      <div className="relative flex flex-1 flex-col p-3 pt-2 sm:p-5 sm:pt-3">
+        <h3 className="flex-1 font-display text-[15px] leading-snug text-white/95 sm:flex-none sm:text-xl">{game.title}</h3>
+        <div className="mt-1.5 hidden flex-1 sm:block">
+          <p className="line-clamp-3 text-[13px] leading-relaxed text-white/65">{game.desc}</p>
+        </div>
+        {game.author && (
+          <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[11px] text-white/60 sm:mt-2.5 sm:text-[12px]">
+            <UserRound className="h-3.5 w-3.5 shrink-0 text-amber-300/80" />
+            <span className="truncate">
+              {t('detail.author')}: <bdi className="text-white/85">{game.author}</bdi>
+            </span>
+          </p>
+        )}
+        <div className="mt-2 flex items-center justify-between gap-2 sm:mt-3 sm:border-t sm:border-white/[0.08] sm:pt-3">
+          <span className={`${sort === 'new' ? 'hidden sm:flex' : 'flex'} items-center gap-1.5 text-[11px] text-white/60 sm:text-[12px]`}>
             <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
-            {(() => {
-              const m = cardMetric(sort, best, game.plays)
-              if (m.kind === 'plays') return t('lib.plays', { n: m.value })
-              if (m.kind === 'points') return t('home.points', { n: m.value })
-              return engineLabel(game.engine)
-            })()}
+            {m.kind === 'plays'
+              ? t('lib.plays', { n: m.value })
+              : m.kind === 'points'
+                ? t('home.points', { n: m.value })
+                : game.hint}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a]">
+          <span className={`${sort === 'new' ? 'w-full' : ''} inline-flex items-center justify-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a] sm:w-auto`}>
             {t('home.play')}
-            <ArrowRight className="h-3 w-3 rtl:rotate-180" />
+            <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
           </span>
         </div>
       </div>
@@ -168,31 +187,52 @@ export default function HomePage() {
   // نص اللعبة من القاموس، وإلا عنوانها من الخادم: لعبة جديدة بلا ترجمة تُقرأ باسمها
   const gtext = useCallback((g, part) => gameText(t, g, part), [t])
 
-  const builtins = useMemo(() => {
-    const list = library.filter((g) => {
-      if (hidden.has(g.key)) return false
-      if (cat !== 'all' && !(g.tags || []).includes(cat)) return false
-      if (!query) return true
-      const hay = `${gtext(g, 'title')} ${gtext(g, 'sub')} ${gtext(g, 'tag')} ${gtext(g, 'hint')}`.toLowerCase()
-      return hay.includes(query)
-    })
-    if (sort === 'plays') return sortByPlays(list, (g) => playsMap[g.key])
-    if (sort === 'best') return [...list].sort((a, b) => (globalBest[b.key] || 0) - (globalBest[a.key] || 0))
-    return list
-  }, [library, cat, query, sort, playsMap, globalBest, gtext, hidden])
-
-  const communityList = useMemo(() => {
-    const list = community.filter((g) => {
-      if (!communityMatches(g, cat)) return false
-      if (!query) return true
-      const hay = `${g.name || ''} ${g.desc || ''} ${g.tag || ''}`.toLowerCase()
-      return hay.includes(query)
-    })
-    if (sort === 'plays') return sortByPlays(list, (g) => g.plays)
-    if (sort === 'best')
-      return [...list].sort((a, b) => (globalBest['g:' + b.id] || 0) - (globalBest['g:' + a.id] || 0))
-    return list
-  }, [community, cat, query, sort, globalBest])
+  /** كل الألعاب الظاهرة في قائمة واحدة: ألعاب المنصة مع ألعاب المطورين */
+  const games = useMemo(() => {
+    const own = library
+      .filter((g) => !hidden.has(g.key))
+      .filter((g) => cat === 'all' || (g.tags || []).includes(cat))
+      .map((g) => ({
+        key: g.key,
+        to: g.to,
+        title: gtext(g, 'title'),
+        desc: gtext(g, 'sub'),
+        hint: gtext(g, 'hint'),
+        search: gtext(g, 'tag'),
+        badge: t('lib.cat.' + ((g.tags || []).find((x) => LABELED_TAGS.includes(x)) || ((g.tags || []).includes('2d') ? 'arcade' : '3d'))),
+        author: text.developer,
+        cover: gameCover(g.key),
+        emoji: g.emoji,
+        accent: g.accent,
+        ring: g.ring,
+        score: best[g.key] || 0,
+        plays: playsMap[g.key] || 0,
+        top: globalBest[g.key] || 0,
+      }))
+    const fromDevs = community
+      .filter((g) => communityMatches(g, cat))
+      .map((g) => ({
+        key: 'g:' + g.id,
+        to: '/game/' + g.id,
+        title: g.name || '',
+        desc: g.desc || '',
+        hint: engineLabel(g.engine),
+        search: g.tag || '',
+        badge: g.tag || t('home.community.tagFallback'),
+        author: g.author || '',
+        cover: g.cover,
+        emoji: '🎮',
+        ...gameArt('g:' + g.id),
+        score: best['g:' + g.id] || 0,
+        plays: g.plays || 0,
+        top: globalBest['g:' + g.id] || 0,
+        publishedAt: g.publishedAt,
+      }))
+    const list = [...own, ...fromDevs].filter(
+      (g) => !query || `${g.title} ${g.desc} ${g.search} ${g.hint} ${g.author}`.toLowerCase().includes(query),
+    )
+    return sortLibrary(list, sort)
+  }, [library, community, hidden, cat, query, sort, best, playsMap, globalBest, gtext, t, text.developer])
 
   /** إجمالي مرات اللعب لكل الألعاب الظاهرة */
   const totalPlays = useMemo(
@@ -233,14 +273,15 @@ export default function HomePage() {
   }, [recentKeys, library, community, hidden, gtext])
 
   const playRandom = () => {
-    const pool = [...builtins.map((g) => g.to), ...communityList.map((g) => '/game/' + g.id)]
-    if (!pool.length) return
-    navigate(pool[Math.floor(Math.random() * pool.length)])
+    if (!games.length) return
+    navigate(games[Math.floor(Math.random() * games.length)].to)
   }
 
   const visibleGames = library.filter((g) => !hidden.has(g.key)).length + community.length
   const filtering = Boolean(query) || cat !== 'all'
-  const noResults = libReady && builtins.length === 0 && communityList.length === 0
+  // ننتظر القائمتين معاً حتى لا تقفز البطاقات عند وصول ألعاب المطورين
+  const gamesReady = libReady && !(libLoading && !lib)
+  const noResults = gamesReady && games.length === 0
 
   return (
     <div className="h-full overflow-y-auto pb-28 md:pb-10">
@@ -412,10 +453,19 @@ export default function HomePage() {
               <h2 className="font-display text-2xl text-white/95 md:text-3xl">{t('home.library.title')}</h2>
               <p className="mt-1 text-xs text-white/45 md:text-sm">{t('home.library.desc')}</p>
             </div>
-            <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-white/55 sm:flex">
-              <Layers className="h-3.5 w-3.5" />
-              {t('home.gamesCount', { n: visibleGames })}
-            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-white/55 sm:flex">
+                <Layers className="h-3.5 w-3.5" />
+                {t('home.gamesCount', { n: visibleGames })}
+              </span>
+              <Link
+                to="/dev"
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-3.5 py-2 text-[12px] font-bold text-amber-200 transition hover:bg-amber-400 hover:text-[#20160a]"
+              >
+                <Rocket className="h-3.5 w-3.5" />
+                {t('home.community.upload')}
+              </Link>
+            </div>
           </div>
 
           {/* البحث والتصفية والترتيب */}
@@ -496,114 +546,11 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-              {!libReady &&
-                [0, 1, 2, 3, 4, 5].map((i) => (
-                  <div key={'sk' + i} aria-hidden="true" className="panel h-44 animate-pulse sm:h-72 rounded-3xl bg-white/[0.03]" />
-                ))}
-              {builtins.map((g, i) => {
-                const score = best[g.key] || 0
-                const plays = playsMap[g.key] || 0
-                return (
-                  <Link
-                    key={g.key}
-                    to={g.to}
-                    className={`panel group relative flex flex-col overflow-hidden rounded-3xl transition duration-300 hover:-translate-y-1 hover:border-amber-400/40 reveal ${g.ring}`}
-                    style={{ animationDelay: `${i * 90}ms` }}
-                  >
-                    <div className="relative aspect-[16/9] overflow-hidden bg-[#05161d]">
-                      <img
-                        src={gameCover(g.key)}
-                        alt={gtext(g, 'title')}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#07222B] to-transparent sm:h-14" />
-                      <span className="absolute start-3 top-3 hidden h-10 w-10 place-items-center rounded-xl border sm:grid border-white/15 bg-black/55 text-xl backdrop-blur">
-                        {g.emoji}
-                      </span>
-                      <span className="absolute end-3 top-3 hidden rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] text-white/80 sm:block backdrop-blur">
-                        {t('lib.cat.' + ((g.tags || []).find((x) => LABELED_TAGS.includes(x)) || ((g.tags || []).includes('2d') ? 'arcade' : '3d')))}
-                      </span>
-                    </div>
-                    <div className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${g.accent} opacity-40`} />
-                    <div className="relative flex flex-1 flex-col p-3 pt-2 sm:p-5 sm:pt-3">
-                      <h3 className="flex-1 font-display text-[15px] leading-snug text-white/95 sm:flex-none sm:text-xl">{gtext(g, 'title')}</h3>
-                      <p className="mt-1.5 hidden flex-1 text-[13px] leading-relaxed text-white/65 sm:block">{gtext(g, 'sub')}</p>
-                      <div className="mt-2 flex items-center justify-between gap-2 sm:mt-3 sm:border-t sm:border-white/[0.08] sm:pt-3">
-                        <span className={`${sort === 'new' ? 'hidden sm:flex' : 'flex'} items-center gap-1.5 text-[11px] text-white/60 sm:text-[12px]`}>
-                          <Trophy className="h-3.5 w-3.5 text-amber-300/80" />
-                          {(() => {
-                            const m = cardMetric(sort, score, plays)
-                            if (m.kind === 'plays') return t('lib.plays', { n: m.value })
-                            if (m.kind === 'points') return t('home.points', { n: m.value })
-                            return gtext(g, 'hint')
-                          })()}
-                        </span>
-                        <span className={`${sort === 'new' ? 'w-full' : ''} inline-flex items-center justify-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-[12px] font-bold text-amber-200 transition group-hover:bg-amber-400 group-hover:text-[#20160a] sm:w-auto`}>
-                          {t('home.play')}
-                          <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* ألعاب المطورين */}
-        <section id="community" className="mt-8 scroll-mt-24">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="font-display text-2xl text-white/95 md:text-3xl">{t('home.community.title')}</h2>
-              <p className="mt-1 text-xs text-white/45 md:text-sm">{t('home.community.desc')}</p>
-            </div>
-            <Link
-              to="/dev"
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-3.5 py-2 text-[12px] font-bold text-amber-200 transition hover:bg-amber-400 hover:text-[#20160a]"
-            >
-              <Rocket className="h-3.5 w-3.5" />
-              {t('home.community.upload')}
-            </Link>
-          </div>
-
-          {(libLoading || !libReady) && community.length === 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="panel animate-pulse overflow-hidden rounded-3xl">
-                  <div className="h-32 bg-white/[0.06]" />
-                  <div className="space-y-2 p-4">
-                    <div className="h-4 w-2/3 rounded bg-white/[0.08]" />
-                    <div className="h-3 w-full rounded bg-white/[0.05]" />
-                    <div className="h-3 w-1/2 rounded bg-white/[0.05]" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : communityList.length === 0 ? (
-            <div className="panel flex flex-col items-center gap-2 rounded-3xl px-5 py-10 text-center">
-              <Gamepad2 className="h-6 w-6 text-amber-300/80" />
-              <div className="font-display text-lg text-white/90">
-                {community.length === 0 ? t('home.community.empty.title') : t('lib.noMatch.title')}
-              </div>
-              <p className="max-w-md text-[12px] leading-relaxed text-white/45">
-                {community.length === 0 ? t('home.community.empty.desc') : t('lib.noMatch.desc')}
-              </p>
-              {community.length === 0 && (
-                <Link
-                  to="/dev"
-                  className="pad-btn mt-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-2.5 text-[12px] font-bold text-[#20160a]"
-                >
-                  {t('home.community.empty.cta')}
-                </Link>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-              {communityList.map((g) => (
-                <CommunityCard key={g.id} game={g} best={best['g:' + g.id] || 0} sort={sort} t={t} />
-              ))}
+              {gamesReady
+                ? games.map((g, i) => <GameCard key={g.key} game={g} sort={sort} index={i} t={t} />)
+                : [0, 1, 2, 3, 4, 5].map((i) => (
+                    <div key={'sk' + i} aria-hidden="true" className="panel h-44 animate-pulse sm:h-72 rounded-3xl bg-white/[0.03]" />
+                  ))}
             </div>
           )}
         </section>
