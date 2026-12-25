@@ -9,10 +9,12 @@
 //    _createdBy is always set by the server, never taken from the request.
 //  - 'library' (public developer games) is written by reviewers only, and a
 //    'community' submission is seen by its creator and the reviewers only.
-//    A creator's write always puts the submission back to 'pending'.
+//    A creator's write always puts the submission back to 'pending', and the
+//    review agent (_lib/reviewAgent.js) then decides on it.
 //  - Collection names, body size, batch size, rows per collection and request
 //    rate are bounded.
 import { storeGet as kvGet, storeSet as kvSet } from '../../_lib/store.js'
+import { autoReview } from '../../_lib/reviewAgent.js'
 import { getAuthUser, isAdminUser, canReviewGames } from '../../_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody } from '../../_lib/guard.js'
 
@@ -23,6 +25,8 @@ const MAX_RECORD_BYTES = 64 * 1024
 const MAX_BATCH = 50
 const MAX_LIMIT = 1000
 const REVIEWED = new Set(['library', 'community'])
+// fields of a submission that only the server or a reviewer may set
+const REVIEW_FIELDS = ['agent', 'manual', 'reviewedAt']
 const DANGEROUS = new Set(['__proto__', 'constructor', 'prototype'])
 
 class HttpError extends Error {
@@ -198,7 +202,10 @@ async function handler(req, res) {
       if (shared && !user && !(isPlayCount && owner)) throw new HttpError(401, 'Sign in required')
       if (!shared && !owner) throw new HttpError(401, 'Identity required')
       if (isPlayCount && rateLimited(`plays:${clientIp(req)}`, 60, 60_000)) throw new HttpError(429, 'Too many requests')
-      const out = await mutate(base, body, { owner, user, shared, anyone: isPlayCount })
+      let out = await mutate(base, body, { owner, user, shared, anyone: isPlayCount })
+      if (shared && collection === 'community' && ['insert', 'update'].includes(base) && out?.status === 'pending') {
+        out = await autoReview(out, { source: 'web', user })
+      }
       return res.status(200).json(out)
     }
 
@@ -210,15 +217,19 @@ async function handler(req, res) {
   }
 }
 
-export async function mutate(base, body, { owner, user, shared, anyone = false }) {
+export async function mutate(base, body, { owner, user, shared, anyone = false, agent = false }) {
   const collection = String(body.collection)
   const key = colKey(collection, shared ? null : owner)
   const reviewed = shared && REVIEWED.has(collection)
-  const admin = shared && user && !anyone ? await (reviewed ? canReviewGames(user) : isAdminUser(user)) : false
+  const admin = agent || (shared && user && !anyone ? await (reviewed ? canReviewGames(user) : isAdminUser(user)) : false)
   if (shared && collection === 'library' && !admin && !anyone) throw new HttpError(403, 'Reviewers only')
   if (shared && collection === 'community' && !admin) {
     if (!['insert', 'update', 'delete'].includes(base)) throw new HttpError(403, 'Not allowed')
-    if (body.data) body = { ...body, data: { ...body.data, status: 'pending' } }
+    if (body.data) {
+      const data = { ...body.data, status: 'pending' }
+      for (const k of REVIEW_FIELDS) delete data[k]
+      body = { ...body, data }
+    }
   }
   const canTouch = (row) => !shared || anyone || admin || (row && row._createdBy === user.id)
 
@@ -258,7 +269,15 @@ export async function mutate(base, body, { owner, user, shared, anyone = false }
       if (idx < 0) return { updated: false }
       if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
       if (!meetsExpect(rows[idx], body.expect)) throw new HttpError(409, 'EXPECT_FAILED')
-      rows[idx] = { ...rows[idx], ...clean(body.data), _updatedAt: now() }
+      const prev = rows[idx]
+      const data = clean(body.data)
+      if (shared && collection === 'community' && !agent && data.status) {
+        // A reviewer said no (the agent never rejects): a new version goes to a person again.
+        if (data.status === 'pending' && (prev.status === 'rejected' || (prev.status === 'needs_changes' && !prev.agent))) data.manual = true
+        if (data.status === 'approved') data.manual = false
+        data.agent = null
+      }
+      rows[idx] = { ...prev, ...data, _updatedAt: now() }
       await writeCol(key, rows)
       return rows[idx]
     }

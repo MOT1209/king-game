@@ -6,6 +6,7 @@ import { cors, clientIp, rateLimited, parseBody } from './_lib/guard.js'
 import { profilesFor } from './_lib/players.js'
 import { medianByGame, isSuspicious } from './_lib/scoreCheck.js'
 import { roleCan, cleanPermissions, DEFAULT_ADMIN_PERMISSIONS, PERMISSIONS } from '../shared/permissions.js'
+import { autoReviewOn, setAutoReview } from './_lib/reviewAgent.js'
 import { BUILTIN_TITLES, SITE_GAMES, isGameIdShape } from './_lib/games.js'
 
 const GAME_STATUSES = ['published', 'draft', 'archived']
@@ -297,6 +298,19 @@ const actions = {
     return { ok: true }
   },
 
+  async reviewAgent(d, me) {
+    need(me, 'studio.manage')
+    return { auto: await autoReviewOn() }
+  },
+
+  async setReviewAgent(d, me, q, body) {
+    ownerOnly(me)
+    const auto = body.auto === true
+    await setAutoReview(auto)
+    await audit(d, me, auto ? 'agent.on' : 'agent.off', 'King Agent')
+    return { auto }
+  },
+
   async audit(d, me) {
     need(me, 'audit.view')
     const { rows } = await d.req('/rest/v1/admin_audit?select=*&order=created_at.desc&limit=200')
@@ -304,7 +318,7 @@ const actions = {
   },
 }
 
-const WRITES = new Set(['setRole', 'setPermissions', 'suspend', 'deleteScore', 'setGameStatus', 'logReview'])
+const WRITES = new Set(['setRole', 'setPermissions', 'suspend', 'deleteScore', 'setGameStatus', 'logReview', 'setReviewAgent'])
 
 export default async function handler(req, res) {
   if (cors(req, res, { methods: 'GET, POST, OPTIONS', headers: 'Content-Type, Authorization' })) return

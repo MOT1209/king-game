@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import { Bell, Check, CheckCircle2, XCircle, AlertTriangle, X, Swords } from 'lucide-react'
 import { useLiveShared } from '../lib/useLive'
 import { useI18n } from '../i18n'
+import { reviewText } from '../../shared/reviewReasons.js'
 import { useMyBoards } from '../hooks/useMyBoards'
 import { useLiveTick } from '../hooks/useLeaderboard'
 import { rankDrops } from '../lib/badges'
@@ -38,8 +39,12 @@ const SEEN_KEY = 'king:decisionsSeenAt'
 const STATUS = {
   approved: { key: 'notif.approved', Icon: CheckCircle2, cls: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' },
   rejected: { key: 'notif.rejected', Icon: XCircle, cls: 'border-rose-400/30 bg-rose-400/10 text-rose-200' },
+  held: { key: 'notif.held', Icon: AlertTriangle, cls: 'border-amber-400/30 bg-amber-400/10 text-amber-100' },
   needs_changes: { key: 'notif.changes', Icon: AlertTriangle, cls: 'border-orange-400/30 bg-orange-400/10 text-orange-200' },
 }
+
+// لعبة أوقفها وكيل المراجعة: تنبيه لصاحبها وللمراجعين
+const metaOf = (r) => STATUS[r.status === 'pending' && r.agent?.decision === 'hold' ? 'held' : r.status]
 
 function readSeen() {
   try {
@@ -50,7 +55,7 @@ function readSeen() {
 }
 
 export default function NotificationsBell({ className = '' }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { data } = useLiveShared('community', { order: '-reviewedAt' })
   const [open, setOpen] = useState(false)
   const [seen, setSeen] = useState(readSeen)
@@ -58,7 +63,7 @@ export default function NotificationsBell({ className = '' }) {
   const decisions = useMemo(
     () =>
       (data || [])
-        .filter((r) => r && r.id && r.reviewedAt && STATUS[r.status])
+        .filter((r) => r && r.id && r.reviewedAt && metaOf(r))
         .sort((a, b) => String(b.reviewedAt).localeCompare(String(a.reviewedAt)))
         .slice(0, 12),
     [data],
@@ -175,7 +180,7 @@ export default function NotificationsBell({ className = '' }) {
               ) : (
                 <div className="mt-3 space-y-2">
                   {decisions.map((r) => {
-                    const meta = STATUS[r.status]
+                    const meta = metaOf(r)
                     const Icon = meta.Icon
                     return (
                       <div key={r.id} className={`flex items-start gap-2.5 rounded-2xl border p-3 ${meta.cls}`}>
@@ -183,8 +188,8 @@ export default function NotificationsBell({ className = '' }) {
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[12.5px] font-bold">{t(meta.key)}</div>
                           <div className="truncate text-[11.5px] opacity-80">{r.name}</div>
-                          {r.status !== 'approved' && r.reviewNote && (
-                            <p className="mt-1 line-clamp-2 text-[11px] opacity-70">{r.reviewNote}</p>
+                          {r.status !== 'approved' && reviewText(r, lang) && (
+                            <p className="mt-1 line-clamp-2 text-[11px] opacity-70">{reviewText(r, lang)}</p>
                           )}
                           <div className="mt-1 text-[10px] opacity-55">
                             {String(r.reviewedAt).slice(0, 10)}
