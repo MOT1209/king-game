@@ -4,12 +4,15 @@
 //
 // Streamable HTTP, stateless, JSON answers. Sign-in is the site's own account
 // through Supabase's OAuth server; every tool works on the caller's games only.
-// Nothing here can publish: a submission is 'pending' until a reviewer approves.
+// A game goes public at once unless the review agent (reviewAgent.js) finds a
+// danger in it: then it waits for a person.
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { getAuthUser, serviceHeaders } from './auth.js'
 import { clientIp, parseBody, rateLimited } from './guard.js'
 import { storeGet, storeSet } from './store.js'
 import { checkGame, MAX_GAME_BYTES, withSdk } from './gameCheck.js'
+import { autoReview } from './reviewAgent.js'
+import { reviewText } from '../../shared/reviewReasons.js'
 import { SDK_GUIDE } from '../../shared/sdkGuide.js'
 import { mutate } from '../app/[id]/data.js'
 
@@ -105,7 +108,7 @@ const describe = (row, live) => ({
   game_id: row.id,
   name: row.name,
   status: row.status,
-  review_note: row.reviewNote || null,
+  review_note: reviewText(row, 'en') || null,
   submitted_at: row.submittedAt || null,
   reviewed_at: row.reviewedAt || null,
   live: !!live,
@@ -142,7 +145,7 @@ const TOOLS = {
 
   check_game: {
     title: 'Check a game',
-    description: 'Checks a single-file HTML game before it is sent: size, missing files, King SDK, phone support. Sends nothing to review. Give html, or game_upload_id for a file sent with start_upload.',
+    description: 'Checks a single-file HTML game before it is sent: size, missing files, King SDK, phone support. Publishes nothing. Give html, or game_upload_id for a file sent with start_upload.',
     annotations: READ,
     properties: { html: str('The complete HTML file'), game_upload_id: str('upload_id from start_upload') },
     run: async (a, user) => checkGame(a.game_upload_id ? Buffer.from((await ownFile(a.game_upload_id, user.id, 'game')).data, 'base64').toString('utf8') : a.html),
@@ -166,8 +169,8 @@ const TOOLS = {
   },
 
   submit_game: {
-    title: 'Send a game to review',
-    description: "Sends a new game, or an update when game_id is given, to the King Game review team. It is NOT public until a person approves it; an update leaves the published version online until then. Give the game as exactly one of html, game_upload_id or play_url. An update may leave the game out to change only its details. Show the user the name and description and get their yes before calling.",
+    title: 'Publish a game',
+    description: "Sends a new game, or an update when game_id is given, to King Game. It is PUBLIC right away: the answer has the link. Only a game with something dangerous in it (password fields, hidden code, unknown scripts…) waits for a person; an update then leaves the published version online. Give the game as exactly one of html, game_upload_id or play_url. An update may leave the game out to change only its details. Show the user the name and description, say that the game goes public at once, and get their yes before calling.",
     annotations: WRITE,
     properties: {
       name: str('Game name, 3 to 40 characters'),
@@ -276,16 +279,23 @@ async function submitGame(a, user) {
   if (!old) Object.assign(data, { author: String(profile.display_name || 'dev').slice(0, 40), authorId: user.id })
 
   const ctx = { owner: `u:${user.id}`, user, shared: true }
-  const row = old
+  const saved = old
     ? await mutate('update', { collection: 'community', id: old.id, data }, ctx)
     : await mutate('insert', { collection: 'community', data }, ctx)
-  if (!row?.id) throw new ToolError('The game could not be saved. Try again.')
+  if (!saved?.id) throw new ToolError('The game could not be saved. Try again.')
+  const row = await autoReview(saved, { source: 'mcp', user })
+  const live = await libraryRow(row.id)
   return {
     game_id: row.id,
     status: row.status,
     king_sdk_added: sdkAdded,
     warnings,
-    message: 'Sent to review. The game is not public until the King Game team approves it. Check it with list_my_games.',
+    review_note: reviewText(row, 'en') || null,
+    link: live ? `${SITE()}/#/g/lib-${row.id}` : null,
+    message: {
+      approved: 'Published. The game is public now: give the user the link.',
+      needs_changes: 'Not published. Fix what review_note says, then call submit_game again with this game_id.',
+    }[row.status] || `Not public yet: a person at King Game has to look at it first. Check it with list_my_games.${live ? ' The published version stays online.' : ''}`,
   }
 }
 
@@ -395,7 +405,7 @@ export async function handleMcp(req, res, route) {
       capabilities: { tools: {} },
       serverInfo: { name: 'king-game', title: 'King Game', version: '1.0.0', websiteUrl: SITE() },
       instructions:
-        'King Game is an Arabic browser-games site. To publish a game: read get_sdk_guide, prepare the game, run check_game, show the user the name and description, ask whether they have the rights, then call submit_game. Submitting is not publishing: a person reviews every game. Answer in the language of the user.',
+        'King Game is an Arabic browser-games site. To publish a game: read get_sdk_guide, prepare the game, run check_game, show the user the name and description, ask whether they have the rights, then call submit_game. submit_game publishes at once; only a suspicious game waits for a person. Answer in the language of the user.',
     })
   }
   if (msg.method === 'ping') return ok({})

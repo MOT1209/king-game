@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertTriangle, Check, CheckCircle2, Clock3, Code2, ExternalLink, Eye, EyeOff, Flag, Gamepad2,
+  AlertTriangle, Bot, Check, CheckCircle2, Clock3, Code2, ExternalLink, Eye, EyeOff, Flag, Gamepad2,
   Inbox, Loader2, PlayCircle, RefreshCw, Rocket, Search, ShieldCheck, Undo2, X, XCircle,
 } from 'lucide-react'
 import { db } from '../../lib/db'
@@ -16,6 +16,7 @@ import { adminApi } from '../../lib/adminApi'
 import { engineLabel, withSandboxShims } from '../../kingSdk'
 import { refreshHiddenGames } from '../../hooks/useGameStatus'
 import { useI18n } from '../../i18n'
+import { reviewText } from '../../../shared/reviewReasons.js'
 
 const CHECKS = ['works', 'sdk', 'content', 'net', 'mobile']
 const SANDBOX = 'allow-scripts allow-pointer-lock allow-popups allow-modals allow-forms allow-orientation-lock'
@@ -171,7 +172,7 @@ function LiveTest({ sub, T, onSdk }) {
 /* ---------- review workspace ---------- */
 
 function Review({ T, fmt, subs, libRows, canPublish }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [filter, setFilter] = useState('queue')
   const [q, setQ] = useState('')
   const [selId, setSelId] = useState('')
@@ -328,6 +329,9 @@ function Review({ T, fmt, subs, libRows, canPublish }) {
                 <div><dt className="inline">{T('dv.delivery')}: </dt><dd className="inline text-white/75">{sel.htmlUrl ? T('dv.file') : T('dv.url')}</dd></div>
                 {sel.status === 'approved' && <div><dt className="inline">{T('dv.plays')}: </dt><dd className="inline text-white/75">{fmt.num(plays(sel.id))}</dd></div>}
               </dl>
+              {!sel.reviewNote && reviewText(sel, lang) && (
+                <p className="mt-2 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] px-3 py-2 text-[12px] leading-relaxed text-amber-100/90"><Bot className="me-1.5 inline h-4 w-4" />{T('dv.agent.why')}: {reviewText(sel, lang)}</p>
+              )}
               {sel.reviewNote && (
                 <p className="mt-2 rounded-xl border border-orange-300/25 bg-orange-400/[0.06] px-3 py-2 text-[11.5px] text-orange-100/80">{T('dv.lastNote')}: {sel.reviewNote}</p>
               )}
@@ -504,6 +508,75 @@ function Reports({ T, fmt, reports }) {
   )
 }
 
+/* ---------- the review agent: switch + log ---------- */
+
+function AgentCard({ T, isOwner }) {
+  const [auto, setAuto] = useState(null) // null: not known yet
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    let alive = true
+    adminApi('reviewAgent').then((r) => alive && setAuto(r.auto)).catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  async function toggle() {
+    setBusy(true)
+    setErr('')
+    try {
+      setAuto((await adminApi('setReviewAgent', { body: { auto: !auto } })).auto)
+    } catch {
+      setErr(T('dv.err'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (auto === null) return null
+  return (
+    <div className="admin-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl p-4">
+      <Bot className={`h-6 w-6 shrink-0 ${auto ? 'text-emerald-300' : 'text-white/40'}`} />
+      <div className="min-w-[12rem] flex-1">
+        <div className="text-[13.5px] font-bold text-white/90">{T('dv.agent.title')}</div>
+        <p className="mt-0.5 text-[12px] leading-relaxed text-white/60">{T(auto ? 'dv.agent.on' : 'dv.agent.off')}</p>
+        {err && <p className="mt-1 text-[12px] text-rose-200">{err}</p>}
+      </div>
+      {isOwner && (
+        <button type="button" role="switch" aria-checked={auto} onClick={toggle} disabled={busy} className="admin-focus inline-flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 text-[12.5px] font-bold text-white/80 disabled:opacity-50">
+          {T('dv.agent.switch')}
+          <span className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${auto ? 'justify-end bg-emerald-500' : 'justify-start bg-white/20'}`}>
+            <span className="h-5 w-5 rounded-full bg-white" />
+          </span>
+        </button>
+      )}
+    </div>
+  )
+}
+
+const AGENT_TONE = { publish: 'text-emerald-200', fix: 'text-orange-200', hold: 'text-amber-200' }
+
+function AgentLog({ T, fmt, subs }) {
+  const { lang } = useI18n()
+  const rows = subs.filter((s) => s.agent?.at).sort((a, b) => String(b.agent.at).localeCompare(String(a.agent.at)))
+  if (!rows.length) return <div className="admin-card rounded-3xl p-10 text-center text-[13px] text-white/45">{T('dv.agent.empty')}</div>
+  return (
+    <ul className="admin-card flex flex-col divide-y divide-white/5 rounded-3xl p-2">
+      {rows.map((s) => (
+        <li key={s.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-3 py-2.5">
+          <div className="min-w-0 flex-1 basis-60">
+            <div className="truncate text-[13px] font-bold text-white/90">{s.name}</div>
+            <div className="text-[11.5px] text-white/50">{s.author || '—'} · {T('dv.agent.' + (s.agent.source === 'mcp' ? 'mcp' : 'web'))} · {fmt.dateTime(s.agent.at)}</div>
+            {s.agent.reasons?.length > 0 && <p className="mt-1 text-[12px] leading-relaxed text-white/65">{reviewText({ agent: s.agent }, lang)}</p>}
+          </div>
+          <span className={`text-[12px] font-bold ${AGENT_TONE[s.agent.decision] || ''}`}>{T('dv.agent.' + s.agent.decision)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /* ---------- the tab ---------- */
 
 export default function DevelopersTab({ T, fmt, acct }) {
@@ -534,9 +607,11 @@ export default function DevelopersTab({ T, fmt, acct }) {
         <Kpi icon={PlayCircle} label={T('dv.kpi.plays')} value={fmt.num(devPlays)} tone="text-sky-300" onClick={() => setView('published')} />
       </div>
 
+      {canPublish && <AgentCard T={T} isOwner={acct.role === 'owner'} />}
+
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-2xl border border-white/10 bg-black/20 p-1">
-          {['review', 'published', 'reports'].map((v) => (
+        <div className="flex flex-wrap rounded-2xl border border-white/10 bg-black/20 p-1">
+          {['review', 'agent', 'published', 'reports'].map((v) => (
             <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className={`admin-focus rounded-xl px-3.5 py-1.5 text-[12.5px] font-bold ${view === v ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white/80'}`}>
               {T('dv.view.' + v)}
               {v === 'reports' && openReports > 0 && <span className="ms-1.5 rounded-full bg-rose-500 px-1.5 text-[10px] text-white">{openReports}</span>}
@@ -549,6 +624,7 @@ export default function DevelopersTab({ T, fmt, acct }) {
       </div>
 
       {view === 'review' && <Review T={T} fmt={fmt} subs={subs} libRows={libRows} canPublish={canPublish} />}
+      {view === 'agent' && <AgentLog T={T} fmt={fmt} subs={subs} />}
       {view === 'published' && <Published T={T} fmt={fmt} libRows={libRows} canManage={canManage} />}
       {view === 'reports' && <Reports T={T} fmt={fmt} reports={reports} />}
     </div>

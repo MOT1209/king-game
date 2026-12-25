@@ -28,6 +28,7 @@ import { useLiveShared } from '../lib/useLive'
 import { KING_SDK_SNIPPET, SDK_SCRIPT_TAG, EXAMPLE_GAME_URL, ENGINES, ENGINE_MAP, injectSdk, withSandboxShims, STUDIO_GROUP } from '../kingSdk'
 import { useI18n } from '../i18n'
 import { CONNECT } from '../i18n/connect'
+import { reviewText } from '../../shared/reviewReasons.js'
 import { SDK_GUIDE } from '../../shared/sdkGuide.js'
 import { setReturnTo } from '../lib/returnTo'
 import CrownMark from '../components/CrownMark'
@@ -292,6 +293,13 @@ export default function Dev({ embedded = false }) {
     setStep((s) => Math.min(3, s + 1))
   }
 
+  /* رسالة قرار الوكيل بعد الإرسال: نُشرت، أو تحتاج تعديلًا، أو تنتظر شخصًا */
+  function showDecision(row, waiting) {
+    if (row?.status === 'approved') setDone(t('dev.agent.published'))
+    else if (row?.status === 'needs_changes') setError(t('dev.agent.fix', { why: reviewText(row, lang) }))
+    else setDone(t(waiting))
+  }
+
   async function submit() {
     setError('')
     setDone('')
@@ -326,10 +334,11 @@ export default function Dev({ embedded = false }) {
         data.htmlUrl = htmlUrl
         data.sdk = form.mode === 'file' ? (injected ? 'auto' : 'manual') : 'declared'
       }
+      let row
       if (editing) {
-        await db.updateShared('community', editing.id, { ...data, reviewNote: '' })
+        row = await db.updateShared('community', editing.id, { ...data, reviewNote: '' })
       } else {
-        await db.insertShared(
+        row = await db.insertShared(
           'community',
           { ...data, author: (me.displayName || me.email || 'dev').slice(0, 40), authorId: me.id },
           undefined,
@@ -338,7 +347,7 @@ export default function Dev({ embedded = false }) {
       }
 
       reload()
-      setDone(t(editing ? 'dev.upd.done' : 'dev.ok.submitted'))
+      showDecision(row, editing ? 'dev.upd.done' : 'dev.ok.submitted')
       setEditing(null)
       setForm({ name: '', desc: '', engine: form.engine, tag: '', mode: form.mode, playUrl: '', sdkOk: false })
       setHtml('')
@@ -361,14 +370,17 @@ export default function Dev({ embedded = false }) {
   }
 
   async function resubmit(sub) {
+    setError('')
+    setDone('')
     try {
-      await db.updateShared('community', sub.id, {
+      const row = await db.updateShared('community', sub.id, {
         status: 'pending',
         reviewNote: '',
         submittedAt: new Date().toISOString(),
       })
       reload()
-      setDone(t('dev.mine.resubmitted'))
+      showDecision(row, 'dev.mine.resubmitted')
+      formTop.current?.scrollIntoView({ block: 'start' })
     } catch {
       setError(t('dev.err.status'))
     }
@@ -916,13 +928,19 @@ export default function Dev({ embedded = false }) {
                       {s.reviewedAt && <span>· {t('dev.mine.reviewed', { d: String(s.reviewedAt).slice(0, 10) })}</span>}
                     </span>
                   </div>
+                  {s.status === 'pending' && s.agent?.decision === 'hold' && (
+                    <p className="mt-2 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-2.5 text-[11px] leading-relaxed text-white/60">
+                      <span className="font-bold text-amber-200">{t('dev.agent.held')}: </span>
+                      {reviewText(s, lang)}
+                    </p>
+                  )}
                   {needsFix && (
                     <div className="mt-2 rounded-xl border border-rose-400/25 bg-rose-400/[0.06] p-2.5">
                       <div className="text-[10px] font-bold text-rose-200">
                         {s.status === 'needs_changes' ? t('dev.mine.changes') : t('dev.mine.reason')}
                       </div>
                       <p className="mt-1 text-[11px] leading-relaxed text-white/55">
-                        {s.reviewNote || t('dev.mine.noReason')}
+                        {reviewText(s, lang) || t('dev.mine.noReason')}
                       </p>
                       <button
                         onClick={() => resubmit(s)}

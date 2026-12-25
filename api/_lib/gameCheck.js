@@ -30,20 +30,23 @@ function relativeFiles(html) {
   return [...found].filter((u) => u && !/^(?:https?:|data:|blob:|#|\/\/)/i.test(u)).slice(0, 10)
 }
 
-/** { ok, errors, warnings, sizeKB }: errors block the submission. */
+/** { ok, errors, warnings, sizeKB, codes }: errors block the submission; codes name them for the review agent. */
 export function checkGame(input) {
   const html = String(input || '')
   const bytes = Buffer.byteLength(html, 'utf8')
   const errors = []
   const warnings = []
-  if (!/<!doctype html|<html|<head|<body|<script/i.test(html.slice(0, 2048))) errors.push('This is not a complete HTML file.')
+  const codes = []
+  if (!/<!doctype html|<html|<head|<body|<script/i.test(html.slice(0, 2048))) { errors.push('This is not a complete HTML file.'); codes.push('not_html') }
+  if (bytes > MAX_GAME_BYTES) codes.push('too_big')
   if (bytes > MAX_GAME_BYTES) errors.push(`The file is ${(bytes / 1048576).toFixed(1)} MB. The limit is 4 MB: compress images and sounds, or host the game and submit play_url.`)
   const missing = relativeFiles(html)
+  if (missing.length) codes.push('missing_files')
   if (missing.length) errors.push(`These files are not inside the HTML and will not load: ${missing.join(', ')}. Put them inside the file.`)
-  if (!hasSdk(html)) warnings.push('King SDK is not included. It is added automatically when you submit.')
+  if (!hasSdk(html)) { warnings.push('King SDK is not included. It is added automatically when you submit.'); codes.push('no_sdk') }
   if (!/\.\s*(?:gameOver|score)\s*\(/.test(html)) warnings.push('The game never calls KingGame.score or KingGame.gameOver, so no results are saved. See get_sdk_guide.')
   if (/\blocalStorage\b/.test(html) && !/\.\s*save(?:Async)?\s*\(/.test(html)) warnings.push('localStorage is not kept on the platform. Save progress with KingGame.save.')
-  if (!/name\s*=\s*["']viewport["']/i.test(html)) warnings.push('No viewport meta tag: the game will look wrong on phones.')
-  if (!/touchstart|pointerdown|onclick|['"]click['"]/i.test(html)) warnings.push('No touch or click input found: the game may not be playable on phones.')
-  return { ok: errors.length === 0, errors, warnings, sizeKB: Math.round(bytes / 1024) }
+  if (!/name\s*=\s*["']viewport["']/i.test(html)) { warnings.push('No viewport meta tag: the game will look wrong on phones.'); codes.push('no_viewport') }
+  if (!/touchstart|pointerdown|onclick|['"]click['"]/i.test(html)) { warnings.push('No touch or click input found: the game may not be playable on phones.'); codes.push('no_touch') }
+  return { ok: errors.length === 0, errors, warnings, sizeKB: Math.round(bytes / 1024), codes }
 }

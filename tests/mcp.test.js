@@ -7,6 +7,7 @@ import admin from '../api/admin.js'
 import file from '../api/file.js'
 import worker from '../worker/index.js'
 import { checkGame, withSdk } from '../api/_lib/gameCheck.js'
+import { net, findDangers } from '../api/_lib/reviewAgent.js'
 import { CONNECT } from '../src/i18n/connect.js'
 
 process.env.SUPABASE_JWT_SECRET = 'mcp-s3cret'
@@ -71,18 +72,19 @@ test('an AI app token opens only /mcp, not the admin or data API', async () => {
   assert.equal((await db(a, { action: 'insertShared', collection: 'library', data: { name: 'x' } })).code, 401)
 })
 
-test('mcp: a game goes to review, never straight to the library', async () => {
+test('mcp: a clean game is public at once, a rejected one waits for a person', async () => {
   const a = ai('dev-2')
   assert.match((await tool(a, 'submit_game', { name: 'My Game', description: 'Tap the gold coin', html: GAME })).error, /rights/)
   const sent = await tool(a, 'submit_game', { name: 'My Game', description: 'Tap the gold coin', html: GAME, rights_confirmed: true })
-  assert.equal(sent.status, 'pending')
+  assert.equal(sent.status, 'approved')
+  assert.match(sent.link, /#\/g\/lib-r_/)
   assert.equal(sent.king_sdk_added, true)
   const { games: mine } = await tool(a, 'list_my_games')
   assert.equal(mine.length, 1)
-  assert.equal(mine[0].live, false)
+  assert.equal(mine[0].live, true)
   assert.deepEqual((await tool(ai('dev-3'), 'list_my_games')).games, [])
   assert.match((await tool(ai('dev-3'), 'submit_game', { game_id: sent.game_id, name: 'Stolen', rights_confirmed: true })).error, /No game/)
-  assert.match((await tool(a, 'get_game_stats', { game_id: sent.game_id })).error, /not published/)
+  assert.equal((await tool(a, 'get_game_stats', { game_id: sent.game_id })).plays, 0)
 
   const boss = token('boss', { email: 'boss@king.test' })
   const row = (await db(boss, { action: 'getShared', collection: 'community', id: sent.game_id })).out
@@ -90,10 +92,11 @@ test('mcp: a game goes to review, never straight to the library', async () => {
   assert.match(saved.out.toString(), /king-sdk\.js/)
   await db(boss, { action: 'updateShared', collection: 'community', id: row.id, data: { status: 'rejected', reviewNote: 'fix it' } })
   assert.equal((await tool(a, 'list_my_games')).games[0].review_note, 'fix it')
-  // an update keeps the id, gets a new file, and waits for review again
+  // an update keeps the id and gets a new file; after a person's no it waits for a person
   const again = await tool(a, 'submit_game', { game_id: row.id, html: GAME.replace('5', '6'), rights_confirmed: true })
   assert.equal(again.game_id, row.id)
   assert.equal(again.status, 'pending')
+  assert.match(again.review_note, /person/)
   assert.notEqual((await db(boss, { action: 'getShared', collection: 'community', id: row.id })).out.htmlUrl, row.htmlUrl)
 })
 
@@ -109,13 +112,27 @@ test('mcp: an uploaded file belongs to its owner and its address works once', as
   assert.equal((await put(ticket, Buffer.from(GAME))).code, 409)
   assert.equal((await tool(a, 'check_game', { game_upload_id: up.upload_id })).ok, true)
   assert.match((await tool(ai('dev-5'), 'check_game', { game_upload_id: up.upload_id })).error, /No uploaded file/)
-  assert.equal((await tool(a, 'submit_game', { name: 'Uploaded', description: 'A game from a file', game_upload_id: up.upload_id, rights_confirmed: true })).status, 'pending')
+  assert.equal((await tool(a, 'submit_game', { name: 'Uploaded', description: 'A game from a file', game_upload_id: up.upload_id, rights_confirmed: true })).status, 'approved')
 })
 
 test('mcp: links must be public https on another host', async () => {
   const send = (play_url) => tool(ai('dev-6'), 'submit_game', { name: 'Linked', description: 'Hosted elsewhere', play_url, rights_confirmed: true })
   for (const bad of ['http://a.example', 'javascript:alert(1)', 'https://localhost/x', 'https://kinggame.dpdns.org/x']) assert.ok((await send(bad)).error, bad)
-  assert.equal((await send('https://games.example/x')).status, 'pending')
+  const page = (headers = {}, status = 200) => { net.fetch = async () => new Response(GAME, { status, headers: { 'content-type': 'text/html', ...headers } }) }
+  net.lookup = async () => [{ address: '93.184.216.34' }]
+  page()
+  assert.equal((await send('https://games.example/x')).status, 'approved')
+  page({ 'x-frame-options': 'DENY' })
+  assert.match((await send('https://games.example/x')).review_note, /inside another site/)
+  page({}, 404)
+  assert.equal((await send('https://games.example/x')).status, 'needs_changes')
+  // a name or a redirect that leads into a private network is never opened
+  page()
+  net.lookup = async () => [{ address: '169.254.169.254' }]
+  assert.match((await send('https://games.example/x')).review_note, /does not open/)
+  net.lookup = async (h) => [{ address: h === 'in.example' ? '::ffff:10.0.0.1' : '93.184.216.34' }]
+  net.fetch = async (u) => { assert.doesNotMatch(u, /in\.example/); return new Response('', { status: 302, headers: { location: 'https://in.example/' } }) }
+  assert.match((await send('https://games.example/x')).review_note, /does not open/)
 })
 
 test('only reviewers write the library; submissions stay private to their creator', async () => {
@@ -124,16 +141,84 @@ test('only reviewers write the library; submissions stay private to their creato
   for (const action of ['insertShared', 'upsertShared', 'insertManyShared']) {
     assert.equal((await db(dev, { action, collection: 'library', id: 'lib-hack', data: { name: 'x' }, rows: [{ name: 'x' }] })).code, 403, action)
   }
-  const mine = await db(dev, { action: 'insertShared', collection: 'community', data: { name: 'Mine', status: 'approved' } })
-  assert.equal(mine.out.status, 'pending')
+  const mine = await db(dev, { action: 'insertShared', collection: 'community', data: { name: 'Mine', status: 'approved', agent: { decision: 'publish' } } })
+  assert.equal(mine.out.status, 'needs_changes') // no game file
+  assert.equal(mine.out.agent.decision, 'fix')
   const up = await db(dev, { action: 'updateShared', collection: 'community', id: mine.out.id, data: { status: 'approved' } })
-  assert.equal(up.out.status, 'pending')
+  assert.equal(up.out.status, 'needs_changes')
   const seen = async (auth) => (await db(auth, { action: 'selectShared', collection: 'community' })).out.some((r) => r.id === mine.out.id)
   assert.equal(await seen(dev), true)
   assert.equal(await seen(boss), true)
   assert.equal(await seen(token('web-2')), false)
   assert.equal(await seen(null), false)
   assert.equal((await db(boss, { action: 'upsertShared', collection: 'library', id: 'lib-' + mine.out.id, data: { name: 'Mine' } })).code, 200)
+})
+
+let fileNo = 0
+/** A file as the site's upload stores it, and the submission that points to it. */
+async function sendFromSite(dev, uid, html, extra = {}) {
+  const id = 'f_' + String(++fileNo).padStart(32, '0')
+  globalThis.__KG_MEM.set('kg:file:' + id, { id, ownerId: uid, contentType: 'text/html', private: false, data: Buffer.from(html).toString('base64') })
+  return (await db(dev, { action: 'insertShared', collection: 'community', data: { name: 'Site game', desc: 'Tap the coin', htmlUrl: '/api/file?id=' + id, submittedAt: String(fileNo), ...extra } })).out
+}
+const inLibrary = async (row) => (await db(null, { action: 'getShared', collection: 'library', id: 'lib-' + row.id })).out
+const READY = withSdk(GAME).html
+
+test('review agent: a good site upload is published, a faulty one goes back, a dangerous one waits', async () => {
+  const dev = token('site-1')
+  const good = await sendFromSite(dev, 'site-1', READY, { author: 'Rashid' })
+  assert.equal(good.status, 'approved')
+  assert.equal((await inLibrary(good)).author, 'Rashid')
+  const faulty = await sendFromSite(dev, 'site-1', READY.replace('<canvas>', '<img src="a.png"><canvas>'))
+  assert.deepEqual([faulty.status, faulty.agent.reasons], ['needs_changes', ['missing_files']])
+  for (const [code, why] of [['<input type="password">', 'password'], ['<script src="https://evil.example/x.js"></script>', 'ext_script'], ['<script>eval(atob("eA=="))</script>', 'obfuscated']]) {
+    const bad = await sendFromSite(dev, 'site-1', READY + code)
+    assert.deepEqual([bad.status, bad.agent.reasons], ['pending', [why]])
+    assert.equal(await inLibrary(bad), null)
+  }
+  assert.deepEqual((await sendFromSite(dev, 'site-1', READY, { name: 'Royal Casino' })).agent.reasons, ['words'])
+  // MCP is stopped by a danger too, or it would be the way around the agent
+  assert.equal((await tool(ai('site-1'), 'submit_game', { name: 'Login', description: 'Type your password', html: READY + '<input type="password">', rights_confirmed: true })).status, 'pending')
+})
+
+test('review agent: someone else\'s file or an outside address is not published', async () => {
+  const theirs = await sendFromSite(token('site-2'), 'site-2', READY)
+  for (const htmlUrl of [theirs.htmlUrl, 'https://evil.example/game.html']) {
+    const row = (await db(token('site-3'), { action: 'insertShared', collection: 'community', data: { name: 'Copy', htmlUrl } })).out
+    assert.deepEqual([row.status, row.agent.reasons], ['needs_changes', ['file_lost']])
+  }
+})
+
+test('review agent: a developer cannot clear a rejection; a reviewer can', async () => {
+  const dev = token('site-4')
+  const boss = token('boss', { email: 'boss@king.test' })
+  const row = await sendFromSite(dev, 'site-4', READY)
+  const set = (auth, data) => db(auth, { action: 'updateShared', collection: 'community', id: row.id, data }).then((r) => r.out)
+  await set(boss, { status: 'rejected', reviewNote: 'no' })
+  assert.deepEqual((await set(dev, { status: 'pending', reviewNote: '', manual: false })).agent.reasons, ['manual'])
+  assert.deepEqual((await set(dev, { status: 'pending', manual: false })).agent.reasons, ['manual'])
+  await set(boss, { status: 'approved' })
+  assert.equal((await set(dev, { status: 'pending' })).status, 'approved')
+})
+
+test('review agent: at most 10 games a day by itself, and nothing while it is off', async () => {
+  const dev = token('site-5')
+  for (let i = 0; i < 10; i++) assert.equal((await sendFromSite(dev, 'site-5', READY)).status, 'approved')
+  assert.deepEqual((await sendFromSite(dev, 'site-5', READY)).agent.reasons, ['limit'])
+  globalThis.__KG_MEM.set('kg:review:settings', { auto: false })
+  try {
+    const row = await sendFromSite(token('site-6'), 'site-6', READY)
+    assert.equal(row.status, 'pending')
+    assert.equal(row.agent, undefined)
+  } finally {
+    globalThis.__KG_MEM.delete('kg:review:settings')
+  }
+})
+
+test('review agent: normal game code is not called dangerous', () => {
+  const ok = '<script src="https://cdn.jsdelivr.net/npm/phaser@3/dist/phaser.min.js"></script><script src="game.js"></script><a href="https://x.example">me</a><script>const cardNumber = 3; if (top.location == self.location) eval("1"); // Middlesex casinos</script>'
+  assert.deepEqual(findDangers(ok), [])
+  assert.deepEqual(findDangers('<script src="https://me.example/a.js"></script>', 'me.example'), [])
 })
 
 test('game check finds missing files, and the SDK line keeps the doctype first', () => {
