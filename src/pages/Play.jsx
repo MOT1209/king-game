@@ -133,7 +133,7 @@ export default function Play() {
     const playerInfo = () => {
       const user = auth.getCurrentUser()
       return user && !String(user.id || '').startsWith('guest:')
-        ? { name: user.displayName || user.email || 'player', signedIn: true }
+        ? { name: user.displayName || 'player', signedIn: true }
         : { name: getPlayerName() || 'guest', signedIn: false }
     }
 

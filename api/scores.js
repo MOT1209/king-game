@@ -1,7 +1,7 @@
 import { getAuthUser, serviceHeaders } from './_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody, verifyPlayToken, canSign } from './_lib/guard.js'
 import { resolveGame, ensureGameRow } from './_lib/games.js'
-import { accountName } from './_lib/players.js'
+import { accountName, neutralName } from './_lib/players.js'
 
 // Upper bound of plausible points per second of play, and an absolute cap, per game.
 // Generous on purpose: this stops absurd forged scores, not a determined cheater
@@ -78,7 +78,7 @@ export default async function handler(req, res) {
       const p = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${user.id}&select=suspended,display_name,username`, { headers })
       const prof = p.ok ? (await p.json())?.[0] : null
       if (prof?.suspended) return res.status(403).json({ error: 'This account is suspended' })
-      name = accountName(prof) || String(user.email || '').split('@')[0].slice(0, 18) || playerName
+      name = accountName(prof) || neutralName(user.id)
     } catch {}
   }
   const info = await resolveGame(game)

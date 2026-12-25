@@ -52,6 +52,9 @@ function goToResetPage() {
   } catch {}
 }
 
+/** Shown when an account has no name. Never made from the e-mail: names are public. */
+const neutralName = (id) => 'لاعب-' + String(id || '').replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase()
+
 function toUser(sbUser, profile = null) {
   if (!sbUser) return null
   return {
@@ -62,7 +65,7 @@ function toUser(sbUser, profile = null) {
       sbUser.user_metadata?.display_name ||
       sbUser.user_metadata?.full_name ||
       sbUser.user_metadata?.username ||
-      (sbUser.email ? sbUser.email.split('@')[0] : 'Player'),
+      neutralName(sbUser.id),
     avatarUrl: profile?.avatar_url || sbUser.user_metadata?.avatar_url || null,
     role: profile?.role || 'user',
     permissions: (profile && profile.permissions) || {},
@@ -85,18 +88,17 @@ async function ensureProfile(sb, sbUser) {
     if (existing) return existing
     const meta = sbUser.user_metadata || {}
     const display =
-      meta.display_name || meta.full_name || meta.name || meta.user_name ||
-      (sbUser.email ? sbUser.email.split('@')[0] : 'Player')
+      meta.display_name || meta.full_name || meta.name || meta.user_name || neutralName(sbUser.id)
     const avatar = typeof meta.avatar_url === 'string' && /^https:\/\//i.test(meta.avatar_url) ? meta.avatar_url.slice(0, 500) : null
-    const { data } = await sb
+    // The database creates this row itself (handle_new_user); this is only for an account that has none.
+    // An existing row is never overwritten: changes go through the server (migration 0005).
+    await sb
       .from('profiles')
       .upsert(
         { id: sbUser.id, display_name: String(display).slice(0, 40), username: null, avatar_url: avatar },
-        { onConflict: 'id' },
+        { onConflict: 'id', ignoreDuplicates: true },
       )
-      .select()
-      .single()
-    return data || null
+    return await fetchProfile(sb, sbUser.id)
   } catch {
     return null
   }

@@ -11,7 +11,7 @@
 // still run in the sandboxed frame, and reviewers can hide any game later.
 import { BlockList, isIP } from 'node:net'
 import { lookup } from 'node:dns/promises'
-import { serviceHeaders, canReviewGames } from './auth.js'
+import { serviceHeaders, canReviewGames, isSuspended } from './auth.js'
 import { storeGet, storeSet } from './store.js'
 import { checkGame, MAX_GAME_BYTES } from './gameCheck.js'
 import { mutate } from '../app/[id]/data.js'
@@ -108,14 +108,6 @@ async function openLink(link) {
 }
 
 // ---- the decision ----
-async function isSuspended(uid) {
-  const { url, headers } = serviceHeaders()
-  if (!url || !headers.apikey) return false
-  const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${encodeURIComponent(uid)}&select=suspended`, { headers })
-  if (!r.ok) throw new Error(`profile ${r.status}`)
-  return (await r.json())?.[0]?.suspended === true
-}
-
 async function publishedToday(uid, exceptId) {
   const rows = await storeGet('kg:col:community')
   const since = Date.now() - 864e5

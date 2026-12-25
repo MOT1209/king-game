@@ -41,8 +41,8 @@ export function clientIp(req) {
 // this is a brake against bursts, not a hard global limit.
 const BUCKETS = globalThis.__KG_RL || (globalThis.__KG_RL = new Map())
 
-/** Returns true when the caller is over the limit. */
-export function rateLimited(key, max, windowMs) {
+/** Returns true when the caller is over the limit. `amount` counts something other than calls, such as bytes. */
+export function rateLimited(key, max, windowMs, amount = 1) {
   const now = Date.now()
   let b = BUCKETS.get(key)
   if (!b || b.reset <= now) {
@@ -50,7 +50,7 @@ export function rateLimited(key, max, windowMs) {
     BUCKETS.set(key, b)
     if (BUCKETS.size > 5000) for (const [k, v] of BUCKETS) if (v.reset <= now) BUCKETS.delete(k)
   }
-  b.count += 1
+  b.count += amount
   return b.count > max
 }
 

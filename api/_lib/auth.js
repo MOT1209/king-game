@@ -99,41 +99,46 @@ export async function getAuthUser(req, { allowOAuth = false } = {}) {
   }
 }
 
-/** True for the owner emails configured on the server, or profiles.role admin/owner. */
-export async function isAdminUser(user) {
-  if (!user) return false
-  const emails = String(process.env.ADMIN_EMAILS || process.env.VITE_ADMIN_EMAILS || '')
-    .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-  if (user.email && emails.includes(String(user.email).toLowerCase())) return true
+/** { role, permissions, suspended } from the database, or null when it cannot be read. */
+async function accessOf(uid) {
+  const { url, headers } = serviceHeaders()
+  if (!url || !headers.apikey) return null
   try {
-    const { url, headers } = serviceHeaders()
-    if (!url || !headers.apikey) return false
-    const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role`, { headers })
-    if (!r.ok) return false
-    const rows = await r.json()
-    return rows?.[0]?.role === 'admin' || rows?.[0]?.role === 'owner'
+    const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${encodeURIComponent(uid)}&select=role,permissions,suspended`, { headers })
+    return r.ok ? (await r.json())?.[0] || null : null
   } catch {
-    return false
+    return null
   }
+}
+
+/** Owner emails set on the server. VITE_ADMIN_EMAILS is public and only for the interface: never used here. */
+function isOwnerEmail(user) {
+  const emails = String(process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+  return !!user.email && emails.includes(String(user.email).toLowerCase())
+}
+
+/** The site owner: an email in ADMIN_EMAILS or profiles.role 'owner'. */
+export async function isOwnerUser(user) {
+  if (!user) return false
+  return isOwnerEmail(user) || (await accessOf(user.id))?.role === 'owner'
 }
 
 /** May this user review and publish developer games? Owner, or admin with studio.manage. */
 export async function canReviewGames(user) {
   if (!user) return false
-  const emails = String(process.env.ADMIN_EMAILS || process.env.VITE_ADMIN_EMAILS || '')
-    .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-  if (user.email && emails.includes(String(user.email).toLowerCase())) return true
-  try {
-    const { url, headers } = serviceHeaders()
-    if (!url || !headers.apikey) return false
-    const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role,permissions,suspended`, { headers })
-    if (!r.ok) return false
-    const p = (await r.json())?.[0]
-    if (!p || (p.suspended && p.role !== 'owner')) return false
-    return roleCan(p.role, p.permissions, 'studio.manage')
-  } catch {
-    return false
-  }
+  if (isOwnerEmail(user)) return true
+  const p = await accessOf(user.id)
+  if (!p || (p.suspended && p.role !== 'owner')) return false
+  return roleCan(p.role, p.permissions, 'studio.manage')
+}
+
+/** A suspended account may play, but not publish, report or upload. Throws when the database cannot be read. */
+export async function isSuspended(uid) {
+  const { url, headers } = serviceHeaders()
+  if (!url || !headers.apikey) return false
+  const r = await fetch(`${url.replace(/\/$/, '')}/rest/v1/profiles?id=eq.${encodeURIComponent(uid)}&select=suspended`, { headers })
+  if (!r.ok) throw new Error(`profile ${r.status}`)
+  return (await r.json())?.[0]?.suspended === true
 }
 
 export function serviceHeaders(extra = {}) {

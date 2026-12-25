@@ -4,18 +4,20 @@
 //  - Private actions (select/insert/update/...) are scoped to the caller:
 //    a verified user id, or the anonymous device id for guests. One caller can
 //    never read or touch another caller's rows.
-//  - *Shared actions read public shared collections, but writes need a verified
-//    user. A shared row can only be changed by its creator or an admin;
+//  - Shared collections are the ones in SHARED below, each with its own rule;
+//    any other name is refused. Writes need a verified, not suspended user.
 //    _createdBy is always set by the server, never taken from the request.
+//  - 'site' (name and status of the platform) is written by the owner only.
+//  - 'reports' are sent by players and read by their sender and the reviewers.
 //  - 'library' (public developer games) is written by reviewers only, and a
 //    'community' submission is seen by its creator and the reviewers only.
 //    A creator's write always puts the submission back to 'pending', and the
 //    review agent (_lib/reviewAgent.js) then decides on it.
 //  - Collection names, body size, batch size, rows per collection and request
 //    rate are bounded.
-import { storeGet as kvGet, storeSet as kvSet } from '../../_lib/store.js'
+import { storeGet as kvGet, storeUpdate } from '../../_lib/store.js'
 import { autoReview } from '../../_lib/reviewAgent.js'
-import { getAuthUser, isAdminUser, canReviewGames } from '../../_lib/auth.js'
+import { getAuthUser, isOwnerUser, isSuspended, canReviewGames } from '../../_lib/auth.js'
 import { cors, clientIp, rateLimited, parseBody } from '../../_lib/guard.js'
 
 const NAME_RE = /^[A-Za-z0-9_.-]{1,64}$/
@@ -24,7 +26,21 @@ const MAX_ROWS = 2000
 const MAX_RECORD_BYTES = 64 * 1024
 const MAX_BATCH = 50
 const MAX_LIMIT = 1000
-const REVIEWED = new Set(['library', 'community'])
+// The shared collections. staff: who may change every row. members: what any
+// signed-in account may do. private: rows are seen by their creator and staff only.
+// A new shared collection has to be added here first.
+const SHARED = {
+  site: { staff: isOwnerUser, members: [] },
+  library: { staff: canReviewGames, members: [] },
+  community: { staff: canReviewGames, members: ['insert', 'update', 'delete'], private: true },
+  reports: { staff: canReviewGames, members: ['insert'], private: true },
+}
+// Private collections the site writes. A game that needs its own must be added here.
+const PRIVATE = new Set(['scores', 'saves', 'achievements', 'moto', 'arena', 'star', 'farm', 'restaurant'])
+const MAX_ROWS_PER_MEMBER = 100
+const MAX_GUEST_BYTES = 1024 * 1024
+const MAX_USER_BYTES = 4 * 1024 * 1024
+const GUEST_BYTES_PER_IP = 30 * 1024 * 1024 // in 10 minutes
 // fields of a submission that only the server or a reviewer may set
 const REVIEW_FIELDS = ['agent', 'manual', 'reviewedAt']
 const DANGEROUS = new Set(['__proto__', 'constructor', 'prototype'])
@@ -55,10 +71,6 @@ const colKey = (name, owner) => (owner ? `kg:col:${name}:${owner}` : `kg:col:${n
 async function readCol(key) {
   const v = await kvGet(key)
   return Array.isArray(v) ? v : []
-}
-async function writeCol(key, rows) {
-  if (rows.length > MAX_ROWS) throw new HttpError(413, 'Collection is full')
-  await kvSet(key, rows)
 }
 
 function now() { return new Date().toISOString() }
@@ -133,6 +145,14 @@ function visible(rows) {
   return rows.filter((r) => !r._expiresAt || Date.parse(r._expiresAt) > t)
 }
 
+const sharedRule = (name) => (Object.hasOwn(SHARED, name) ? SHARED[name] : null)
+
+/** Guests need no account, so what they can store is also limited per address. */
+function chargeGuest(req, body) {
+  const bytes = Buffer.byteLength(JSON.stringify(body) || '')
+  if (rateLimited(`guest-bytes:${clientIp(req)}`, GUEST_BYTES_PER_IP, 600_000, bytes)) throw new HttpError(429, 'Too much data')
+}
+
 async function handler(req, res) {
   if (cors(req, res, { methods: 'POST, OPTIONS', headers: 'Content-Type, Authorization, X-Whacka-UID, X-Whacka-RT, X-Whacka-Live' })) return
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
@@ -164,6 +184,7 @@ async function handler(req, res) {
       if (!owner) throw new HttpError(401, 'Identity required')
       const ops = Array.isArray(body.ops) ? body.ops.slice(0, MAX_BATCH) : []
       const results = []
+      if (!user) chargeGuest(req, ops)
       for (const op of ops) {
         try {
           if (!op || !NAME_RE.test(String(op.collection || ''))) { results.push(null); continue }
@@ -178,9 +199,10 @@ async function handler(req, res) {
       if (!shared && !owner) return res.status(200).json(base === 'get' ? null : base === 'count' ? { count: 0 } : [])
       const key = colKey(collection, shared ? null : owner)
       let rows = visible(await readCol(key))
-      if (shared && collection === 'community') {
-        const reviewer = await canReviewGames(user)
-        if (!reviewer) rows = rows.filter((r) => user && r._createdBy === user.id)
+      const rule = shared ? sharedRule(collection) : null
+      if (shared && !rule) rows = []
+      if (rule?.private) {
+        if (!(await rule.staff(user))) rows = rows.filter((r) => user && r._createdBy === user.id)
       }
       const filtered = applyFilters(rows, body.filters || {})
       if (base === 'select') return res.status(200).json(applyLimit(applyOrder(filtered, body.order), body.limit, body.offset))
@@ -202,6 +224,8 @@ async function handler(req, res) {
       if (shared && !user && !(isPlayCount && owner)) throw new HttpError(401, 'Sign in required')
       if (!shared && !owner) throw new HttpError(401, 'Identity required')
       if (isPlayCount && rateLimited(`plays:${clientIp(req)}`, 60, 60_000)) throw new HttpError(429, 'Too many requests')
+      if (shared && user && !isPlayCount && (await isSuspended(user.id))) throw new HttpError(403, 'This account is suspended')
+      if (!user) chargeGuest(req, body)
       let out = await mutate(base, body, { owner, user, shared, anyone: isPlayCount })
       if (shared && collection === 'community' && ['insert', 'update'].includes(base) && out?.status === 'pending') {
         out = await autoReview(out, { source: 'web', user })
@@ -212,6 +236,7 @@ async function handler(req, res) {
     return res.status(200).json(null)
   } catch (e) {
     if (e instanceof HttpError) return res.status(e.status).json({ error: e.message })
+    if (e?.code === 'STORE_BUSY') return res.status(503).json({ error: 'Busy, try again' })
     console.error('data handler error:', e)
     return res.status(500).json({ error: 'Internal error' })
   }
@@ -220,21 +245,24 @@ async function handler(req, res) {
 export async function mutate(base, body, { owner, user, shared, anyone = false, agent = false }) {
   const collection = String(body.collection)
   const key = colKey(collection, shared ? null : owner)
-  const reviewed = shared && REVIEWED.has(collection)
-  const admin = agent || (shared && user && !anyone ? await (reviewed ? canReviewGames(user) : isAdminUser(user)) : false)
-  if (shared && collection === 'library' && !admin && !anyone) throw new HttpError(403, 'Reviewers only')
-  if (shared && collection === 'community' && !admin) {
-    if (!['insert', 'update', 'delete'].includes(base)) throw new HttpError(403, 'Not allowed')
+  const rule = shared ? sharedRule(collection) : null
+  if (shared ? !rule : !PRIVATE.has(collection)) throw new HttpError(403, 'Unknown collection')
+  if (anyone && collection !== 'library') throw new HttpError(403, 'Not allowed')
+  const admin = agent || (shared && user && !anyone ? await rule.staff(user) : false)
+  const member = shared && !admin && !anyone
+  if (member && !rule.members.includes(base)) throw new HttpError(403, 'Not allowed')
+  if (member && collection === 'reports' && body.data) body = { ...body, data: { ...body.data, status: 'open' } }
+  if (member && collection === 'community') {
     if (body.data) {
       const data = { ...body.data, status: 'pending' }
       for (const k of REVIEW_FIELDS) delete data[k]
       body = { ...body, data }
     }
   }
-  const canTouch = (row) => !shared || anyone || admin || (row && row._createdBy === user.id)
+  const canTouch = (row) => !shared || anyone || admin || (row && row._createdBy === user.id && rule.members.includes('update'))
 
-  return withLock(key, async () => {
-    const rows = await readCol(key)
+  // Runs again on fresh rows when another instance wrote the collection meanwhile.
+  const change = (rows, save) => {
     const stamp = (extra = {}) => ({ ...extra, ...(shared ? { _createdBy: user.id } : {}) })
     const expires = body.expiresAt ? { _expiresAt: String(body.expiresAt).slice(0, 40) } : {}
 
@@ -244,7 +272,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
       if (idx >= 0 && !canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
       const record = { id, ...clean(body.data), ...stamp(), ...expires, _createdAt: now(), _updatedAt: now() }
       if (idx >= 0) rows[idx] = record; else rows.push(record)
-      await writeCol(key, rows)
+      save(rows)
       return record
     }
 
@@ -260,7 +288,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
         if (idx >= 0) rows[idx] = record; else rows.push(record)
         inserted.push(record)
       }
-      await writeCol(key, rows)
+      save(rows)
       return inserted
     }
 
@@ -278,7 +306,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
         data.agent = null
       }
       rows[idx] = { ...prev, ...data, _updatedAt: now() }
-      await writeCol(key, rows)
+      save(rows)
       return rows[idx]
     }
 
@@ -288,7 +316,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
       if (!canTouch(rows[idx])) throw new HttpError(403, 'Forbidden')
       if (!meetsExpect(rows[idx], body.expect)) throw new HttpError(409, 'EXPECT_FAILED')
       rows.splice(idx, 1)
-      await writeCol(key, rows)
+      save(rows)
       return { deleted: true }
     }
 
@@ -301,7 +329,7 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
       const record = { ...prev, ...clean(body.data), id, ...expires, _updatedAt: now() }
       if (idx < 0) { record._createdAt = now(); if (shared) record._createdBy = user.id }
       if (idx >= 0) rows[idx] = record; else rows.push(record)
-      await writeCol(key, rows)
+      save(rows)
       return record
     }
 
@@ -314,10 +342,31 @@ export async function mutate(base, body, { owner, user, shared, anyone = false, 
       if (!meetsExpect(rows[idx], body.expect)) throw new HttpError(409, 'EXPECT_FAILED')
       rows[idx][field] = (Number(rows[idx][field]) || 0) + (anyone ? 1 : Number(body.by ?? 1) || 0)
       rows[idx]._updatedAt = now()
-      await writeCol(key, rows)
+      save(rows)
       return rows[idx]
     }
     return null
+  }
+
+  return withLock(key, async () => {
+    let out
+    await storeUpdate(key, (value) => {
+      const rows = Array.isArray(value) ? value : []
+      const before = shared ? 0 : Buffer.byteLength(JSON.stringify(rows))
+      let next
+      out = change(rows, (changed) => { next = changed })
+      if (!next) return undefined
+      if (next.length > MAX_ROWS) throw new HttpError(413, 'Collection is full')
+      if (!shared) {
+        const size = Buffer.byteLength(JSON.stringify(next))
+        // a collection that is already larger may shrink, never grow
+        if (size > (user ? MAX_USER_BYTES : MAX_GUEST_BYTES) && size > before) throw new HttpError(413, 'Storage is full')
+      } else if (member && base === 'insert' && next.filter((r) => r._createdBy === user.id).length > MAX_ROWS_PER_MEMBER) {
+        throw new HttpError(429, 'Too many entries')
+      }
+      return next
+    })
+    return out
   })
 }
 
