@@ -91,12 +91,13 @@ test('scores need a signed play session and plausible values', async () => {
 })
 
 test('guests may only +1 the shared "plays" counter, nothing else shared', async () => {
-  const jwt = (sub) => {
-    const head = `${b64({ alg: 'HS256' })}.${b64({ sub, exp: 9999999999 })}`
+  const jwt = (sub, email) => {
+    const head = `${b64({ alg: 'HS256' })}.${b64({ sub, email, exp: 9999999999 })}`
     return `${head}.${createHmac('sha256', 's3cret').update(head).digest('base64url')}`
   }
   process.env.SUPABASE_JWT_SECRET = 's3cret'
-  const owner = { authorization: `Bearer ${jwt('creator-1')}` }
+  process.env.ADMIN_EMAILS = 'boss@king.test'
+  const owner = { authorization: `Bearer ${jwt('creator-1', 'boss@king.test')}` }
   const row = await d({ action: 'insertShared', collection: 'library', id: 'g1', data: { plays: 0, name: 'x' } }, owner)
   assert.equal(row.code, 200)
   const inc = await d({ action: 'incrementShared', collection: 'library', id: 'g1', field: 'plays', by: 1 }, A)

@@ -21,6 +21,8 @@ const GameReferee = lazy(() => import('./pages/GameReferee'))
 import Play from './pages/Play'
 import Dev from './pages/Dev'
 import Guide from './pages/Guide'
+import Connect from './pages/Connect'
+import OAuthConsent from './pages/OAuthConsent'
 import GameDetail from './pages/GameDetail'
 import Policies from './pages/Policies'
 import Profile from './pages/Profile'
@@ -63,7 +65,7 @@ function Shell() {
   const { data } = useLiveShared('site')
   const row = data ? data.find((r) => r.id === SITE_ID) : null
   const site = siteText(t, mergeSite(row), lang)
-  const bare = pathname.startsWith('/play') || pathname.startsWith('/g/')
+  const bare = pathname.startsWith('/play') || pathname.startsWith('/g/') || pathname.startsWith('/oauth/')
   const acct = useAccount()
   const isOwner = acct.isOwner
   const navigate = useNavigate()
@@ -182,6 +184,8 @@ function Shell() {
           <Route path="/" element={<HomePage />} />
           <Route path="/dev" element={<Dev />} />
           <Route path="/guide" element={<Guide />} />
+          <Route path="/connect" element={<Connect />} />
+          <Route path="/oauth/consent" element={<OAuthConsent />} />
           <Route path="/policies" element={<Policies />} />
           <Route path="/game/:id" element={<GameDetail />} />
           <Route path="/stats" element={<Stats />} />

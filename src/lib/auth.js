@@ -6,6 +6,7 @@
  */
 import { getSupabase, supabaseConfigured } from './supabaseClient'
 import { getAppUserId } from './user'
+import { takeReturnTo } from './returnTo'
 
 const listeners = new Set()
 let currentUser = null
@@ -39,7 +40,7 @@ function finishOAuthReturn(signedIn) {
   if (!oauthReturn) return
   oauthReturn = false
   try {
-    window.history.replaceState(null, '', `${window.location.pathname}#${signedIn ? '/profile' : '/login'}`)
+    window.history.replaceState(null, '', `${window.location.pathname}#${signedIn ? takeReturnTo() : '/login'}`)
     window.dispatchEvent(new PopStateEvent('popstate'))
   } catch {}
 }
